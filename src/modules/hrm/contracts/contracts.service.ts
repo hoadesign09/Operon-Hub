@@ -20,6 +20,11 @@ import type {
   UpdateContractInput,
 } from '@/modules/hrm/contracts/contracts.schema';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
   type EmployeeAccessScope,
@@ -293,6 +298,11 @@ async function queryContractsWithScope(
     .where('c.deleted_at', 'is', null)
     .where('e.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     baseQuery = baseQuery.where('e.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -309,12 +319,8 @@ async function queryContractsWithScope(
   if (query.branchId) {
     const parsedBranchId = Number(query.branchId);
     if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
-      if (scope.mode === 'BRANCH' && !scope.branchIds.includes(parsedBranchId)) {
-        throw new AppError(
-          'BRANCH_ACCESS_DENIED',
-          'Bạn không có quyền xem hợp đồng của chi nhánh này.',
-          403,
-        );
+      if (!canAccessBranch(auth, parsedBranchId)) {
+        return { items: [], total: 0 };
       }
       baseQuery = baseQuery.where('e.branch_id', '=', parsedBranchId);
     }
@@ -551,6 +557,7 @@ async function assertEmployeeAccessForContract(
     return target;
   }
 
+  assertBranchAccess(auth, target.branchId);
   const scope = await resolveEmployeeAccessScope(auth);
   if (!isEmployeeWithinScope(scope, target, auth.userId)) {
     throw new AppError(

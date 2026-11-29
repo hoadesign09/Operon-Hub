@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { IconLoader2, IconX } from '@tabler/icons-react';
 import type { WorkShiftRecord } from '@/components/hrm/WorkShiftFormModal';
+import { MultiPeoplePicker, type PeoplePickerPerson } from '@/components/ui/PeoplePicker';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export interface SimpleEmployeeOption {
@@ -39,7 +40,6 @@ export function ShiftAssignmentModal({
   const { tr, ln } = useI18n();
   const activeShifts = shifts.filter((s) => s.isActive);
   const [selectedEmpIds, setSelectedEmpIds] = useState<number[]>([]);
-  const [empSearch, setEmpSearch] = useState('');
   const [shiftId, setShiftId] = useState<string>(
     activeShifts[0] ? String(activeShifts[0].id) : '',
   );
@@ -52,23 +52,18 @@ export function ShiftAssignmentModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const filteredEmployees = employees.filter((emp) => {
-    const q = empSearch.trim().toLowerCase();
-    if (!q) {
-      return true;
-    }
-    return (
-      emp.employeeCode.toLowerCase().includes(q) ||
-      emp.fullName.toLowerCase().includes(q) ||
-      emp.departmentName.toLowerCase().includes(q)
-    );
-  });
-
-  function toggleEmployee(id: number) {
-    setSelectedEmpIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }
+  const initialPeople = useMemo<PeoplePickerPerson[]>(
+    () =>
+      employees.map((emp) => ({
+        id: emp.id,
+        employeeId: emp.id,
+        code: emp.employeeCode,
+        fullName: emp.fullName,
+        subtitle: ln(emp.departmentName, emp.departmentNameEn),
+        department: ln(emp.departmentName, emp.departmentNameEn),
+      })),
+    [employees, ln],
+  );
 
   function toggleWorkDay(day: number) {
     setWorkDays((prev) =>
@@ -245,61 +240,42 @@ export function ShiftAssignmentModal({
                 )}
               </label>
               <div className="flex items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSelectedEmpIds(filteredEmployees.map((e) => e.id))}
-                  className="font-medium text-blue-600 hover:underline"
-                >
-                  {tr('Chọn tất cả', 'Select all')}
-                </button>
-                <span className="text-slate-300">|</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEmpIds([])}
-                  className="font-medium text-slate-500 hover:underline"
-                >
-                  {tr('Bỏ chọn', 'Clear')}
-                </button>
+                {employees.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => setSelectedEmpIds(employees.map((e) => e.id))}
+                    className="font-medium text-blue-600 hover:underline"
+                  >
+                    {tr(`Chọn nhanh (${employees.length})`, `Select loaded (${employees.length})`)}
+                  </button>
+                )}
+                {selectedEmpIds.length > 0 && (
+                  <>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setSelectedEmpIds([])}
+                      className="font-medium text-slate-500 hover:underline"
+                    >
+                      {tr('Bỏ chọn', 'Clear')}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-            <input
-              type="text"
-              value={empSearch}
-              onChange={(e) => setEmpSearch(e.target.value)}
+            <MultiPeoplePicker
+              entity="employee"
+              disabled={isSubmitting}
+              value={selectedEmpIds}
+              initialPeople={initialPeople}
+              onChange={(ids) => setSelectedEmpIds(ids)}
               placeholder={tr(
-                'Tìm theo mã NV, họ tên hoặc phòng ban...',
-                'Search by employee code, name, or department...',
+                'Nhập tên, email, mã NV hoặc phòng ban để chọn nhiều người...',
+                'Type name, email, employee code or department to add...',
               )}
-              className="mb-2 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs outline-none focus:border-blue-500"
             />
-            <div className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
-              {filteredEmployees.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-500">
-                  {tr('Không tìm thấy nhân viên phù hợp.', 'No matching employees found.')}
-                </div>
-              ) : (
-                filteredEmployees.map((emp) => (
-                  <label
-                    key={emp.id}
-                    className="flex cursor-pointer items-center justify-between px-3 py-2 text-xs hover:bg-slate-50"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={selectedEmpIds.includes(emp.id)}
-                        onChange={() => toggleEmployee(emp.id)}
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600"
-                      />
-                      <span className="font-semibold text-slate-800">{emp.employeeCode}</span>
-                      <span className="text-slate-700">{emp.fullName}</span>
-                    </span>
-                    <span className="text-slate-400">
-                      {ln(emp.departmentName, emp.departmentNameEn)}
-                    </span>
-                  </label>
-                ))
-              )}
-            </div>
           </div>
 
           <div>

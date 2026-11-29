@@ -4,6 +4,11 @@ import { buildPaginationMeta, parsePaginationParams, type PaginationMeta } from 
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
@@ -88,12 +93,24 @@ function parseWorkDaysJson(raw: string | number[] | null | undefined): number[] 
   return [1, 2, 3, 4, 5];
 }
 
-export async function listWorkShifts(query: {
-  branchId?: string | null;
-  isActive?: string | null;
-  search?: string | null;
-}): Promise<WorkShiftItem[]> {
+export async function listWorkShifts(
+  auth: AuthContext,
+  query: {
+    branchId?: string | null;
+    isActive?: string | null;
+    search?: string | null;
+  },
+): Promise<WorkShiftItem[]> {
   const db = getDb();
+  const branchScopeIds = getBranchScopeIds(auth);
+
+  if (query.branchId && Number(query.branchId) > 0) {
+    const bId = Number(query.branchId);
+    if (!canAccessBranch(auth, bId)) {
+      return [];
+    }
+  }
+
   let builder = db
     .selectFrom('work_shifts as ws')
     .leftJoin('branches as b', 'b.id', 'ws.branch_id')
@@ -117,6 +134,12 @@ export async function listWorkShifts(query: {
       'ws.description',
     ])
     .where('ws.deleted_at', 'is', null);
+
+  if (branchScopeIds) {
+    builder = builder.where((eb) =>
+      eb.or([eb('ws.branch_id', 'is', null), eb('ws.branch_id', 'in', branchScopeIds)]),
+    );
+  }
 
   if (query.branchId && Number(query.branchId) > 0) {
     const bId = Number(query.branchId);
@@ -144,13 +167,17 @@ export async function listWorkShifts(query: {
   const shiftIds = rows.map((r) => Number(r.id));
   const countMap = new Map<number, number>();
   if (shiftIds.length > 0) {
-    const assignmentRows = await db
-      .selectFrom('employee_shift_assignments')
-      .select(['shift_id', db.fn.count<number>('id').as('total')])
-      .where('shift_id', 'in', shiftIds)
-      .where('deleted_at', 'is', null)
-      .groupBy('shift_id')
-      .execute();
+    let assignQuery = db
+      .selectFrom('employee_shift_assignments as esa')
+      .innerJoin('employees as e', 'e.id', 'esa.employee_id')
+      .select(['esa.shift_id', db.fn.count<number>('esa.id').as('total')])
+      .where('esa.shift_id', 'in', shiftIds)
+      .where('esa.deleted_at', 'is', null)
+      .where('e.deleted_at', 'is', null);
+    if (branchScopeIds) {
+      assignQuery = assignQuery.where('e.branch_id', 'in', branchScopeIds);
+    }
+    const assignmentRows = await assignQuery.groupBy('esa.shift_id').execute();
     for (const row of assignmentRows) {
       countMap.set(Number(row.shift_id), Number(row.total));
     }
@@ -179,16 +206,17 @@ export async function listWorkShifts(query: {
 }
 
 function assertShiftBranchWriteAllowed(auth: AuthContext, branchId: number | null): void {
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
+  if (auth.hasAllBranches) {
     return;
   }
-  if (branchId === null || !auth.branchIds.includes(branchId)) {
+  if (branchId === null) {
     throw new AppError(
       'FORBIDDEN',
-      'Bạn chỉ được phép quản lý ca làm việc trong phạm vi chi nhánh được phân công.',
+      'Chỉ quản trị toàn hệ thống mới được phép tạo/sửa/xóa ca làm việc áp dụng toàn công ty.',
       403,
     );
   }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy ca làm việc hoặc chi nhánh.');
 }
 
 export async function createWorkShift(
@@ -276,7 +304,7 @@ export async function createWorkShift(
     return Number(res.insertId);
   });
 
-  const shifts = await listWorkShifts({});
+  const shifts = await listWorkShifts(auth, {});
   const created = shifts.find((s) => s.id === insertedId);
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại ca làm việc vừa tạo.', 500);
@@ -408,7 +436,7 @@ export async function updateWorkShift(
       .execute();
   });
 
-  const shifts = await listWorkShifts({});
+  const shifts = await listWorkShifts(auth, {});
   const updated = shifts.find((s) => s.id === id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể tải lại ca làm việc sau khi cập nhật.', 500);
@@ -534,6 +562,11 @@ export async function listShiftAssignments(
     .where('esa.deleted_at', 'is', null)
     .where('e.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     baseQuery = baseQuery.where('e.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -552,7 +585,11 @@ export async function listShiftAssignments(
   }
 
   if (query.branchId && Number(query.branchId) > 0) {
-    baseQuery = baseQuery.where('e.branch_id', '=', Number(query.branchId));
+    const parsedBranchId = Number(query.branchId);
+    if (!canAccessBranch(auth, parsedBranchId)) {
+      return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
+    }
+    baseQuery = baseQuery.where('e.branch_id', '=', parsedBranchId);
   }
   if (query.departmentId && Number(query.departmentId) > 0) {
     baseQuery = baseQuery.where('e.department_id', '=', Number(query.departmentId));
@@ -637,13 +674,20 @@ export async function assignShiftToEmployees(
   const db = getDb();
   const shift = await db
     .selectFrom('work_shifts')
-    .select(['id', 'code', 'name', 'is_active'])
+    .select(['id', 'branch_id', 'code', 'name', 'is_active'])
     .where('id', '=', input.shiftId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
 
   if (!shift || Number(shift.is_active) !== 1) {
     throw new AppError('SHIFT_NOT_FOUND', 'Ca làm việc không tồn tại hoặc đang ngừng hoạt động.', 404);
+  }
+  if (shift.branch_id !== null) {
+    assertBranchAccess(
+      auth,
+      Number(shift.branch_id),
+      'Ca làm việc không tồn tại hoặc đang ngừng hoạt động.',
+    );
   }
 
   const uniqueEmpIds = Array.from(new Set(input.employeeIds));
@@ -661,6 +705,7 @@ export async function assignShiftToEmployees(
   }
 
   for (const emp of employees) {
+    assertBranchAccess(auth, Number(emp.branch_id), 'Có nhân viên không tồn tại trong hệ thống.');
     const allowed = isEmployeeWithinScope(
       scope,
       {
@@ -795,6 +840,8 @@ export async function deleteShiftAssignment(
   if (!row) {
     throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bản ghi phân ca.', 404);
   }
+
+  assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy bản ghi phân ca.');
 
   const scope = await resolveEmployeeAccessScope(auth);
   const allowed = isEmployeeWithinScope(

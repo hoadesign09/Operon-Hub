@@ -10,7 +10,10 @@ import { roundCurrency } from '@/lib/portable/currency-utils';
 import { createApprovalRequest } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
-import { assertProjectAccess } from '@/modules/projects/projects.access';
+import {
+  assertEmployeeInBranchScope,
+  assertProjectAccess,
+} from '@/modules/projects/projects.access';
 import {
   PROJECT_BUDGET_ENTITY_TYPE,
   PROJECT_BUDGET_REQUEST_TYPE,
@@ -368,6 +371,7 @@ export async function createProjectRisk(
   input: CreateRiskInput,
 ): Promise<ProjectRiskItemView> {
   const ctx = await assertProjectAccess(auth, projectIdOrCode, 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.ownerEmployeeId);
   const db = getDb();
 
   const existingCount = await db
@@ -416,6 +420,7 @@ export async function updateProjectRisk(
   input: UpdateRiskInput,
 ): Promise<ProjectRiskItemView> {
   const ctx = await assertProjectAccess(auth, projectIdOrCode, 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.ownerEmployeeId);
   const db = getDb();
 
   const existing = await db

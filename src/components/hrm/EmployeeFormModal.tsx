@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconLoader2, IconUserPlus, IconX } from '@tabler/icons-react';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export interface BranchOption {
@@ -339,18 +340,26 @@ export function EmployeeFormModal({
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {tr('Quản lý trực tiếp', 'Direct Manager')}
               </label>
-              <select
-                value={managerId}
-                onChange={(e) => setManagerId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="">{tr('-- Không chỉ định --', '-- Unassigned --')}</option>
-                {managers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.employeeCode} — {m.fullName}
-                  </option>
-                ))}
-              </select>
+              <PeoplePicker
+                entity="employee"
+                value={managerId ? Number(managerId) : null}
+                initialPerson={(() => {
+                  const matched = managers.find((m) => String(m.id) === managerId);
+                  return matched
+                    ? {
+                        id: matched.id,
+                        employeeId: matched.id,
+                        code: matched.employeeCode,
+                        fullName: matched.fullName,
+                      }
+                    : null;
+                })()}
+                onChange={(id) => setManagerId(id ? String(id) : '')}
+                placeholder={tr(
+                  'Nhập tên hoặc mã NV quản lý trực tiếp...',
+                  'Search direct manager by name or code...',
+                )}
+              />
             </div>
 
             <div>

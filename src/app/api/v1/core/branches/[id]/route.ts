@@ -1,6 +1,11 @@
 import { getRequestIp, withAuth } from '@/middlewares/auth';
 import { updateBranchSchema } from '@/modules/branches/branches.schema';
-import { softDeleteBranch, updateBranch } from '@/modules/branches/branches.service';
+import {
+  assertCanManageBranches,
+  getBranchById,
+  softDeleteBranch,
+  updateBranch,
+} from '@/modules/branches/branches.service';
 import { AppError, ok } from '@/shared/api-response';
 
 export const dynamic = 'force-dynamic';
@@ -13,8 +18,19 @@ function parseBranchId(rawId: string): number {
   return id;
 }
 
+export const GET = withAuth<{ id: string }>(
+  async (_request, context, auth) => {
+    const { id: rawId } = await context.params;
+    const branchId = parseBranchId(rawId);
+    const branch = await getBranchById(branchId, auth);
+    return ok(branch);
+  },
+  { permission: 'core.branches.read' },
+);
+
 export const PATCH = withAuth<{ id: string }>(
   async (request, context, auth) => {
+    assertCanManageBranches(auth);
     const { id: rawId } = await context.params;
     const branchId = parseBranchId(rawId);
 
@@ -32,6 +48,7 @@ export const PATCH = withAuth<{ id: string }>(
 
 export const DELETE = withAuth<{ id: string }>(
   async (request, context, auth) => {
+    assertCanManageBranches(auth);
     const { id: rawId } = await context.params;
     const branchId = parseBranchId(rawId);
 

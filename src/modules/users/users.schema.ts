@@ -21,5 +21,10 @@ export const updateUserSchema = z.object({
   assignments: z.array(roleAssignmentSchema).min(1, 'Cần gán tối thiểu 1 vai trò').optional(),
 });
 
+export const updateUserBranchAccessSchema = z.object({
+  branchIds: z.array(z.coerce.number().int().positive('Branch ID không hợp lệ')).max(100),
+});
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+export type UpdateUserBranchAccessInput = z.infer<typeof updateUserBranchAccessSchema>;

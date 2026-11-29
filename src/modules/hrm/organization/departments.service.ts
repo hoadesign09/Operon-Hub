@@ -7,6 +7,11 @@ import {
 import { buildTree, wouldCreateCycle, type TreeNode } from '@/lib/portable/tree-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import type {
   CreateDepartmentInput,
   UpdateDepartmentInput,
@@ -65,16 +70,7 @@ export interface BranchOrgTree {
 }
 
 function assertBranchAllowed(auth: AuthContext, branchId: number): void {
-  if (auth.hasAllBranches || auth.isSuperAdmin) {
-    return;
-  }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'BRANCH_ACCESS_DENIED',
-      'Bạn không có quyền thao tác dữ liệu của chi nhánh này.',
-      403,
-    );
-  }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy phòng ban hoặc chi nhánh.');
 }
 
 function computeRecursiveEmployeeCounts(nodes: TreeNode<DepartmentItem>[]): number {
@@ -87,14 +83,17 @@ function computeRecursiveEmployeeCounts(nodes: TreeNode<DepartmentItem>[]): numb
   return sum;
 }
 
-async function validateManagerEmployee(managerEmployeeId: number | null | undefined): Promise<void> {
+async function validateManagerEmployee(
+  auth: AuthContext,
+  managerEmployeeId: number | null | undefined,
+): Promise<void> {
   if (!managerEmployeeId) {
     return;
   }
   const db = getDb();
   const emp = await db
     .selectFrom('employees')
-    .select(['id'])
+    .select(['id', 'branch_id'])
     .where('id', '=', managerEmployeeId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -106,6 +105,11 @@ async function validateManagerEmployee(managerEmployeeId: number | null | undefi
       400,
     );
   }
+  assertBranchAccess(
+    auth,
+    Number(emp.branch_id),
+    'Nhân sự trưởng phòng ban được chọn không tồn tại.',
+  );
 }
 
 export async function listDepartments(
@@ -135,17 +139,17 @@ export async function listDepartments(
     .where('d.deleted_at', 'is', null)
     .where('b.deleted_at', 'is', null);
 
-  if (!auth.hasAllBranches && !auth.isSuperAdmin) {
-    if (auth.branchIds.length === 0) {
-      return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
-    }
-    baseQuery = baseQuery.where('d.branch_id', 'in', auth.branchIds);
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('d.branch_id', 'in', branchScopeIds);
   }
 
   if (query.branchId) {
     const parsedBranchId = Number(query.branchId);
     if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
-      assertBranchAllowed(auth, parsedBranchId);
+      if (!canAccessBranch(auth, parsedBranchId)) {
+        return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
+      }
       baseQuery = baseQuery.where('d.branch_id', '=', parsedBranchId);
     }
   }
@@ -273,17 +277,17 @@ export async function getOrganizationTree(
     .orderBy('is_headquarters', 'desc')
     .orderBy('name', 'asc');
 
-  if (!auth.hasAllBranches && !auth.isSuperAdmin) {
-    if (auth.branchIds.length === 0) {
-      return [];
-    }
-    branchQuery = branchQuery.where('id', 'in', auth.branchIds);
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    branchQuery = branchQuery.where('id', 'in', branchScopeIds);
   }
 
   if (query.branchId) {
     const parsedBranchId = Number(query.branchId);
     if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
-      assertBranchAllowed(auth, parsedBranchId);
+      if (!canAccessBranch(auth, parsedBranchId)) {
+        return [];
+      }
       branchQuery = branchQuery.where('id', '=', parsedBranchId);
     }
   }
@@ -543,7 +547,7 @@ export async function createDepartment(
   }
 
   await validateBranchAndParent(input.branchId, input.parentId);
-  await validateManagerEmployee(input.managerEmployeeId);
+  await validateManagerEmployee(auth, input.managerEmployeeId);
 
   const inserted = await db
     .insertInto('departments')
@@ -651,7 +655,7 @@ export async function updateDepartment(
         : null;
 
   await validateBranchAndParent(nextBranchId, nextParentId, departmentId);
-  await validateManagerEmployee(nextManagerEmployeeId);
+  await validateManagerEmployee(auth, nextManagerEmployeeId);
 
   await db
     .updateTable('departments')

@@ -263,6 +263,14 @@ export interface UserRolesTable {
   created_at: Generated<Date>;
 }
 
+export interface UserBranchAccessTable {
+  id: Generated<number>;
+  user_id: number;
+  branch_id: number;
+  granted_by: number | null;
+  created_at: Generated<Date>;
+}
+
 export interface RefreshTokensTable {
   id: Generated<number>;
   user_id: number;
@@ -1683,6 +1691,169 @@ export interface PaymentBudgetTransactionsTable {
   created_at: Generated<Date>;
 }
 
+export type VehicleType =
+  | 'SEDAN_4'
+  | 'SUV_7'
+  | 'MPV_7'
+  | 'VAN_16'
+  | 'BUS_29'
+  | 'PICKUP'
+  | 'OTHER';
+export type FuelType = 'GASOLINE' | 'DIESEL' | 'HYBRID' | 'ELECTRIC';
+export type VehicleStatus = 'AVAILABLE' | 'MAINTENANCE' | 'INACTIVE';
+export type DriverStatus = 'AVAILABLE' | 'ON_LEAVE' | 'INACTIVE';
+export type DriverLicenseClass = 'B1' | 'B2' | 'C' | 'D' | 'E';
+export type VehicleMaintenanceLogType =
+  | 'MAINTENANCE'
+  | 'REPAIR'
+  | 'INSPECTION'
+  | 'INSURANCE'
+  | 'OTHER';
+export type CarDriveMode = 'WITH_DRIVER' | 'SELF_DRIVE';
+export type CarTripScope = 'INNER_CITY' | 'INTER_CITY' | 'AIRPORT' | 'CLIENT_VIP';
+export type CarTripType = 'ONE_WAY' | 'ROUND_TRIP' | 'MULTI_STOP';
+export type CarBookingPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+export type CarBookingStatus =
+  | 'DRAFT'
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'DISPATCHED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export interface CompanyDriversTable {
+  id: Generated<number>;
+  branch_id: number;
+  employee_id: number | null;
+  driver_code: string;
+  full_name: string;
+  phone: string;
+  license_number: string;
+  license_class: DriverLicenseClass;
+  license_expiry_date: Date | string;
+  status: DriverStatus;
+  notes: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CompanyVehiclesTable {
+  id: Generated<number>;
+  branch_id: number;
+  default_driver_id: number | null;
+  plate_number: string;
+  name: string;
+  name_en: string | null;
+  brand: string;
+  model: string;
+  manufacture_year: number | null;
+  color: string | null;
+  vehicle_type: VehicleType;
+  seat_capacity: number;
+  fuel_type: FuelType;
+  fuel_rate_per_100km: number | string | null;
+  current_odometer_km: number;
+  registration_expiry_date: Date | string | null;
+  insurance_expiry_date: Date | string | null;
+  next_maintenance_km: number | null;
+  next_maintenance_date: Date | string | null;
+  allow_self_drive: number;
+  features_json: string | null;
+  status: VehicleStatus;
+  notes: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface VehicleMaintenanceLogsTable {
+  id: Generated<number>;
+  vehicle_id: number;
+  log_type: VehicleMaintenanceLogType;
+  service_date: Date | string;
+  odometer_km: number | null;
+  cost: number | string;
+  vendor_name: string | null;
+  description: string;
+  next_due_date: Date | string | null;
+  next_due_km: number | null;
+  created_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CarBookingsTable {
+  id: Generated<number>;
+  booking_code: string;
+  branch_id: number;
+  department_id: number | null;
+  requester_user_id: number;
+  requester_employee_id: number | null;
+  vehicle_id: number | null;
+  driver_id: number | null;
+  requested_vehicle_type: VehicleType | null;
+  drive_mode: CarDriveMode;
+  trip_scope: CarTripScope;
+  trip_type: CarTripType;
+  priority: CarBookingPriority;
+  purpose: string;
+  pickup_location: string;
+  destination: string;
+  waypoints_json: string | null;
+  start_time: Date | string;
+  end_time: Date | string;
+  passenger_count: number;
+  passengers_summary: string | null;
+  estimated_distance_km: number | null;
+  business_trip_request_id: number | null;
+  project_id: number | null;
+  status: CarBookingStatus;
+  approval_request_id: number | null;
+  dispatched_by: number | null;
+  dispatched_at: Date | string | null;
+  dispatch_note: string | null;
+  actual_start_time: Date | string | null;
+  actual_end_time: Date | string | null;
+  start_odometer_km: number | null;
+  end_odometer_km: number | null;
+  actual_distance_km: number | null;
+  fuel_cost: number | string;
+  toll_cost: number | string;
+  parking_cost: number | string;
+  other_cost: number | string;
+  total_cost: number | string;
+  trip_notes: string | null;
+  notes: string | null;
+  rejection_reason: string | null;
+  cancel_reason: string | null;
+  cancelled_by: number | null;
+  cancelled_at: Date | string | null;
+  service_rating: number | null;
+  service_feedback: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CarBookingActivitiesTable {
+  id: Generated<number>;
+  booking_id: number;
+  actor_user_id: number | null;
+  action_type: string;
+  detail_json: string | null;
+  created_at: Generated<Date>;
+}
+
 export interface DatabaseSchema {
   schema_migrations: SchemaMigrationsTable;
   settings: SettingsTable;
@@ -1692,6 +1863,7 @@ export interface DatabaseSchema {
   permissions: PermissionsTable;
   role_permissions: RolePermissionsTable;
   user_roles: UserRolesTable;
+  user_branch_access: UserBranchAccessTable;
   refresh_tokens: RefreshTokensTable;
   audit_logs: AuditLogsTable;
   entity_versions: EntityVersionsTable;
@@ -1767,6 +1939,11 @@ export interface DatabaseSchema {
   payment_activities: PaymentActivitiesTable;
   payment_budgets: PaymentBudgetsTable;
   payment_budget_transactions: PaymentBudgetTransactionsTable;
+  company_drivers: CompanyDriversTable;
+  company_vehicles: CompanyVehiclesTable;
+  vehicle_maintenance_logs: VehicleMaintenanceLogsTable;
+  car_bookings: CarBookingsTable;
+  car_booking_activities: CarBookingActivitiesTable;
 }
 
 export interface DatabasePingResult {

@@ -18,8 +18,11 @@ import { createApprovalRequest } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, canAccessBranch, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import {
+  assertDepartmentInBranchScope,
+  assertEmployeeInBranchScope,
   assertProjectAccess,
   isAllowedProjectStatusTransition,
   resolveEmployeeForUser,
@@ -271,6 +274,12 @@ export async function listProjects(
 
   if (query.includeArchived !== 'true') {
     base = base.where('projects.status', '!=', 'ARCHIVED');
+  }
+
+  // Branch isolation: non-all-branch users never see projects of other branches.
+  const projectBranchScope = getBranchScopeIds(auth);
+  if (projectBranchScope) {
+    base = base.where('projects.branch_id', 'in', projectBranchScope);
   }
 
   if (!isGlobalViewer) {
@@ -704,13 +713,13 @@ export async function createProject(
       .executeTakeFirst(),
     db
       .selectFrom('employees')
-      .select(['id'])
+      .select(['id', 'branch_id'])
       .where('id', '=', input.ownerEmployeeId)
       .where('deleted_at', 'is', null)
       .executeTakeFirst(),
     db
       .selectFrom('employees')
-      .select(['id'])
+      .select(['id', 'branch_id'])
       .where('id', '=', input.managerEmployeeId)
       .where('deleted_at', 'is', null)
       .executeTakeFirst(),
@@ -728,6 +737,24 @@ export async function createProject(
   }
   if (!ownerEmp || !mgrEmp) {
     throw new AppError('EMPLOYEE_NOT_FOUND', 'Chủ dự án hoặc Quản lý dự án không tồn tại.', 404);
+  }
+  // Branch isolation: target branch, department, template, and assigned employees must be inside the caller's scope.
+  assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
+  assertBranchAccess(auth, Number(ownerEmp.branch_id), 'Chủ dự án hoặc Quản lý dự án không tồn tại.');
+  assertBranchAccess(auth, Number(mgrEmp.branch_id), 'Chủ dự án hoặc Quản lý dự án không tồn tại.');
+  await assertDepartmentInBranchScope(auth, input.departmentId);
+
+  if (input.templateId) {
+    const tpl = await db
+      .selectFrom('project_templates')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.templateId)
+      .where('is_active', '=', 1)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!tpl || (tpl.branch_id !== null && !canAccessBranch(auth, Number(tpl.branch_id)))) {
+      throw new AppError('TEMPLATE_NOT_FOUND', 'Không tìm thấy mẫu dự án.', 404);
+    }
   }
 
   const creatorEmployee = await resolveEmployeeForUser(auth.userId);
@@ -868,6 +895,10 @@ export async function updateProject(
 ): Promise<ProjectDetailView> {
   const access = await assertProjectAccess(auth, idOrCode, 'MANAGE');
   const db = getDb();
+
+  await assertDepartmentInBranchScope(auth, input.departmentId);
+  await assertEmployeeInBranchScope(auth, input.ownerEmployeeId);
+  await assertEmployeeInBranchScope(auth, input.managerEmployeeId);
 
   const current = await db
     .selectFrom('projects')
@@ -1024,6 +1055,8 @@ export async function addProjectMember(
 ): Promise<ProjectMemberView[]> {
   const access = await assertProjectAccess(auth, idOrCode, 'MANAGE');
   const db = getDb();
+
+  await assertEmployeeInBranchScope(auth, input.employeeId, 'Không tìm thấy nhân viên cần thêm vào dự án.');
 
   const employee = await db
     .selectFrom('employees')

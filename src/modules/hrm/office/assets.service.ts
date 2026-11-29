@@ -25,6 +25,11 @@ import type {
   ReturnAssetInput,
   UpdateAssetInput,
 } from '@/modules/hrm/office/assets.schema';
+import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import { AppError } from '@/shared/api-response';
 
 export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
@@ -160,16 +165,16 @@ function parseDateOrNow(isoDate?: string | null): Date {
 }
 
 function assertBranchWriteAllowed(auth: AuthContext, branchId: number): void {
-  if (auth.isSuperAdmin || auth.dataScope === 'ALL' || auth.hasAllBranches) {
-    return;
-  }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'FORBIDDEN',
-      'Bạn không có quyền thao tác tài sản thuộc chi nhánh ngoài phạm vi quản lý.',
-      403,
-    );
-  }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy dữ liệu yêu cầu.');
+}
+
+function applyAssetBranchScope<T extends { where: (...args: any[]) => T }>(
+  builder: T,
+  auth: AuthContext,
+  column: string,
+): T {
+  const scopeIds = getBranchScopeIds(auth);
+  return scopeIds === null ? builder : builder.where(column, 'in', scopeIds);
 }
 
 export async function getUnreturnedAssetsForEmployee(employeeId: number): Promise<
@@ -237,6 +242,8 @@ async function buildFilteredAssetsQuery(auth: AuthContext, query: AssetListQuery
     .leftJoin('departments as d', 'd.id', 'e.department_id')
     .where('a.deleted_at', 'is', null);
 
+  builder = applyAssetBranchScope(builder, auth, 'a.branch_id');
+
   if (scope.mode === 'BRANCH') {
     builder = builder.where('a.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -256,12 +263,8 @@ async function buildFilteredAssetsQuery(auth: AuthContext, query: AssetListQuery
 
   if (query.branchId && Number(query.branchId) > 0) {
     const bid = Number(query.branchId);
-    if (scope.mode === 'BRANCH' && !scope.branchIds.includes(bid)) {
-      throw new AppError(
-        'FORBIDDEN',
-        'Bạn không có quyền xem tài sản của chi nhánh này.',
-        403,
-      );
+    if (!canAccessBranch(auth, bid)) {
+      throw new AppError('NOT_FOUND', 'Không tìm thấy dữ liệu yêu cầu.', 404);
     }
     builder = builder.where('a.branch_id', '=', bid);
   }
@@ -497,13 +500,10 @@ export async function getAssetDetail(
     throw new AppError('ASSET_NOT_FOUND', 'Không tìm thấy tài sản.', 404);
   }
 
+  assertBranchAccess(auth, Number(row.branch_id));
   const scope = await resolveEmployeeAccessScope(auth);
   if (scope.mode === 'BRANCH' && !scope.branchIds.includes(Number(row.branch_id))) {
-    throw new AppError(
-      'FORBIDDEN',
-      'Bạn không có quyền xem tài sản ngoài chi nhánh được phân công.',
-      403,
-    );
+    throw new AppError('NOT_FOUND', 'Không tìm thấy dữ liệu yêu cầu.', 404);
   } else if (scope.mode === 'DEPARTMENT' || scope.mode === 'OWN') {
     const holderAllowed =
       row.holder_employee_id !== null &&
@@ -1094,6 +1094,8 @@ export async function listOffboardingAssetAlerts(
     .where('a.deleted_at', 'is', null)
     .where('e.employment_status', 'in', ['RESIGNED', 'TERMINATED']);
 
+  query = applyAssetBranchScope(query, auth, 'a.branch_id');
+
   if (scope.mode === 'BRANCH') {
     query = query.where('a.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -1331,13 +1333,10 @@ export async function getAssetAssignmentForPdf(
     if (!hasRequiredPermission(auth, 'hrm.assets.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền tải biên bản bàn giao này.', 403);
     }
+    assertBranchAccess(auth, Number(row.branch_id));
     const scope = await resolveEmployeeAccessScope(auth);
     if (scope.mode === 'BRANCH' && !scope.branchIds.includes(Number(row.branch_id))) {
-      throw new AppError(
-        'FORBIDDEN',
-        'Bạn không có quyền tải biên bản tài sản ngoài chi nhánh quản lý.',
-        403,
-      );
+      throw new AppError('NOT_FOUND', 'Không tìm thấy dữ liệu yêu cầu.', 404);
     } else if (scope.mode === 'DEPARTMENT' || scope.mode === 'OWN') {
       const allowed = isEmployeeWithinScope(
         scope,

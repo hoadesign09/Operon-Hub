@@ -12,6 +12,7 @@ import {
 import { generateInitialRanks } from '@/lib/portable/fractional-rank';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import { assertProjectAccess } from '@/modules/projects/projects.access';
 import { MAX_AUTOMATION_DEPTH } from '@/modules/projects/projects.constants';
@@ -126,9 +127,10 @@ export async function listProjectTemplates(
   if (onlyActive) {
     query = query.where('is_active', '=', 1);
   }
-  if (!auth.isSuperAdmin && auth.dataScope !== 'ALL' && auth.branchIds.length > 0) {
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope) {
     query = query.where((eb) =>
-      eb.or([eb('branch_id', 'is', null), eb('branch_id', 'in', auth.branchIds)]),
+      eb.or([eb('branch_id', 'is', null), eb('branch_id', 'in', branchScope)]),
     );
   }
 
@@ -154,6 +156,18 @@ export async function createProjectTemplate(
   auth: AuthContext,
   input: CreateProjectTemplateInput,
 ): Promise<ProjectTemplateView> {
+  if (input.branchId === null || input.branchId === undefined) {
+    if (!auth.hasAllBranches) {
+      throw new AppError(
+        'FORBIDDEN',
+        'Chỉ quản trị viên toàn hệ thống mới được tạo mẫu dự án dùng chung toàn công ty.',
+        403,
+      );
+    }
+  } else {
+    assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
+  }
+
   const db = getDb();
   const code = input.code.toUpperCase();
 
@@ -211,13 +225,25 @@ export async function updateProjectTemplate(
   const db = getDb();
   const existing = await db
     .selectFrom('project_templates')
-    .select(['id'])
+    .select(['id', 'branch_id'])
     .where('id', '=', templateId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
 
   if (!existing) {
     throw new AppError('TEMPLATE_NOT_FOUND', 'Không tìm thấy mẫu dự án.', 404);
+  }
+
+  if (existing.branch_id === null) {
+    if (!auth.hasAllBranches) {
+      throw new AppError(
+        'FORBIDDEN',
+        'Chỉ quản trị viên toàn hệ thống mới được chỉnh sửa mẫu dự án dùng chung toàn công ty.',
+        403,
+      );
+    }
+  } else {
+    assertBranchAccess(auth, Number(existing.branch_id), 'Không tìm thấy mẫu dự án.');
   }
 
   await db
@@ -852,15 +878,30 @@ export async function runDueRecurrenceRules(
   const todayIso = dayjs().format('YYYY-MM-DD');
 
   let query = db
-    .selectFrom('task_recurrence_rules')
-    .selectAll()
-    .where('is_active', '=', 1)
-    .where('deleted_at', 'is', null)
-    .where('next_run_date', '<=', todayIso);
+    .selectFrom('task_recurrence_rules as r')
+    .innerJoin('projects as p', 'p.id', 'r.project_id')
+    .select([
+      'r.id',
+      'r.project_id',
+      'r.template_task_id',
+      'r.frequency',
+      'r.interval_value',
+      'r.next_run_date',
+      'r.end_date',
+    ])
+    .where('r.is_active', '=', 1)
+    .where('r.deleted_at', 'is', null)
+    .where('p.deleted_at', 'is', null)
+    .where('r.next_run_date', '<=', todayIso);
+
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope) {
+    query = query.where('p.branch_id', 'in', branchScope);
+  }
 
   if (projectId) {
     await assertProjectAccess(auth, projectId, 'MANAGE');
-    query = query.where('project_id', '=', projectId);
+    query = query.where('r.project_id', '=', projectId);
   }
 
   const dueRules = await query.execute();

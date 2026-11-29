@@ -25,6 +25,13 @@ import {
   PAYMENT_MODULE_CODE,
 } from '@/modules/payments/payments.constants';
 import { DEFAULT_PAYMENT_BUDGETS_2026 } from '@/modules/payments/budgets.constants';
+import {
+  CAR_BOOKING_DEFAULT_REQUEST_TYPE,
+  CAR_BOOKING_INTER_CITY_DAYS_THRESHOLD,
+  CAR_BOOKING_MODULE_CODE,
+  DEFAULT_SEED_DRIVERS,
+  DEFAULT_SEED_VEHICLES,
+} from '@/modules/car-booking/car-booking.constants';
 import { assertLocalDevEnvironment } from './migrator';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@operonhub.local';
@@ -50,6 +57,7 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'core', code: 'core.branches.create', name: 'Tạo chi nhánh mới', nameEn: 'Create branch' },
   { moduleCode: 'core', code: 'core.branches.update', name: 'Cập nhật chi nhánh', nameEn: 'Update branch' },
   { moduleCode: 'core', code: 'core.branches.delete', name: 'Xóa mềm chi nhánh', nameEn: 'Archive branch' },
+  { moduleCode: 'core', code: 'core.branches.view_all', name: 'Xem dữ liệu mọi chi nhánh', nameEn: 'View data of all branches' },
   { moduleCode: 'core', code: 'core.users.read', name: 'Xem danh sách tài khoản', nameEn: 'View user accounts' },
   { moduleCode: 'core', code: 'core.users.create', name: 'Tạo tài khoản người dùng', nameEn: 'Create user account' },
   { moduleCode: 'core', code: 'core.users.update', name: 'Cập nhật tài khoản & gán vai trò', nameEn: 'Update user account & assign roles' },
@@ -127,6 +135,11 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'payments', code: 'payments.export', name: 'Xuất bảng kê thanh toán Excel và phiếu đề nghị thanh toán PDF', nameEn: 'Export payment ledger to Excel and vouchers to PDF' },
   { moduleCode: 'payments', code: 'payments.budgets.read', name: 'Xem danh sách quỹ ngân sách, số dư khả dụng và sổ cái biến động', nameEn: 'View budget funds, available balances & budget ledger' },
   { moduleCode: 'payments', code: 'payments.budgets.manage', name: 'Tạo, chỉnh sửa, điều chỉnh hạn mức, điều chuyển và đóng mở quỹ ngân sách', nameEn: 'Create, edit, adjust, transfer & freeze/close budget funds' },
+  { moduleCode: 'car_booking', code: 'car_booking.read', name: 'Xem lịch điều xe, danh sách đội xe và phiếu đặt xe trong phạm vi', nameEn: 'View fleet schedule, vehicles & car bookings within scope' },
+  { moduleCode: 'car_booking', code: 'car_booking.create', name: 'Tạo, sửa nháp, gửi duyệt, hủy và đánh giá phiếu đặt xe cá nhân', nameEn: 'Create, edit draft, submit, cancel & rate own car bookings' },
+  { moduleCode: 'car_booking', code: 'car_booking.dispatch', name: 'Điều phối gán/đổi xe & tài xế, xác nhận xuất phát và chốt công-tơ-mét hoàn thành', nameEn: 'Dispatch vehicles & drivers, start trips and record trip completion' },
+  { moduleCode: 'car_booking', code: 'car_booking.manage', name: 'Quản trị toàn diện đội xe, tài xế, sổ bảo dưỡng và toàn bộ phiếu đặt xe', nameEn: 'Manage fleet vehicles, drivers, maintenance logs and all car bookings' },
+  { moduleCode: 'car_booking', code: 'car_booking.export', name: 'Xuất báo cáo tổng hợp chuyến đi Excel và Lệnh điều xe PDF', nameEn: 'Export trip ledger to Excel and vehicle dispatch orders to PDF' },
 ] as const;
 
 const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
@@ -168,6 +181,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.export',
   ],
   HR_MANAGER: [
     'core.branches.read',
@@ -212,6 +228,11 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.read',
     'payments.create',
     'payments.export',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.dispatch',
+    'car_booking.manage',
+    'car_booking.export',
   ],
   HR_STAFF: [
     'core.branches.read',
@@ -246,6 +267,11 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.read',
     'payments.create',
     'payments.export',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.dispatch',
+    'car_booking.manage',
+    'car_booking.export',
   ],
   PAYROLL_ACCOUNTANT: [
     'core.branches.read',
@@ -281,6 +307,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'car_booking.read',
+    'car_booking.create',
   ],
   ADMIN_OPS: [
     'core.branches.read',
@@ -312,6 +340,11 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.create',
     'payments.export',
     'payments.budgets.read',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.dispatch',
+    'car_booking.manage',
+    'car_booking.export',
   ],
   DEPT_MANAGER: [
     'core.approvals.read',
@@ -336,6 +369,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.create',
     'payments.export',
     'payments.budgets.read',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.export',
   ],
   EMPLOYEE: [
     'core.approvals.read',
@@ -364,6 +400,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'it_requests.export',
     'payments.read',
     'payments.create',
+    'car_booking.read',
+    'car_booking.create',
   ],
   PMO_MANAGER: BASELINE_PERMISSIONS.filter(
     (p) =>
@@ -375,6 +413,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
       p.code === 'payments.read' ||
       p.code === 'payments.create' ||
       p.code === 'payments.export' ||
+      p.code === 'car_booking.read' ||
+      p.code === 'car_booking.create' ||
+      p.code === 'car_booking.export' ||
       p.code === 'core.approvals.read' ||
       p.code === 'core.approvals.act' ||
       p.code === 'core.branches.read' ||
@@ -409,6 +450,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.read',
     'payments.create',
     'payments.export',
+    'car_booking.read',
+    'car_booking.create',
   ],
   FINANCE_ACCOUNTANT: [
     'core.branches.read',
@@ -434,6 +477,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'car_booking.read',
+    'car_booking.create',
+    'car_booking.export',
   ],
 };
 
@@ -3162,6 +3208,380 @@ async function seedDefaultPaymentBudgets(conn: Connection): Promise<void> {
   }
 }
 
+async function seedDefaultCarBookingModule(
+  conn: Connection,
+  roleMap: Map<string, number>,
+): Promise<void> {
+  const [branchRows] = await conn.execute<mysql.RowDataPacket[]>(
+    'SELECT id FROM branches WHERE code = ? AND deleted_at IS NULL LIMIT 1',
+    ['HQ'],
+  );
+  if (branchRows.length === 0) {
+    return;
+  }
+  const hqBranchId = Number(branchRows[0].id);
+
+  const [adminRows] = await conn.execute<mysql.RowDataPacket[]>(
+    'SELECT id FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
+    [DEFAULT_ADMIN_EMAIL],
+  );
+  const ownerUserId = adminRows.length > 0 ? Number(adminRows[0].id) : null;
+
+  const adminOpsRoleId = roleMap.get('ADMIN_OPS') ?? roleMap.get('HR_MANAGER') ?? roleMap.get('SUPER_ADMIN');
+  const executiveRoleId = roleMap.get('EXECUTIVE') ?? roleMap.get('SUPER_ADMIN');
+
+  // 1. Seed 2 default approval workflows for car_booking / CAR_BOOKING
+  const workflowsToSeed = [
+    {
+      name: 'Phê duyệt Đặt xe Nội thành / Trong ngày (≤ 1 ngày)',
+      nameEn: 'Same-Day / Inner-City Car Booking Approval (<= 1 day)',
+      description: 'Luồng duyệt 1 cấp cho chuyến đi trong ngày do Hành chính / Điều xe phê duyệt.',
+      conditions: JSON.stringify({ maxDays: CAR_BOOKING_INTER_CITY_DAYS_THRESHOLD - 1 }),
+      steps: [
+        { stepOrder: 1, approverType: 'ROLE', approverRoleId: adminOpsRoleId ?? null },
+      ],
+    },
+    {
+      name: 'Phê duyệt Đặt xe Ngoại tỉnh / Dài ngày (≥ 2 ngày)',
+      nameEn: 'Inter-City / Multi-Day Car Booking Approval (>= 2 days)',
+      description: 'Luồng duyệt 2 cấp: Quản lý trực tiếp → Hành chính / Ban Giám đốc cho chuyến đi dài ngày.',
+      conditions: JSON.stringify({ minDays: CAR_BOOKING_INTER_CITY_DAYS_THRESHOLD }),
+      steps: [
+        { stepOrder: 1, approverType: 'DIRECT_MANAGER', approverRoleId: adminOpsRoleId ?? null },
+        { stepOrder: 2, approverType: 'ROLE', approverRoleId: executiveRoleId ?? adminOpsRoleId ?? null },
+      ],
+    },
+  ];
+
+  for (const wf of workflowsToSeed) {
+    const [existingWf] = await conn.execute<mysql.RowDataPacket[]>(
+      `SELECT id FROM approval_workflows
+       WHERE module_code = ? AND request_type = ? AND name = ? AND deleted_at IS NULL
+       LIMIT 1`,
+      [CAR_BOOKING_MODULE_CODE, CAR_BOOKING_DEFAULT_REQUEST_TYPE, wf.name],
+    );
+    if (existingWf.length === 0) {
+      const [insertedWf] = await conn.execute<mysql.ResultSetHeader>(
+        `INSERT INTO approval_workflows (
+          module_code, request_type, branch_id, name, name_en, description, conditions_json, is_active, created_by
+        ) VALUES (?, ?, NULL, ?, ?, ?, ?, 1, ?)`,
+        [
+          CAR_BOOKING_MODULE_CODE,
+          CAR_BOOKING_DEFAULT_REQUEST_TYPE,
+          wf.name,
+          wf.nameEn,
+          wf.description,
+          wf.conditions,
+          ownerUserId,
+        ],
+      );
+      const workflowId = Number(insertedWf.insertId);
+      for (const step of wf.steps) {
+        await conn.execute(
+          `INSERT INTO approval_workflow_steps (workflow_id, step_order, approver_type, approver_role_id, approver_user_id)
+           VALUES (?, ?, ?, ?, NULL)`,
+          [workflowId, step.stepOrder, step.approverType, step.approverRoleId],
+        );
+      }
+    }
+  }
+
+  // 2. Seed sample drivers
+  const driverIdMap = new Map<string, number>();
+  for (const drv of DEFAULT_SEED_DRIVERS) {
+    await conn.execute(
+      `INSERT INTO company_drivers (
+        branch_id, employee_id, driver_code, full_name, phone, license_number,
+        license_class, license_expiry_date, status, notes, created_by, updated_by
+      ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        full_name = VALUES(full_name),
+        phone = VALUES(phone),
+        license_class = VALUES(license_class)`,
+      [
+        hqBranchId,
+        drv.driverCode,
+        drv.fullName,
+        drv.phone,
+        drv.licenseNumber,
+        drv.licenseClass,
+        drv.licenseExpiryDate,
+        drv.status,
+        drv.notes,
+        ownerUserId,
+        ownerUserId,
+      ],
+    );
+    const [dRows] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM company_drivers WHERE driver_code = ? LIMIT 1',
+      [drv.driverCode],
+    );
+    if (dRows.length > 0) {
+      driverIdMap.set(drv.driverCode, Number(dRows[0].id));
+    }
+  }
+
+  // 3. Seed sample vehicles
+  const vehicleIdMap = new Map<string, number>();
+  for (const v of DEFAULT_SEED_VEHICLES) {
+    const defaultDriverId = driverIdMap.get(v.defaultDriverCode) ?? null;
+    await conn.execute(
+      `INSERT INTO company_vehicles (
+        branch_id, default_driver_id, plate_number, name, name_en, brand, model,
+        manufacture_year, color, vehicle_type, seat_capacity, fuel_type, fuel_rate_per_100km,
+        current_odometer_km, registration_expiry_date, insurance_expiry_date,
+        next_maintenance_km, next_maintenance_date, allow_self_drive, features_json,
+        status, notes, created_by, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        name_en = VALUES(name_en),
+        default_driver_id = COALESCE(default_driver_id, VALUES(default_driver_id))`,
+      [
+        hqBranchId,
+        defaultDriverId,
+        v.plateNumber,
+        v.name,
+        v.nameEn,
+        v.brand,
+        v.model,
+        v.manufactureYear,
+        v.color,
+        v.vehicleType,
+        v.seatCapacity,
+        v.fuelType,
+        v.fuelRatePer100km,
+        v.currentOdometerKm,
+        v.registrationExpiryDate,
+        v.insuranceExpiryDate,
+        v.nextMaintenanceKm,
+        v.nextMaintenanceDate,
+        v.allowSelfDrive ? 1 : 0,
+        JSON.stringify(v.features),
+        v.status,
+        v.notes,
+        ownerUserId,
+        ownerUserId,
+      ],
+    );
+    const [vRows] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM company_vehicles WHERE plate_number = ? LIMIT 1',
+      [v.plateNumber],
+    );
+    if (vRows.length > 0) {
+      vehicleIdMap.set(v.plateNumber, Number(vRows[0].id));
+    }
+  }
+
+  // 4. Seed 1 maintenance record if none exists
+  const camryId = vehicleIdMap.get('51A-889.22') ?? null;
+  const carnivalId = vehicleIdMap.get('51K-612.88') ?? null;
+  const fortunerId = vehicleIdMap.get('51H-445.19') ?? null;
+  const drv1Id = driverIdMap.get('DRV-001') ?? null;
+  const drv2Id = driverIdMap.get('DRV-002') ?? null;
+
+  if (camryId) {
+    const [mRows] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM vehicle_maintenance_logs WHERE vehicle_id = ? LIMIT 1',
+      [camryId],
+    );
+    if (mRows.length === 0) {
+      await conn.execute(
+        `INSERT INTO vehicle_maintenance_logs (
+          vehicle_id, log_type, service_date, odometer_km, cost, vendor_name,
+          description, next_due_date, next_due_km, created_by
+        ) VALUES (?, 'MAINTENANCE', '2026-10-15', 15000, 3850000.00, 'Toyota Đông Sài Gòn',
+          'Bảo dưỡng định kỳ cấp 15.000 km: thay nhớt máy, lọc nhớt, cân bằng động lốp.', '2027-01-15', 20000, ?)`,
+        [camryId, ownerUserId],
+      );
+    }
+  }
+
+  // 5. Seed 3 realistic sample bookings (idempotent by booking_code)
+  if (!ownerUserId) {
+    return;
+  }
+
+  const [empRows] = await conn.execute<mysql.RowDataPacket[]>(
+    'SELECT id, department_id FROM employees WHERE user_id = ? AND deleted_at IS NULL LIMIT 1',
+    [ownerUserId],
+  );
+  const empId = empRows.length > 0 ? Number(empRows[0].id) : null;
+  const deptId = empRows.length > 0 && empRows[0].department_id ? Number(empRows[0].department_id) : null;
+
+  const now = new Date();
+  const fmtSql = (d: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  };
+  const addDaysAt = (days: number, hour: number, minute = 0) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour, minute, 0);
+    return fmtSql(d);
+  };
+
+  const sampleBookings = [
+    {
+      code: 'CAR-202611-0001',
+      vehicleId: camryId,
+      driverId: drv1Id,
+      requestedVehicleType: 'SEDAN_4',
+      driveMode: 'WITH_DRIVER',
+      tripScope: 'AIRPORT',
+      tripType: 'ROUND_TRIP',
+      priority: 'HIGH',
+      purpose: 'Đưa đón đoàn đối tác Nhật Bản tại Sân bay Tân Sơn Nhất về Trụ sở HQ',
+      pickup: 'Trụ sở chính HQ — Quận 1, TP.HCM',
+      destination: 'Cảng hàng không Quốc tế Tân Sơn Nhất (Ga Quốc tế)',
+      startTime: addDaysAt(-2, 8, 30),
+      endTime: addDaysAt(-2, 11, 30),
+      passengers: 3,
+      passengersSummary: 'Giám đốc Điều hành, Trưởng phòng Kinh doanh, Phiên dịch viên',
+      estKm: 32,
+      status: 'COMPLETED',
+      actualStart: addDaysAt(-2, 8, 25),
+      actualEnd: addDaysAt(-2, 11, 20),
+      startOdo: 18414,
+      endOdo: 18450,
+      actualKm: 36,
+      fuelCost: 120000,
+      tollCost: 30000,
+      parkingCost: 50000,
+      otherCost: 0,
+      totalCost: 200000,
+      rating: 5,
+      feedback: 'Tài xế đến sớm 10 phút, xe sạch sẽ, đón khách đúng giờ.',
+    },
+    {
+      code: 'CAR-202611-0002',
+      vehicleId: carnivalId,
+      driverId: drv2Id,
+      requestedVehicleType: 'MPV_7',
+      driveMode: 'WITH_DRIVER',
+      tripScope: 'INTER_CITY',
+      tripType: 'ROUND_TRIP',
+      priority: 'NORMAL',
+      purpose: 'Khảo sát nhà máy khách hàng tại KCN VSIP II Bình Dương',
+      pickup: 'Trụ sở chính HQ — Quận 1, TP.HCM',
+      destination: 'KCN VSIP II, TP. Thủ Dầu Một, Bình Dương',
+      startTime: addDaysAt(1, 8, 0),
+      endTime: addDaysAt(1, 17, 0),
+      passengers: 5,
+      passengersSummary: 'Nhóm Kỹ thuật & Ban Dự án (5 thành viên)',
+      estKm: 95,
+      status: 'DISPATCHED',
+      actualStart: null,
+      actualEnd: null,
+      startOdo: null,
+      endOdo: null,
+      actualKm: null,
+      fuelCost: 0,
+      tollCost: 0,
+      parkingCost: 0,
+      otherCost: 0,
+      totalCost: 0,
+      rating: null,
+      feedback: null,
+    },
+    {
+      code: 'CAR-202611-0003',
+      vehicleId: fortunerId,
+      driverId: null,
+      requestedVehicleType: 'SUV_7',
+      driveMode: 'WITH_DRIVER',
+      tripScope: 'CLIENT_VIP',
+      tripType: 'ONE_WAY',
+      priority: 'NORMAL',
+      purpose: 'Đưa Ban Dự án đi ký kết hợp đồng với đối tác tại Quận 7',
+      pickup: 'Trụ sở chính HQ — Quận 1, TP.HCM',
+      destination: 'Phú Mỹ Hưng, Quận 7, TP.HCM',
+      startTime: addDaysAt(2, 13, 30),
+      endTime: addDaysAt(2, 16, 30),
+      passengers: 4,
+      passengersSummary: 'PMO Manager & nhóm Pháp chế',
+      estKm: 24,
+      status: 'APPROVED',
+      actualStart: null,
+      actualEnd: null,
+      startOdo: null,
+      endOdo: null,
+      actualKm: null,
+      fuelCost: 0,
+      tollCost: 0,
+      parkingCost: 0,
+      otherCost: 0,
+      totalCost: 0,
+      rating: null,
+      feedback: null,
+    },
+  ];
+
+  for (const b of sampleBookings) {
+    const [existing] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM car_bookings WHERE booking_code = ? LIMIT 1',
+      [b.code],
+    );
+    if (existing.length > 0) {
+      continue;
+    }
+    const [res] = await conn.execute<mysql.ResultSetHeader>(
+      `INSERT INTO car_bookings (
+        booking_code, branch_id, department_id, requester_user_id, requester_employee_id,
+        vehicle_id, driver_id, requested_vehicle_type, drive_mode, trip_scope, trip_type, priority,
+        purpose, pickup_location, destination, start_time, end_time, passenger_count, passengers_summary,
+        estimated_distance_km, status, dispatched_by, dispatched_at, dispatch_note,
+        actual_start_time, actual_end_time, start_odometer_km, end_odometer_km, actual_distance_km,
+        fuel_cost, toll_cost, parking_cost, other_cost, total_cost,
+        service_rating, service_feedback, created_by, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        b.code,
+        hqBranchId,
+        deptId,
+        ownerUserId,
+        empId,
+        b.vehicleId,
+        b.driverId,
+        b.requestedVehicleType,
+        b.driveMode,
+        b.tripScope,
+        b.tripType,
+        b.priority,
+        b.purpose,
+        b.pickup,
+        b.destination,
+        b.startTime,
+        b.endTime,
+        b.passengers,
+        b.passengersSummary,
+        b.estKm,
+        b.status,
+        b.status === 'DISPATCHED' || b.status === 'COMPLETED' ? ownerUserId : null,
+        b.status === 'DISPATCHED' || b.status === 'COMPLETED' ? addDaysAt(-3, 15, 0) : null,
+        b.status === 'DISPATCHED' ? 'Đã xác nhận xe Carnival & tài xế Trần Minh Tuấn, có thẻ ETC sẵn.' : null,
+        b.actualStart,
+        b.actualEnd,
+        b.startOdo,
+        b.endOdo,
+        b.actualKm,
+        b.fuelCost,
+        b.tollCost,
+        b.parkingCost,
+        b.otherCost,
+        b.totalCost,
+        b.rating,
+        b.feedback,
+        ownerUserId,
+        ownerUserId,
+      ],
+    );
+    await conn.execute(
+      `INSERT INTO car_booking_activities (booking_id, actor_user_id, action_type, detail_json)
+       VALUES (?, ?, 'CREATED', ?)`,
+      [Number(res.insertId), ownerUserId, JSON.stringify({ status: b.status, seed: true })],
+    );
+  }
+}
+
 export async function runCoreSeed(): Promise<void> {
   assertLocalDevEnvironment(process.env);
   const env = parseServerEnv(process.env);
@@ -3196,8 +3616,9 @@ export async function runCoreSeed(): Promise<void> {
     await seedDefaultItRequestsModule(conn, roleMap);
     await seedDefaultPaymentsModule(conn, roleMap);
     await seedDefaultPaymentBudgets(conn);
+    await seedDefaultCarBookingModule(conn, roleMap);
     console.log(
-      '[SEED CORE OK] Đã khởi tạo chi nhánh HQ, 11 roles, permissions, Super Admin, IT Support, Kế toán Thanh toán, quy trình duyệt, cơ cấu tổ chức, hồ sơ NV, hợp đồng, quỹ phép, chấm công, cấu hình lương, kho tài sản, phòng họp, thông báo, Đề xuất, IT Request, Đề nghị Thanh toán & 5 Quỹ Ngân sách FY2026 mẫu.',
+      '[SEED CORE OK] Đã khởi tạo chi nhánh HQ, 11 roles, permissions, Super Admin, IT Support, Kế toán Thanh toán, quy trình duyệt, cơ cấu tổ chức, hồ sơ NV, hợp đồng, quỹ phép, chấm công, cấu hình lương, kho tài sản, phòng họp, thông báo, Đề xuất, IT Request, Đề nghị Thanh toán, 5 Quỹ Ngân sách FY2026 & Module Đặt xe Công tác (4 xe, 3 tài xế, 3 chuyến mẫu).',
     );
   } finally {
     await conn.end();

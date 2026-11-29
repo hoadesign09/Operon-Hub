@@ -111,6 +111,7 @@ const MODULE_OPTIONS = [
   { value: 'proposals', vi: 'Đề xuất & Tờ trình', en: 'Proposals' },
   { value: 'it_requests', vi: 'Yêu cầu Hỗ trợ IT', en: 'IT Support' },
   { value: 'payments', vi: 'Thanh toán & Ngân sách', en: 'Payments & Budgets' },
+  { value: 'car_booking', vi: 'Đặt xe Công tác & Đội xe', en: 'Company Car Booking & Fleet' },
 ] as const;
 
 export default function AuditLogsSettingsPage() {

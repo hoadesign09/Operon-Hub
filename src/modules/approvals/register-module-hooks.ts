@@ -31,6 +31,10 @@ import {
   handlePaymentApprovalCompletion,
   PAYMENT_ENTITY_TYPE,
 } from '@/modules/payments/payment-approval-hook';
+import {
+  CAR_BOOKING_ENTITY_TYPE,
+  handleCarBookingApprovalCompletion,
+} from '@/modules/car-booking/car-booking-approval-hook';
 
 let hooksRegistered = false;
 
@@ -71,6 +75,10 @@ export function ensureApprovalHooksRegistered(): void {
   registerApprovalCompletionHook(
     PAYMENT_ENTITY_TYPE,
     handlePaymentApprovalCompletion,
+  );
+  registerApprovalCompletionHook(
+    CAR_BOOKING_ENTITY_TYPE,
+    handleCarBookingApprovalCompletion,
   );
   hooksRegistered = true;
 }

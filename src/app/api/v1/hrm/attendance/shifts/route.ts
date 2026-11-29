@@ -7,9 +7,9 @@ import { AppError, created, ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async (request: NextRequest) => {
+  async (request: NextRequest, _context, auth) => {
     const sp = request.nextUrl.searchParams;
-    const items = await listWorkShifts({
+    const items = await listWorkShifts(auth, {
       branchId: sp.get('branchId'),
       isActive: sp.get('isActive'),
       search: sp.get('search'),

@@ -22,7 +22,7 @@ export const PUT = withAuth<{ id: string }>(
     const result = await updateRolePermissions(
       roleId,
       input.permissionIds,
-      auth.userId,
+      auth,
       getRequestIp(request),
     );
     return ok(result);

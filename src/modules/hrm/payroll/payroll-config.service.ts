@@ -8,6 +8,7 @@ import {
   type PitBracketConfig,
 } from '@/modules/hrm/payroll/payroll-calculator';
 import type { PayrollConfigInput } from '@/modules/hrm/payroll/payroll.schema';
+import { AppError } from '@/shared/api-response';
 
 export const PAYROLL_CONFIG_SETTING_KEY = 'hrm.payroll.config';
 
@@ -118,6 +119,13 @@ export async function updatePayrollConfig(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<PayrollConfig> {
+  if (!auth.hasAllBranches) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Chỉ quản trị toàn hệ thống mới được phép cập nhật cấu hình tính lương toàn công ty.',
+      403,
+    );
+  }
   const db = getDb();
   const existingRow = await db
     .selectFrom('settings')

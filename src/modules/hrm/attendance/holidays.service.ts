@@ -1,6 +1,11 @@
 import { getDb } from '@/config/database';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import { extractIsoDate } from '@/modules/hrm/attendance/attendance-calculator';
 import type {
   CreateHolidayInput,
@@ -20,11 +25,22 @@ export interface HolidayItem {
   note: string | null;
 }
 
-export async function listHolidays(query: {
-  year?: string | null;
-  branchId?: string | null;
-}): Promise<HolidayItem[]> {
+export async function listHolidays(
+  auth: AuthContext,
+  query: {
+    year?: string | null;
+    branchId?: string | null;
+  },
+): Promise<HolidayItem[]> {
   const db = getDb();
+  const branchScopeIds = getBranchScopeIds(auth);
+
+  if (query.branchId && Number(query.branchId) > 0) {
+    if (!canAccessBranch(auth, Number(query.branchId))) {
+      return [];
+    }
+  }
+
   let builder = db
     .selectFrom('holidays as h')
     .leftJoin('branches as b', 'b.id', 'h.branch_id')
@@ -40,6 +56,12 @@ export async function listHolidays(query: {
       'h.note',
     ])
     .where('h.deleted_at', 'is', null);
+
+  if (branchScopeIds) {
+    builder = builder.where((eb) =>
+      eb.or([eb('h.branch_id', 'is', null), eb('h.branch_id', 'in', branchScopeIds)]),
+    );
+  }
 
   if (query.year && /^\d{4}$/.test(query.year.trim())) {
     const year = query.year.trim();
@@ -102,16 +124,17 @@ async function assertNoDuplicateHoliday(
 }
 
 function assertHolidayBranchWriteAllowed(auth: AuthContext, branchId: number | null): void {
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
+  if (auth.hasAllBranches) {
     return;
   }
-  if (branchId === null || !auth.branchIds.includes(branchId)) {
+  if (branchId === null) {
     throw new AppError(
       'FORBIDDEN',
-      'Bạn chỉ được phép quản lý ngày lễ trong phạm vi chi nhánh được phân công.',
+      'Chỉ quản trị toàn hệ thống mới được phép tạo/sửa/xóa ngày lễ áp dụng toàn công ty.',
       403,
     );
   }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy ngày lễ hoặc chi nhánh.');
 }
 
 export async function createHoliday(
@@ -151,7 +174,7 @@ export async function createHoliday(
     })
     .executeTakeFirstOrThrow();
 
-  const items = await listHolidays({ year: input.holidayDate.slice(0, 4) });
+  const items = await listHolidays(auth, { year: input.holidayDate.slice(0, 4) });
   const created = items.find((item) => item.id === Number(inserted.insertId));
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại ngày lễ vừa tạo.', 500);
@@ -219,7 +242,7 @@ export async function updateHoliday(
     .where('id', '=', id)
     .execute();
 
-  const items = await listHolidays({ year: nextDate.slice(0, 4) });
+  const items = await listHolidays(auth, { year: nextDate.slice(0, 4) });
   const updated = items.find((item) => item.id === id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể tải lại ngày lễ sau khi cập nhật.', 500);

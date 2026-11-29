@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { MultiPeoplePicker, type PeoplePickerPerson } from '@/components/ui/PeoplePicker';
 import type { TaskPriority, TaskType } from '@/config/database';
 import type {
   ProjectColumnView,
@@ -60,13 +61,26 @@ export function TaskFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const memberOptions = useMemo<PeoplePickerPerson[]>(
+    () =>
+      members.map((m) => ({
+        id: m.employeeId,
+        employeeId: m.employeeId,
+        code: m.employeeCode,
+        fullName: m.fullName,
+        email: m.workEmail,
+        subtitle: [
+          ln(m.positionName ?? '', m.positionNameEn),
+          ln(m.departmentName ?? '', m.departmentNameEn),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        department: ln(m.departmentName ?? '', m.departmentNameEn) || null,
+      })),
+    [members, ln],
+  );
 
-  function toggleAssignee(empId: number) {
-    setSelectedAssignees((prev) =>
-      prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId],
-    );
-  }
+  if (!isOpen) return null;
 
   function toggleLabel(lblId: number) {
     setSelectedLabels((prev) =>
@@ -290,25 +304,15 @@ export function TaskFormModal({
             <label className="mb-1.5 block text-xs font-medium text-slate-700">
               {tr('Người thực hiện (chọn nhiều)', 'Assignees (multi-select)')}
             </label>
-            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
-              {members.map((m) => {
-                const active = selectedAssignees.includes(m.employeeId);
-                return (
-                  <button
-                    key={m.employeeId}
-                    type="button"
-                    onClick={() => toggleAssignee(m.employeeId)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'bg-blue-600 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {m.fullName}
-                  </button>
-                );
-              })}
-            </div>
+            <MultiPeoplePicker
+              localOptions={memberOptions}
+              value={selectedAssignees}
+              onChange={(ids) => setSelectedAssignees(ids)}
+              placeholder={tr(
+                'Nhập tên hoặc mã thành viên dự án để giao việc...',
+                'Search project members to assign...',
+              )}
+            />
           </div>
 
           {labels.length > 0 && (

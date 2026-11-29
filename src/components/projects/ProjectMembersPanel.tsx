@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { IconTrash, IconUserPlus } from '@tabler/icons-react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import type { ProjectMemberRole } from '@/config/database';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
@@ -37,7 +38,8 @@ export function ProjectMembersPanel({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [removingMember, setRemovingMember] = useState<ProjectMemberView | null>(null);
 
-  const memberEmpIds = new Set(members.map((m) => m.employeeId));
+  const memberEmpIdsList = members.map((m) => m.employeeId);
+  const memberEmpIds = new Set(memberEmpIdsList);
   const availableEmployees = employees.filter((e) => !memberEmpIds.has(e.id));
 
   async function handleAddMember(e: FormEvent) {
@@ -144,19 +146,28 @@ export function ProjectMembersPanel({
             <label className="mb-1 block text-xs font-medium text-slate-600">
               {tr('Chọn nhân sự tham gia', 'Select Employee')}
             </label>
-            <select
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
+            <PeoplePicker
+              entity="employee"
               required
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="">{tr('-- Chọn nhân viên --', '-- Select employee --')}</option>
-              {availableEmployees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.employeeCode} — {emp.fullName}
-                </option>
-              ))}
-            </select>
+              excludeIds={memberEmpIdsList}
+              value={employeeId ? Number(employeeId) : null}
+              initialPerson={(() => {
+                const matched = availableEmployees.find((emp) => String(emp.id) === employeeId);
+                return matched
+                  ? {
+                      id: matched.id,
+                      employeeId: matched.id,
+                      code: matched.employeeCode,
+                      fullName: matched.fullName,
+                    }
+                  : null;
+              })()}
+              onChange={(id) => setEmployeeId(id ? String(id) : '')}
+              placeholder={tr(
+                'Nhập tên, email hoặc mã NV để mời...',
+                'Search employee by name, email or code...',
+              )}
+            />
           </div>
 
           <div className="md:col-span-3">

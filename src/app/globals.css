@@ -197,19 +197,24 @@ html.dark .portal-precision-grid .absolute.bg-white {
 }
 
 /* 4. Form Inputs, Selects & Textareas — Crisp Compact ERP Standard */
-.portal-precision-grid input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.portal-precision-grid input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([data-people-picker-input]),
 .portal-precision-grid select,
 .portal-precision-grid textarea {
   border-radius: var(--pg-radius);
   border-color: var(--pg-border-input);
 }
 
-.portal-precision-grid input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
+.portal-precision-grid input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([data-people-picker-input]):focus,
 .portal-precision-grid select:focus,
 .portal-precision-grid textarea:focus {
   border-color: var(--pg-primary);
   box-shadow: 0 0 0 2px rgba(29, 78, 137, 0.16);
   outline: none;
+}
+
+.portal-precision-grid [data-people-picker-well]:focus-within {
+  border-color: var(--pg-primary);
+  box-shadow: 0 0 0 2px rgba(29, 78, 137, 0.16);
 }
 
 /* 5. Signature Precision Grid Tables — Column Gridlines, Zebra Striping & Tabular Numbers */

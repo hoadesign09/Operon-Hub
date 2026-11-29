@@ -4,7 +4,10 @@ import path from 'node:path';
 import { getDb } from '@/config/database';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { createNotification } from '@/modules/notifications/notifications.service';
-import { assertProjectAccess } from '@/modules/projects/projects.access';
+import {
+  assertEmployeesInBranchScope,
+  assertProjectAccess,
+} from '@/modules/projects/projects.access';
 import {
   ALLOWED_TASK_ATTACHMENT_MIME_TYPES,
   MAX_TASK_ATTACHMENT_SIZE_BYTES,
@@ -235,6 +238,7 @@ export async function createTaskComment(
   const access = await assertProjectAccess(auth, Number(task.project_id), 'CONTRIBUTE');
   const authorEmployeeId = access.employeeId ?? access.project.managerEmployeeId;
   const mentionedIds = Array.from(new Set(input.mentionedEmployeeIds ?? []));
+  await assertEmployeesInBranchScope(auth, mentionedIds);
 
   if (input.parentCommentId) {
     const parent = await db

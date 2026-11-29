@@ -44,6 +44,7 @@ import {
 } from '@/components/it-requests/ItRequestFormModal';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { SkeletonDetailPage } from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
@@ -1211,19 +1212,24 @@ export default function ItRequestDetailPage() {
                   {tr('Kỹ thuật viên IT phụ trách', 'Assigned IT Technician')}
                 </label>
                 {detail.actions.canAssign ? (
-                  <select
+                  <PeoplePicker
+                    size="sm"
                     disabled={isActing}
-                    value={detail.assignedToUserId ?? ''}
-                    onChange={(e) => void handleAssignChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
-                  >
-                    <option value="">{tr('-- Chưa phân công --', '-- Unassigned --')}</option>
-                    {staff.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.fullName} ({st.openTicketCount} {tr('đang mở', 'open')})
-                      </option>
-                    ))}
-                  </select>
+                    value={detail.assignedToUserId ?? null}
+                    localOptions={staff.map((st) => ({
+                      id: st.id,
+                      userId: st.id,
+                      fullName: st.fullName,
+                      email: st.email,
+                      badge: `${st.openTicketCount} ${tr('đang mở', 'open')}`,
+                      badgeTone: st.openTicketCount > 5 ? 'warning' : 'neutral',
+                    }))}
+                    onChange={(id) => void handleAssignChange(id ? String(id) : '')}
+                    placeholder={tr(
+                      'Tìm kỹ thuật viên IT để phân công...',
+                      'Search IT technician to assign...',
+                    )}
+                  />
                 ) : (
                   <div className="rounded-xl bg-slate-50 px-3 py-2 font-semibold text-slate-800">
                     {detail.assignedToName ?? tr('Chưa phân công', 'Unassigned')}

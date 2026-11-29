@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   IconActivity,
   IconAlertTriangle,
@@ -20,6 +20,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { MultiPeoplePicker, type PeoplePickerPerson } from '@/components/ui/PeoplePicker';
 import {
   Skeleton,
   SkeletonFormFields,
@@ -74,6 +75,24 @@ export function TaskDetailDrawer({
   onRequestCreateSubtask,
 }: TaskDetailDrawerProps) {
   const { locale, tr, ln } = useI18n();
+  const memberPickerOptions = useMemo<PeoplePickerPerson[]>(
+    () =>
+      members.map((m) => ({
+        id: m.employeeId,
+        employeeId: m.employeeId,
+        code: m.employeeCode,
+        fullName: m.fullName,
+        email: m.workEmail,
+        subtitle: [
+          ln(m.positionName ?? '', m.positionNameEn),
+          ln(m.departmentName ?? '', m.departmentNameEn),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        department: ln(m.departmentName ?? '', m.departmentNameEn) || null,
+      })),
+    [members, ln],
+  );
   const trRef = useRef(tr);
   useEffect(() => {
     trRef.current = tr;
@@ -782,31 +801,16 @@ export function TaskDetailDrawer({
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     {tr('Người thực hiện', 'Assignees')}
                   </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {members.map((m) => {
-                      const active = editAssignees.includes(m.employeeId);
-                      return (
-                        <button
-                          key={m.employeeId}
-                          type="button"
-                          onClick={() =>
-                            setEditAssignees((prev) =>
-                              prev.includes(m.employeeId)
-                                ? prev.filter((id) => id !== m.employeeId)
-                                : [...prev, m.employeeId],
-                            )
-                          }
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            active
-                              ? 'bg-blue-600 text-white'
-                              : 'border border-slate-200 bg-slate-50 text-slate-700'
-                          }`}
-                        >
-                          {m.fullName}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <MultiPeoplePicker
+                    localOptions={memberPickerOptions}
+                    size="sm"
+                    value={editAssignees}
+                    onChange={(ids) => setEditAssignees(ids)}
+                    placeholder={tr(
+                      'Tìm thành viên dự án để giao việc...',
+                      'Search project members to assign...',
+                    )}
+                  />
                 </div>
                 {labels.length > 0 && (
                   <div>
@@ -1136,31 +1140,15 @@ export function TaskDetailDrawer({
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[11px] font-medium text-slate-500">@Mention:</span>
-                    {members.slice(0, 6).map((m) => {
-                      const active = mentionIds.includes(m.employeeId);
-                      return (
-                        <button
-                          key={m.employeeId}
-                          type="button"
-                          onClick={() =>
-                            setMentionIds((prev) =>
-                              prev.includes(m.employeeId)
-                                ? prev.filter((id) => id !== m.employeeId)
-                                : [...prev, m.employeeId],
-                            )
-                          }
-                          className={`rounded-full px-2 py-0.5 text-[11px] ${
-                            active
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-white text-slate-600 ring-1 ring-slate-200'
-                          }`}
-                        >
-                          @{m.fullName.split(' ').slice(-1)[0]}
-                        </button>
-                      );
-                    })}
+                  <div className="flex min-w-[220px] flex-1 items-center gap-1.5">
+                    <span className="shrink-0 text-[11px] font-medium text-slate-500">@Mention:</span>
+                    <MultiPeoplePicker
+                      localOptions={memberPickerOptions}
+                      size="sm"
+                      value={mentionIds}
+                      onChange={(ids) => setMentionIds(ids)}
+                      placeholder={tr('Nhập tên để @nhắc thành viên...', 'Type name to @mention...')}
+                    />
                   </div>
                   <button
                     type="submit"

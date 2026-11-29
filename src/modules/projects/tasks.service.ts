@@ -11,9 +11,12 @@ import { wouldCreateCycle } from '@/lib/portable/tree-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import { recordTaskActivity } from '@/modules/projects/collaboration.service';
 import {
+  assertEmployeeInBranchScope,
+  assertEmployeesInBranchScope,
   assertProjectAccess,
   resolveEmployeeForUser,
 } from '@/modules/projects/projects.access';
@@ -665,6 +668,8 @@ export async function listMyTasks(
     'tasks.updated_at',
   ] as const;
 
+  const branchScope = getBranchScopeIds(auth);
+
   let assignedQuery = db
     .selectFrom('task_assignees')
     .innerJoin('tasks', 'tasks.id', 'task_assignees.task_id')
@@ -677,35 +682,46 @@ export async function listMyTasks(
     .where('projects.deleted_at', 'is', null)
     .where('projects.status', '!=', 'ARCHIVED');
 
+  if (branchScope) {
+    assignedQuery = assignedQuery.where('projects.branch_id', 'in', branchScope);
+  }
   if (!options.includeDone) {
     assignedQuery = assignedQuery.where('tasks.status_category', '!=', 'DONE');
   }
 
+  let watchingQuery = db
+    .selectFrom('task_watchers')
+    .innerJoin('tasks', 'tasks.id', 'task_watchers.task_id')
+    .innerJoin('projects', 'projects.id', 'tasks.project_id')
+    .innerJoin('project_board_columns', 'project_board_columns.id', 'tasks.column_id')
+    .innerJoin('employees as rep_emp', 'rep_emp.id', 'tasks.reporter_employee_id')
+    .select([...baseSelect])
+    .where('task_watchers.employee_id', '=', employee.id)
+    .where('tasks.deleted_at', 'is', null)
+    .where('projects.deleted_at', 'is', null)
+    .where('projects.status', '!=', 'ARCHIVED')
+    .where('tasks.status_category', '!=', 'DONE');
+
+  let done7dQuery = db
+    .selectFrom('task_assignees')
+    .innerJoin('tasks', 'tasks.id', 'task_assignees.task_id')
+    .innerJoin('projects', 'projects.id', 'tasks.project_id')
+    .select(sql<number>`COUNT(*)`.as('cnt'))
+    .where('task_assignees.employee_id', '=', employee.id)
+    .where('tasks.deleted_at', 'is', null)
+    .where('projects.deleted_at', 'is', null)
+    .where('tasks.status_category', '=', 'DONE')
+    .where('tasks.completed_at', '>=', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+
+  if (branchScope) {
+    watchingQuery = watchingQuery.where('projects.branch_id', 'in', branchScope);
+    done7dQuery = done7dQuery.where('projects.branch_id', 'in', branchScope);
+  }
+
   const [assignedRows, watchingRows, done7dRow] = await Promise.all([
     assignedQuery.orderBy('tasks.due_date', 'asc').orderBy('tasks.priority', 'desc').execute(),
-    db
-      .selectFrom('task_watchers')
-      .innerJoin('tasks', 'tasks.id', 'task_watchers.task_id')
-      .innerJoin('projects', 'projects.id', 'tasks.project_id')
-      .innerJoin('project_board_columns', 'project_board_columns.id', 'tasks.column_id')
-      .innerJoin('employees as rep_emp', 'rep_emp.id', 'tasks.reporter_employee_id')
-      .select([...baseSelect])
-      .where('task_watchers.employee_id', '=', employee.id)
-      .where('tasks.deleted_at', 'is', null)
-      .where('projects.deleted_at', 'is', null)
-      .where('projects.status', '!=', 'ARCHIVED')
-      .where('tasks.status_category', '!=', 'DONE')
-      .orderBy('tasks.due_date', 'asc')
-      .execute(),
-    db
-      .selectFrom('task_assignees')
-      .innerJoin('tasks', 'tasks.id', 'task_assignees.task_id')
-      .select(sql<number>`COUNT(*)`.as('cnt'))
-      .where('task_assignees.employee_id', '=', employee.id)
-      .where('tasks.deleted_at', 'is', null)
-      .where('tasks.status_category', '=', 'DONE')
-      .where('tasks.completed_at', '>=', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000))
-      .executeTakeFirst(),
+    watchingQuery.orderBy('tasks.due_date', 'asc').execute(),
+    done7dQuery.executeTakeFirst(),
   ]);
 
   const [assigned, watchingAll] = await Promise.all([
@@ -966,6 +982,10 @@ export async function createTask(
   ipAddress: string | null,
 ): Promise<TaskDetailView> {
   const access = await assertProjectAccess(auth, input.projectId, 'CONTRIBUTE');
+  await assertEmployeesInBranchScope(auth, [
+    ...(input.assigneeEmployeeIds ?? []),
+    ...(input.watcherEmployeeIds ?? []),
+  ]);
   if (input.startDate && input.dueDate && input.dueDate < input.startDate) {
     throw new AppError(
       'INVALID_DATE_RANGE',
@@ -1220,6 +1240,10 @@ export async function updateTask(
   }
 
   const access = await assertProjectAccess(auth, Number(current.project_id), 'CONTRIBUTE');
+  await assertEmployeesInBranchScope(auth, [
+    ...(input.assigneeEmployeeIds ?? []),
+    ...(input.watcherEmployeeIds ?? []),
+  ]);
 
   if (input.expectedVersion !== undefined && input.expectedVersion !== Number(current.version)) {
     throw new AppError(
@@ -1685,6 +1709,7 @@ export async function addChecklistItem(
   }
 
   await assertProjectAccess(auth, Number(task.project_id), 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.assigneeEmployeeId);
 
   const maxSort = await db
     .selectFrom('task_checklists')
@@ -1733,6 +1758,7 @@ export async function updateChecklistItem(
   }
 
   await assertProjectAccess(auth, Number(item.project_id), 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.assigneeEmployeeId);
 
   await db
     .updateTable('task_checklists')

@@ -8,7 +8,10 @@ import {
 import { createApprovalRequest } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
-import { assertProjectAccess } from '@/modules/projects/projects.access';
+import {
+  assertEmployeeInBranchScope,
+  assertProjectAccess,
+} from '@/modules/projects/projects.access';
 import {
   PROJECT_MILESTONE_ENTITY_TYPE,
   PROJECT_MILESTONE_REQUEST_TYPE,
@@ -178,6 +181,7 @@ export async function createProjectMilestone(
   input: CreateMilestoneInput,
 ): Promise<ProjectMilestoneView> {
   const ctx = await assertProjectAccess(auth, projectIdOrCode, 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.ownerEmployeeId);
   const db = getDb();
 
   const res = await db
@@ -220,6 +224,7 @@ export async function updateProjectMilestone(
   input: UpdateMilestoneInput,
 ): Promise<ProjectMilestoneView> {
   const ctx = await assertProjectAccess(auth, projectIdOrCode, 'CONTRIBUTE');
+  await assertEmployeeInBranchScope(auth, input.ownerEmployeeId);
   const db = getDb();
 
   const existing = await db

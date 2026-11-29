@@ -1,7 +1,7 @@
 import { getDb, type DataScope } from '@/config/database';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
-import { invalidateAuthContextCache } from '@/modules/auth/auth.service';
+import { invalidateAuthContextCache, type AuthContext } from '@/modules/auth/auth.service';
 import { AppError } from '@/shared/api-response';
 
 const SUPER_ADMIN_CODE = 'SUPER_ADMIN';
@@ -177,9 +177,17 @@ async function fetchRoleSnapshot(
 export async function updateRolePermissions(
   roleId: number,
   permissionIds: number[],
-  actorId: number,
+  auth: Pick<AuthContext, 'userId' | 'hasAllBranches'>,
   ipAddress: string | null,
 ): Promise<{ roleId: number; permissionIds: number[] }> {
+  if (!auth.hasAllBranches) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Chỉ quản trị viên có quyền toàn bộ chi nhánh mới được chỉnh sửa phân quyền vai trò hệ thống.',
+      403,
+    );
+  }
+  const actorId = auth.userId;
   const db = getDb();
 
   const role = await db

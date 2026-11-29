@@ -491,6 +491,18 @@ export default function ApprovalsInboxPage() {
               </div>
             )}
 
+            {detail.request.entityType === 'car_bookings' && detail.request.entityId > 0 && (
+              <div className="mt-3">
+                <Link
+                  href={`/services/car-booking/${detail.request.entityId}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  <IconEye size={14} />
+                  <span>{tr('Mở hồ sơ Đặt xe Công tác chi tiết', 'Open Full Car Booking Dossier')}</span>
+                </Link>
+              </div>
+            )}
+
             <div className="mt-5">
               <h3 className="text-xs font-semibold uppercase text-slate-500">
                 {tr('Lịch sử xử lý (Timeline)', 'Approval Timeline')}

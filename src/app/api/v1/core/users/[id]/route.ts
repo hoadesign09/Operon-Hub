@@ -19,7 +19,7 @@ export const PATCH = withAuth<{ id: string }>(
     }
 
     const input = updateUserSchema.parse(rawBody);
-    const updated = await updateUser(userId, input, auth.userId, getRequestIp(request));
+    const updated = await updateUser(userId, input, auth, getRequestIp(request));
     return ok(updated);
   },
   { permission: 'core.users.update' },

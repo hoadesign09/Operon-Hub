@@ -1,6 +1,7 @@
 import { getDb } from '@/config/database';
 import { collectDescendantIds } from '@/lib/portable/tree-utils';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 
 export interface EmployeeAccessScope {
   mode: 'ALL' | 'BRANCH' | 'DEPARTMENT' | 'OWN';
@@ -36,7 +37,7 @@ export function canViewSensitiveEmployeeFields(
 export async function resolveEmployeeAccessScope(
   auth: AuthContext,
 ): Promise<EmployeeAccessScope> {
-  if (auth.isSuperAdmin || auth.dataScope === 'ALL') {
+  if (auth.hasAllBranches && (auth.isSuperAdmin || auth.dataScope === 'ALL')) {
     return {
       mode: 'ALL',
       branchIds: auth.branchIds,
@@ -45,7 +46,7 @@ export async function resolveEmployeeAccessScope(
     };
   }
 
-  if (auth.dataScope === 'BRANCH') {
+  if (auth.dataScope === 'BRANCH' || (!auth.hasAllBranches && auth.dataScope === 'ALL')) {
     return {
       mode: 'BRANCH',
       branchIds: auth.branchIds,
@@ -83,11 +84,15 @@ export async function resolveEmployeeAccessScope(
     };
   }
 
-  const allDepartments = await db
+  const branchScopeIds = getBranchScopeIds(auth);
+  let deptQuery = db
     .selectFrom('departments')
     .select(['id', 'parent_id', 'manager_employee_id'])
-    .where('deleted_at', 'is', null)
-    .execute();
+    .where('deleted_at', 'is', null);
+  if (branchScopeIds) {
+    deptQuery = deptQuery.where('branch_id', 'in', branchScopeIds);
+  }
+  const allDepartments = await deptQuery.execute();
 
   const flatNodes = allDepartments.map((d) => ({
     id: Number(d.id),

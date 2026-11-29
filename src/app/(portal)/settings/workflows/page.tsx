@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { SkeletonCardGrid } from '@/components/ui/Skeleton';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
@@ -30,7 +31,7 @@ interface WorkflowStepRow {
 
 interface WorkflowRow {
   id: number;
-  moduleCode: 'core' | 'hrm' | 'projects' | 'proposals' | 'it_requests' | 'payments' | 'crm';
+  moduleCode: 'core' | 'hrm' | 'projects' | 'proposals' | 'it_requests' | 'payments' | 'car_booking' | 'crm';
   requestType: string;
   branchId: number | null;
   branchName: string | null;
@@ -97,7 +98,7 @@ export default function WorkflowsSettingsPage() {
   const [name, setName] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [moduleCode, setModuleCode] = useState<
-    'core' | 'hrm' | 'projects' | 'proposals' | 'it_requests' | 'payments' | 'crm'
+    'core' | 'hrm' | 'projects' | 'proposals' | 'it_requests' | 'payments' | 'car_booking' | 'crm'
   >('hrm');
   const [requestType, setRequestType] = useState('LEAVE');
   const [branchId, setBranchId] = useState('');
@@ -365,6 +366,7 @@ export default function WorkflowsSettingsPage() {
             <option value="proposals">Proposals</option>
             <option value="it_requests">IT Requests</option>
             <option value="payments">Payments</option>
+            <option value="car_booking">Car Booking</option>
             <option value="projects">Projects</option>
             <option value="crm">CRM</option>
             <option value="core">Core</option>
@@ -594,6 +596,7 @@ export default function WorkflowsSettingsPage() {
                           | 'proposals'
                           | 'it_requests'
                           | 'payments'
+                          | 'car_booking'
                           | 'crm',
                       )
                     }
@@ -603,6 +606,7 @@ export default function WorkflowsSettingsPage() {
                     <option value="proposals">Proposals</option>
                     <option value="it_requests">IT Requests</option>
                     <option value="payments">Payments</option>
+                    <option value="car_booking">Car Booking</option>
                     <option value="projects">Projects</option>
                     <option value="crm">CRM</option>
                     <option value="core">Core</option>
@@ -746,21 +750,30 @@ export default function WorkflowsSettingsPage() {
                         </select>
                       )}
                       {step.approverType === 'SPECIFIC_USER' && (
-                        <select
+                        <PeoplePicker
+                          entity="user"
+                          size="sm"
                           required
-                          value={step.approverUserId}
-                          onChange={(e) => updateStep(idx, { approverUserId: e.target.value })}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="">
-                            {tr('-- Chọn người duyệt --', '-- Select approver --')}
-                          </option>
-                          {users.map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.fullName} ({u.email})
-                            </option>
-                          ))}
-                        </select>
+                          value={step.approverUserId ? Number(step.approverUserId) : null}
+                          initialPerson={(() => {
+                            const matched = users.find((u) => String(u.id) === step.approverUserId);
+                            return matched
+                              ? {
+                                  id: matched.id,
+                                  userId: matched.id,
+                                  fullName: matched.fullName,
+                                  email: matched.email,
+                                }
+                              : null;
+                          })()}
+                          onChange={(id) =>
+                            updateStep(idx, { approverUserId: id ? String(id) : '' })
+                          }
+                          placeholder={tr(
+                            'Tìm người duyệt theo tên hoặc email...',
+                            'Search approver by name or email...',
+                          )}
+                        />
                       )}
                       {step.approverType === 'DIRECT_MANAGER' && (
                         <select

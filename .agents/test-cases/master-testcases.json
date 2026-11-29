@@ -3355,6 +3355,136 @@
       "status": "PASS",
       "last_task_id": "TASK-20261129-03",
       "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-001",
+      "module": "car_booking",
+      "feature": "Migration #27 (5 bảng + composite indexes UP/DOWN/UP) & seed quyền, 2 luồng duyệt, 4 xe, 3 tài xế, 3 chuyến mẫu",
+      "spec_ref": "DB-01..DB-05, FR-01",
+      "target_files": [
+        "database/migrations/20261129_000027_init_car_booking_module.sql",
+        "src/config/database.ts",
+        "database/seed-core.ts"
+      ],
+      "type": "integration",
+      "preconditions": "Local MySQL 8.4.7 (127.0.0.1, operon_hub)",
+      "steps": "Chạy db:migrate -> db:rollback -> db:migrate -> db:seed:core",
+      "expected_result": "Tạo và rollback sạch 5 bảng; seed đủ 5 quyền car_booking.*, 2 luồng duyệt, 4 xe, 3 tài xế, 3 chuyến mẫu",
+      "actual_result": "UP/DOWN/UP PASS; SEED CORE OK",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-002",
+      "module": "car_booking",
+      "feature": "Portable Engine car-booking-calculator.ts (mã chuyến, anti-past, buffer 15p, state machine, chốt km/chi phí, cảnh báo hạn)",
+      "spec_ref": "FR-02..FR-06",
+      "target_files": [
+        "src/lib/portable/car-booking-calculator.ts"
+      ],
+      "type": "unit",
+      "preconditions": "Vitest unit suite",
+      "steps": "Chạy tests/unit/car-booking-calculator.test.ts",
+      "expected_result": "6/6 unit test cases PASS, 0 dependency ngoài",
+      "actual_result": "6/6 tests PASS (18ms)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-003",
+      "module": "car_booking",
+      "feature": "Quản lý Đội xe, Tài xế & Sổ bảo dưỡng tự động cập nhật công-tơ-mét và hạn đăng kiểm/bảo hiểm",
+      "spec_ref": "FR-02, FR-03, API-03..API-08",
+      "target_files": [
+        "src/modules/car-booking/vehicles.service.ts",
+        "src/modules/car-booking/drivers.service.ts"
+      ],
+      "type": "integration",
+      "preconditions": "Local DB + Super Admin AuthContext",
+      "steps": "Tạo tài xế, tạo xe, ghi sổ đăng kiểm mới & chặn xóa mềm khi xe/tài xế có chuyến DISPATCHED",
+      "expected_result": "Xe tự cập nhật odometer & registration_expiry_date; chặn xóa mềm trả 409",
+      "actual_result": "PASS — odometer 10250, regExpiry 2028-05-29, 409 VEHICLE_HAS_ACTIVE_TRIPS & DRIVER_HAS_ACTIVE_TRIPS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-004",
+      "module": "car_booking",
+      "feature": "Vòng đời đầy đủ DRAFT -> SUBMIT -> Core Approval Hook -> DISPATCH -> START -> COMPLETE -> RATE & chuỗi SHA-256",
+      "spec_ref": "FR-04..FR-07, API-10..API-15",
+      "target_files": [
+        "src/modules/car-booking/car-bookings.service.ts",
+        "src/modules/car-booking/car-booking-approval-hook.ts",
+        "src/modules/audit/entity-version-access.service.ts"
+      ],
+      "type": "integration",
+      "preconditions": "Core Approval Workflows cho car_booking/CAR_BOOKING đã seed",
+      "steps": "Chạy toàn bộ vòng đời phiếu đặt xe, duyệt qua actOnApprovalRequest, điều xe, xuất phát, chốt km/chi phí, đánh giá 5 sao và verify SHA-256",
+      "expected_result": "Trạng thái chuyển chuẩn, cập nhật odometer xe lên 10315 km, tổng chi phí 210.000đ, entity_versions VERIFIED",
+      "actual_result": "PASS — >=5 versions VERIFIED, odometer & cost exact",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-005",
+      "module": "car_booking",
+      "feature": "Chống Race Condition Double-Booking song song (FOR UPDATE), buffer 15p, validation 400 & giải phóng lịch khi Hủy",
+      "spec_ref": "FR-04, FR-05, API-02, API-10, API-11, API-15",
+      "target_files": [
+        "src/modules/car-booking/car-bookings.service.ts"
+      ],
+      "type": "security",
+      "preconditions": "1 xe khả dụng cùng khung giờ",
+      "steps": "Bắn đồng thời 2 lệnh điều xe trực tiếp cùng xe & giờ; kiểm tra buffer 10p; test fromDate lỗi (400); test PATCH null vehicleId khi DISPATCHED (400); Hủy chuyến và kiểm tra lịch trống lại",
+      "expected_result": "1 thành công, 1 bị chặn 409 VEHICLE_CONFLICT (0 deadlock/500); invalid date & null vehicleId trả 400; hủy giải phóng xe ngay",
+      "actual_result": "PASS — 1 fulfilled, 1 rejected 409 VEHICLE_CONFLICT, 400 INVALID_DATE_FILTER & VEHICLE_REQUIRED, cancel releases slot",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-006",
+      "module": "car_booking",
+      "feature": "Xuất Excel 2 sheet (Danh_sach_chuyen_di & Tong_hop_theo_xe) và Lệnh Điều Xe PDF khổ A4 tiếng Việt",
+      "spec_ref": "FR-08, API-16",
+      "target_files": [
+        "src/modules/car-booking/car-booking-reports.service.ts",
+        "src/app/api/v1/car-booking/bookings/export/route.ts",
+        "src/app/api/v1/car-booking/bookings/[id]/pdf/route.ts"
+      ],
+      "type": "integration",
+      "preconditions": "Có phiếu đặt xe trong DB",
+      "steps": "Gọi exportCarBookingsExcel & buildCarBookingDispatchPdf",
+      "expected_result": "File .xlsx hợp lệ (PK header > 2KB) và file .pdf hợp lệ (%PDF- header > 2KB)",
+      "actual_result": "PASS — .xlsx PK header & .pdf %PDF- header verified",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-CAR-007",
+      "module": "car_booking",
+      "feature": "Giao diện Classic Precision Grid (/services/car-booking & /[id]): 5 Tabs, Fleet Timeline, Light/Dark Mode, VI/EN zero-leak & Version Drawer",
+      "spec_ref": "UI-01..UI-08",
+      "target_files": [
+        "src/app/(portal)/services/car-booking/page.tsx",
+        "src/app/(portal)/services/car-booking/[id]/page.tsx",
+        "src/components/car-booking/CarBookingFormModal.tsx",
+        "src/layouts/portal-navigation.ts",
+        "src/app/(portal)/services/page.tsx"
+      ],
+      "type": "e2e",
+      "preconditions": "Dev server http://localhost:3000 + Chrome 1440x900",
+      "steps": "Kiểm thử /services, Sidebar, 5 Tabs, Day/Week/Month calendar, QuickView, Maintenance modal, New Booking live availability, Dossier + Approval + Version Drawer, Dark Mode & EN switcher",
+      "expected_result": "Hiển thị Classic Precision Grid đồng bộ, 0 dòng trắng Dark Mode, 0 leak VI ở EN, 0 console error, 0 HTTP 500, 0 overflow",
+      "actual_result": "PASS 6/6 hạng mục Chrome QA (51 requests 0 HTTP 500, 0 console error, scrollWidth<=1440)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-04",
+      "last_tested_at": "2026-11-29"
     }
   ],
   "runs": [
@@ -3804,6 +3934,18 @@
       "status": "PASS",
       "verdict": "PASS",
       "notes": "Full P0+P1+P2 performance optimization completed & re-benchmarked (Before vs After): 87/87 Vitest suites (270/270 tests) + 11/11 TC-PERF PASS, 0 TS/ESLint errors, Migration 000026 UP/DOWN/UP PASS, Dashboard CLS 0.88->0.000000 (-100%), Cold FCP -64.5%, Warm SPA 11/12 routes -22% to -83%, Isolated APIs -8% to -39%, 0 /auth/me on reload, 0 duplicate 2x 200 OK."
+    },
+    {
+      "run_id": "RUN-20261129-03",
+      "task_id": "TASK-20261129-04",
+      "module": "car_booking",
+      "tested_at": "2026-11-29",
+      "total_cases": 19,
+      "passed": 19,
+      "failed": 0,
+      "blocked": 0,
+      "verdict": "PASS",
+      "notes": "Full Pipeline TASK-20261129-04: 7 new Car Booking cases (TC-CAR-001..007) + 12 regression cases PASS; 89/89 Vitest files (279/279 tests) PASS; Live Chrome 6/6 E2E PASS (Light/Dark, VI/EN)."
     }
   ]
 }

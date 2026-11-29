@@ -9,6 +9,11 @@ import {
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
@@ -262,6 +267,11 @@ async function buildFilteredSummaryQuery(
     .where('asum.deleted_at', 'is', null)
     .where('e.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    builder = builder.where('asum.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     builder = builder.where('asum.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -286,7 +296,11 @@ async function buildFilteredSummaryQuery(
     builder = builder.where('asum.month', '=', Number(query.month));
   }
   if (query.branchId && Number(query.branchId) > 0) {
-    builder = builder.where('asum.branch_id', '=', Number(query.branchId));
+    const parsedBranchId = Number(query.branchId);
+    if (!canAccessBranch(auth, parsedBranchId)) {
+      return null;
+    }
+    builder = builder.where('asum.branch_id', '=', parsedBranchId);
   }
   if (query.departmentId && Number(query.departmentId) > 0) {
     builder = builder.where('e.department_id', '=', Number(query.departmentId));
@@ -528,6 +542,11 @@ export async function calculateMonthlyAttendanceSummaries(
       ]),
     );
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    empQuery = empQuery.where('branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     empQuery = empQuery.where('branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -546,6 +565,7 @@ export async function calculateMonthlyAttendanceSummaries(
   }
 
   if (input.branchId) {
+    assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
     empQuery = empQuery.where('branch_id', '=', input.branchId);
   }
   if (input.departmentId) {
@@ -934,6 +954,8 @@ export async function updateAttendanceSummaryManual(
     throw new AppError('SUMMARY_NOT_FOUND', 'Không tìm thấy bản ghi bảng công tháng.', 404);
   }
 
+  assertBranchAccess(auth, Number(current.branch_id), 'Không tìm thấy bản ghi bảng công tháng.');
+
   const scope = await resolveEmployeeAccessScope(auth);
   const allowed = isEmployeeWithinScope(
     scope,
@@ -1035,6 +1057,11 @@ export async function lockAttendanceSummaries(
     .where('asum.status', '=', 'DRAFT')
     .where('asum.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    targetQuery = targetQuery.where('asum.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     if (scope.branchIds.length === 0) {
       throw new AppError('NO_DRAFT_SUMMARIES', 'Không có bản ghi bảng công Nháp nào để chốt.', 400);
@@ -1050,6 +1077,7 @@ export async function lockAttendanceSummaries(
   }
 
   if (input.branchId) {
+    assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
     targetQuery = targetQuery.where('asum.branch_id', '=', input.branchId);
   }
   if (input.summaryIds && input.summaryIds.length > 0) {
@@ -1115,6 +1143,11 @@ export async function unlockAttendanceSummaries(
     .where('asum.status', '=', 'LOCKED')
     .where('asum.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    targetQuery = targetQuery.where('asum.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     if (scope.branchIds.length === 0) {
       throw new AppError('NO_LOCKED_SUMMARIES', 'Không có bản ghi bảng công đã chốt nào để mở khóa.', 400);
@@ -1130,6 +1163,7 @@ export async function unlockAttendanceSummaries(
   }
 
   if (input.branchId) {
+    assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
     targetQuery = targetQuery.where('asum.branch_id', '=', input.branchId);
   }
   if (input.summaryIds && input.summaryIds.length > 0) {

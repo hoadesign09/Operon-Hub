@@ -6,6 +6,11 @@ import { buildPaginationMeta, parsePaginationParams, type PaginationMeta } from 
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
@@ -641,6 +646,11 @@ async function buildFilteredLogsQuery(auth: AuthContext, query: AttendanceLogFil
     .where('al.deleted_at', 'is', null)
     .where('e.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    builder = builder.where('e.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     builder = builder.where('e.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -665,7 +675,11 @@ async function buildFilteredLogsQuery(auth: AuthContext, query: AttendanceLogFil
     builder = builder.where('al.work_date', '<=', query.toDate);
   }
   if (query.branchId && Number(query.branchId) > 0) {
-    builder = builder.where('e.branch_id', '=', Number(query.branchId));
+    const parsedBranchId = Number(query.branchId);
+    if (!canAccessBranch(auth, parsedBranchId)) {
+      return null;
+    }
+    builder = builder.where('e.branch_id', '=', parsedBranchId);
   }
   if (query.departmentId && Number(query.departmentId) > 0) {
     builder = builder.where('e.department_id', '=', Number(query.departmentId));
@@ -766,6 +780,8 @@ export async function upsertManualAttendanceLog(
   if (!emp) {
     throw new AppError('EMPLOYEE_NOT_FOUND', 'Không tìm thấy nhân viên.', 404);
   }
+
+  assertBranchAccess(auth, Number(emp.branch_id), 'Không tìm thấy nhân viên.');
 
   const scope = await resolveEmployeeAccessScope(auth);
   const allowed = isEmployeeWithinScope(
@@ -935,6 +951,8 @@ export async function updateManualAttendanceLog(
   if (!current) {
     throw new AppError('ATTENDANCE_LOG_NOT_FOUND', 'Không tìm thấy bản ghi chấm công.', 404);
   }
+
+  assertBranchAccess(auth, Number(current.branch_id), 'Không tìm thấy bản ghi chấm công.');
 
   const scope = await resolveEmployeeAccessScope(auth);
   const allowed = isEmployeeWithinScope(

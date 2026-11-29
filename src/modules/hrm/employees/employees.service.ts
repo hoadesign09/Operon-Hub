@@ -18,6 +18,11 @@ import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   listEmployeeDocuments,
   type EmployeeDocumentItem,
 } from '@/modules/hrm/employees/employee-documents.service';
@@ -227,16 +232,7 @@ function generateTemporaryPassword(): string {
 }
 
 function assertBranchWriteAllowed(auth: AuthContext, branchId: number): void {
-  if (auth.isSuperAdmin || auth.dataScope === 'ALL' || auth.hasAllBranches) {
-    return;
-  }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'BRANCH_ACCESS_DENIED',
-      'Bạn không có quyền thao tác hồ sơ nhân viên của chi nhánh này.',
-      403,
-    );
-  }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy chi nhánh hoặc hồ sơ nhân viên.');
 }
 
 function isEmptyScope(scope: EmployeeAccessScope): boolean {
@@ -276,6 +272,11 @@ async function queryEmployeesWithScope(
     .leftJoin('users as u', 'u.id', 'e.user_id')
     .where('e.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+  }
+
   if (scope.mode === 'BRANCH') {
     baseQuery = baseQuery.where('e.branch_id', 'in', scope.branchIds);
   } else if (scope.mode === 'DEPARTMENT') {
@@ -296,12 +297,8 @@ async function queryEmployeesWithScope(
   if (query.branchId) {
     const parsedBranchId = Number(query.branchId);
     if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
-      if (scope.mode === 'BRANCH' && !scope.branchIds.includes(parsedBranchId)) {
-        throw new AppError(
-          'BRANCH_ACCESS_DENIED',
-          'Bạn không có quyền xem dữ liệu của chi nhánh này.',
-          403,
-        );
+      if (!canAccessBranch(auth, parsedBranchId)) {
+        return { items: [], total: 0 };
       }
       baseQuery = baseQuery.where('e.branch_id', '=', parsedBranchId);
     }
@@ -515,6 +512,7 @@ async function fetchEmployeeDetailByRowId(
 
   const targetUserId = row.user_id !== null ? Number(row.user_id) : null;
   if (!skipScopeCheck) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy hồ sơ nhân viên.');
     const scope = await resolveEmployeeAccessScope(auth);
     const allowed = isEmployeeWithinScope(
       scope,
@@ -621,13 +619,16 @@ export async function getMyEmployeeProfile(
   return fetchEmployeeDetailByRowId(auth, Number(selfRow.id), true);
 }
 
-async function validateOrgReferences(params: {
-  branchId: number;
-  departmentId: number;
-  positionId: number;
-  managerId?: number | null;
-  currentEmployeeId?: number;
-}): Promise<void> {
+async function validateOrgReferences(
+  auth: AuthContext,
+  params: {
+    branchId: number;
+    departmentId: number;
+    positionId: number;
+    managerId?: number | null;
+    currentEmployeeId?: number;
+  },
+): Promise<void> {
   const db = getDb();
 
   const [branch, dept, pos] = await Promise.all([
@@ -679,7 +680,7 @@ async function validateOrgReferences(params: {
 
     const manager = await db
       .selectFrom('employees')
-      .select(['id'])
+      .select(['id', 'branch_id'])
       .where('id', '=', params.managerId)
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
@@ -687,6 +688,7 @@ async function validateOrgReferences(params: {
     if (!manager) {
       throw new AppError('INVALID_MANAGER', 'Quản lý trực tiếp được chọn không tồn tại.', 400);
     }
+    assertBranchAccess(auth, Number(manager.branch_id), 'Quản lý trực tiếp được chọn không tồn tại.');
 
     if (params.currentEmployeeId) {
       const allManagers = await db
@@ -720,7 +722,7 @@ export async function createEmployee(
   provisionedAccount: ProvisionedAccountInfo | null;
 }> {
   assertBranchWriteAllowed(auth, input.branchId);
-  await validateOrgReferences({
+  await validateOrgReferences(auth, {
     branchId: input.branchId,
     departmentId: input.departmentId,
     positionId: input.positionId,
@@ -943,6 +945,8 @@ export async function updateEmployee(
     throw new AppError('EMPLOYEE_NOT_FOUND', 'Không tìm thấy hồ sơ nhân viên.', 404);
   }
 
+  assertBranchAccess(auth, Number(existing.branch_id), 'Không tìm thấy hồ sơ nhân viên.');
+
   const scope = await resolveEmployeeAccessScope(auth);
   const existingUserId = existing.user_id !== null ? Number(existing.user_id) : null;
   if (
@@ -973,7 +977,7 @@ export async function updateEmployee(
   assertBranchWriteAllowed(auth, Number(existing.branch_id));
   assertBranchWriteAllowed(auth, nextBranchId);
 
-  await validateOrgReferences({
+  await validateOrgReferences(auth, {
     branchId: nextBranchId,
     departmentId: nextDepartmentId,
     positionId: nextPositionId,

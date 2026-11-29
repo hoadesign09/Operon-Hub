@@ -5,6 +5,7 @@ import {
   type ProjectVisibility,
 } from '@/config/database';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { canAccessBranch } from '@/modules/auth/branch-scope';
 import {
   ALLOWED_PROJECT_STATUS_TRANSITIONS,
   PROJECT_ADMIN_ROLES,
@@ -208,6 +209,11 @@ export async function assertProjectAccess(
     throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án yêu cầu.', 404);
   }
 
+  // Branch isolation: projects of other branches are invisible (404) even for members/executives.
+  if (!canAccessBranch(auth, project.branchId)) {
+    throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án yêu cầu.', 404);
+  }
+
   const db = getDb();
 
   let projectRole: ProjectMemberRole | null = null;
@@ -282,4 +288,72 @@ export async function assertProjectAccess(
     projectRole,
     ...caps,
   };
+}
+
+/** Branch isolation: rejects (404) an employee that belongs to a branch outside the caller's scope. */
+export async function assertEmployeeInBranchScope(
+  auth: AuthContext,
+  employeeId: number | null | undefined,
+  message = 'Không tìm thấy nhân viên.',
+): Promise<void> {
+  if (auth.hasAllBranches || employeeId === null || employeeId === undefined) {
+    return;
+  }
+  const row = await getDb()
+    .selectFrom('employees')
+    .select(['branch_id'])
+    .where('id', '=', employeeId)
+    .where('deleted_at', 'is', null)
+    .executeTakeFirst();
+  if (!row) {
+    return;
+  }
+  if (!canAccessBranch(auth, Number(row.branch_id))) {
+    throw new AppError('EMPLOYEE_NOT_FOUND', message, 404);
+  }
+}
+
+/** Branch isolation: rejects (404) if any employee in the list belongs to a branch outside the caller's scope. */
+export async function assertEmployeesInBranchScope(
+  auth: AuthContext,
+  employeeIds: readonly number[] | null | undefined,
+  message = 'Không tìm thấy nhân viên.',
+): Promise<void> {
+  if (auth.hasAllBranches || !employeeIds || employeeIds.length === 0) {
+    return;
+  }
+  const uniqueIds = Array.from(new Set(employeeIds));
+  const rows = await getDb()
+    .selectFrom('employees')
+    .select(['id', 'branch_id'])
+    .where('id', 'in', uniqueIds)
+    .where('deleted_at', 'is', null)
+    .execute();
+  for (const row of rows) {
+    if (!canAccessBranch(auth, Number(row.branch_id))) {
+      throw new AppError('EMPLOYEE_NOT_FOUND', message, 404);
+    }
+  }
+}
+
+/** Branch isolation: rejects (404) a department that belongs to a branch outside the caller's scope. */
+export async function assertDepartmentInBranchScope(
+  auth: AuthContext,
+  departmentId: number | null | undefined,
+  message = 'Không tìm thấy phòng ban.',
+): Promise<void> {
+  if (auth.hasAllBranches || departmentId === null || departmentId === undefined) {
+    return;
+  }
+  const row = await getDb()
+    .selectFrom('departments')
+    .select(['branch_id'])
+    .where('id', '=', departmentId)
+    .executeTakeFirst();
+  if (!row) {
+    return;
+  }
+  if (!canAccessBranch(auth, Number(row.branch_id))) {
+    throw new AppError('DEPARTMENT_NOT_FOUND', message, 404);
+  }
 }

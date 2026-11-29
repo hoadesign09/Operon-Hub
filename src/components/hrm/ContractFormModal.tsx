@@ -8,6 +8,7 @@ import {
   IconTrash,
   IconX,
 } from '@tabler/icons-react';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export interface ContractEmployeeOption {
@@ -231,18 +232,27 @@ export function ContractFormModal({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {tr('Nhân viên', 'Employee')} <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <PeoplePicker
+                  entity="employee"
                   required
-                  value={effectiveEmployeeId}
-                  onChange={(e) => setEmployeeId(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-                >
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.employeeCode} — {emp.fullName}
-                    </option>
-                  ))}
-                </select>
+                  value={effectiveEmployeeId > 0 ? effectiveEmployeeId : null}
+                  initialPerson={(() => {
+                    const matched = employees.find((emp) => emp.id === effectiveEmployeeId);
+                    return matched
+                      ? {
+                          id: matched.id,
+                          employeeId: matched.id,
+                          code: matched.employeeCode,
+                          fullName: matched.fullName,
+                        }
+                      : null;
+                  })()}
+                  onChange={(id) => setEmployeeId(id ?? 0)}
+                  placeholder={tr(
+                    'Nhập tên, email hoặc mã NV để chọn...',
+                    'Search employee by name, email or code...',
+                  )}
+                />
               </div>
             )}
 

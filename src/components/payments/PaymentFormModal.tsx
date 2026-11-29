@@ -29,6 +29,7 @@ import {
   computeAdvanceSettlement,
 } from '@/lib/portable/payment-calculator';
 import { PAYMENT_HIGH_VALUE_THRESHOLD_VND } from '@/modules/payments/payments.constants';
+import { PeopleNamePicker } from '@/components/ui/PeoplePicker';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import { BudgetImpactPreview } from './BudgetImpactPreview';
 import {
@@ -844,13 +845,27 @@ export function PaymentFormModal({
                     ? tr('Tên Công ty / Nhà cung cấp *', 'Vendor / Company Name *')
                     : tr('Tên Người thụ hưởng *', 'Beneficiary Name *')}
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={beneficiaryName}
-                  onChange={(e) => setBeneficiaryName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
-                />
+                {paymentType === 'VENDOR_PAYMENT' ? (
+                  <input
+                    type="text"
+                    required
+                    value={beneficiaryName}
+                    onChange={(e) => setBeneficiaryName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+                  />
+                ) : (
+                  <PeopleNamePicker
+                    entity="all"
+                    size="sm"
+                    required
+                    value={beneficiaryName}
+                    onChange={(name) => setBeneficiaryName(name)}
+                    placeholder={tr(
+                      'Nhập tên nhân sự thụ hưởng để chọn từ danh bạ...',
+                      'Type employee name to pick from directory...',
+                    )}
+                  />
+                )}
               </div>
 
               <div>

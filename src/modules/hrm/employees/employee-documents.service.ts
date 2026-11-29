@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getDb, type EmployeeDocType } from '@/config/database';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess } from '@/modules/auth/branch-scope';
 import type { EmployeeDocumentMetaInput } from '@/modules/hrm/employees/employees.schema';
 import {
   canViewSensitiveEmployeeFields,
@@ -116,6 +117,10 @@ async function assertEmployeeDocumentAccess(
 
   if (allowSelfWithoutReadPerm && target.userId === auth.userId) {
     return target;
+  }
+
+  if (target.userId !== auth.userId) {
+    assertBranchAccess(auth, target.branchId, 'Không tìm thấy hồ sơ nhân viên.');
   }
 
   if (

@@ -1,18 +1,10 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import type { AssetListItem } from '@/modules/hrm/office/assets.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
-
-interface EmployeeOption {
-  id: number;
-  employeeCode: string;
-  fullName: string;
-  departmentName: string;
-  employmentStatus: string;
-}
 
 interface AssetAssignReturnModalProps {
   mode: 'assign' | 'return';
@@ -30,8 +22,6 @@ export function AssetAssignReturnModal({
   const { tr } = useI18n();
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [isLoadingEmployees, setIsLoadingEmployees] = useState(mode === 'assign');
   const [employeeId, setEmployeeId] = useState('');
   const [actionDate, setActionDate] = useState(todayIso);
   const [expectedReturnAt, setExpectedReturnAt] = useState('');
@@ -52,37 +42,6 @@ export function AssetAssignReturnModal({
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (mode !== 'assign') return;
-    const controller = new AbortController();
-
-    fetch('/api/v1/hrm/employees?limit=100', { signal: controller.signal })
-      .then(async (res) => {
-        const json = (await res.json()) as {
-          success: boolean;
-          data?: { items: EmployeeOption[] };
-        };
-        if (res.ok && json.success && json.data?.items) {
-          const activeList = json.data.items.filter(
-            (e) =>
-              e.employmentStatus !== 'RESIGNED' &&
-              e.employmentStatus !== 'TERMINATED',
-          );
-          setEmployees(activeList);
-        }
-      })
-      .catch(() => {
-        // Bỏ qua lỗi abort; nếu lỗi mạng người dùng vẫn thấy dropdown trống
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoadingEmployees(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [mode]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -172,33 +131,22 @@ export function AssetAssignReturnModal({
           )}
 
           {mode === 'assign' ? (
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-xs font-semibold text-slate-700">
                 {tr('Nhân viên tiếp nhận *', 'Recipient Employee *')}
               </span>
-              {isLoadingEmployees ? (
-                <div role="status" aria-busy="true" aria-label="Loading employees">
-                  <Skeleton className="h-10 w-full" rounded="sm" />
-                  <span className="sr-only">Loading</span>
-                </div>
-              ) : (
-                <select
-                  value={employeeId}
-                  onChange={(e) => setEmployeeId(e.target.value)}
-                  required
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="">
-                    {tr('-- Chọn nhân viên đang làm việc --', '-- Select active employee --')}
-                  </option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.employeeCode} — {emp.fullName} ({emp.departmentName})
-                    </option>
-                  ))}
-                </select>
-              )}
-            </label>
+              <PeoplePicker
+                entity="employee"
+                required
+                disabled={isSubmitting}
+                value={employeeId ? Number(employeeId) : null}
+                onChange={(id) => setEmployeeId(id ? String(id) : '')}
+                placeholder={tr(
+                  'Nhập tên, email hoặc mã NV đang làm việc...',
+                  'Search active employee by name, email or code...',
+                )}
+              />
+            </div>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
               <div>
@@ -315,7 +263,7 @@ export function AssetAssignReturnModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || (mode === 'assign' && isLoadingEmployees)}
+              disabled={isSubmitting}
               className={`rounded-xl px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
                 mode === 'assign'
                   ? 'bg-blue-600 hover:bg-blue-700'

@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -27,6 +27,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
+import { PeoplePicker, type PeoplePickerPerson } from '@/components/ui/PeoplePicker';
 import {
   SkeletonCalendarGrid,
   SkeletonCardGrid,
@@ -161,6 +162,25 @@ export default function ProjectWorkspacePage({
   const [searchTerm, setSearchTerm] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
+
+  const memberPickerOptions = useMemo<PeoplePickerPerson[]>(
+    () =>
+      (project?.members ?? []).map((m) => ({
+        id: m.employeeId,
+        employeeId: m.employeeId,
+        code: m.employeeCode,
+        fullName: m.fullName,
+        email: m.workEmail,
+        subtitle: [
+          ln(m.positionName ?? '', m.positionNameEn),
+          ln(m.departmentName ?? '', m.departmentNameEn),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        department: ln(m.departmentName ?? '', m.departmentNameEn) || null,
+      })),
+    [project?.members, ln],
+  );
 
   // Modals & Drawer
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(() =>
@@ -614,21 +634,17 @@ export default function ProjectWorkspacePage({
               </option>
             ))}
           </select>
-          <select
-            id="project-task-assignee"
-            name="assignee"
-            value={assigneeFilter}
-            onChange={(e) => setAssigneeFilter(e.target.value)}
-            aria-label={tr('Lọc theo thành viên', 'Filter by assignee')}
-            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
-          >
-            <option value="">{tr('Tất cả thành viên', 'All Assignees')}</option>
-            {project.members.map((m) => (
-              <option key={m.employeeId} value={m.employeeId}>
-                {m.fullName}
-              </option>
-            ))}
-          </select>
+          <div className="w-56">
+            <PeoplePicker
+              id="project-task-assignee"
+              localOptions={memberPickerOptions}
+              size="sm"
+              value={assigneeFilter ? Number(assigneeFilter) : null}
+              onChange={(id) => setAssigneeFilter(id ? String(id) : '')}
+              placeholder={tr('Lọc theo thành viên...', 'Filter by assignee...')}
+              ariaLabel={tr('Lọc theo thành viên', 'Filter by assignee')}
+            />
+          </div>
         </div>
       )}
 

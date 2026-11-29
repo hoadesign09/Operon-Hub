@@ -4,6 +4,7 @@ import {
   type WorkloadMatrixResult,
 } from '@/lib/portable/workload-calculator';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   assertProjectAccess,
   resolveEmployeeForUser,
@@ -67,6 +68,11 @@ export async function getWorkloadHeatmap(
     ])
     .where('e.deleted_at', 'is', null)
     .where('e.employment_status', 'in', ['ACTIVE', 'PROBATION']);
+
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope) {
+    empQuery = empQuery.where('e.branch_id', 'in', branchScope);
+  }
 
   if (scopedEmployeeIds) {
     empQuery = empQuery.where('e.id', 'in', scopedEmployeeIds);
@@ -133,6 +139,9 @@ export async function getWorkloadHeatmap(
     .where('t.status_category', '<>', 'DONE')
     .where('ta.employee_id', 'in', empIds);
 
+  if (branchScope) {
+    tasksQuery = tasksQuery.where('p.branch_id', 'in', branchScope);
+  }
   if (params.projectId) {
     tasksQuery = tasksQuery.where('t.project_id', '=', params.projectId);
   }

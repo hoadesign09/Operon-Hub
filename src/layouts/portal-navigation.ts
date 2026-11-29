@@ -166,7 +166,7 @@ export function buildDualRailGroups(
       {
         label: translateApp(locale, 'nav.item.servicesCarBooking'),
         href: '/services/car-booking',
-        isComingSoon: true,
+        requiredPermission: 'car_booking.read',
       },
     ].filter(canAccessNavItem),
     locale,

@@ -5,6 +5,7 @@ import { IconLoader2, IconX } from '@tabler/icons-react';
 import type { AttendanceStatus } from '@/config/database';
 import type { SimpleEmployeeOption } from '@/components/hrm/ShiftAssignmentModal';
 import type { WorkShiftRecord } from '@/components/hrm/WorkShiftFormModal';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export interface AttendanceLogRecord {
@@ -176,20 +177,29 @@ export function ManualAttendanceModal({
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   {tr('Nhân viên *', 'Employee *')}
                 </label>
-                <select
+                <PeoplePicker
+                  entity="employee"
                   required
                   disabled={isSubmitting}
-                  value={employeeId}
-                  onChange={(e) => setEmployeeId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="">{tr('-- Chọn nhân viên --', '-- Select employee --')}</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.employeeCode} - {emp.fullName}
-                    </option>
-                  ))}
-                </select>
+                  value={employeeId ? Number(employeeId) : null}
+                  initialPerson={(() => {
+                    const matched = employees.find((emp) => String(emp.id) === employeeId);
+                    return matched
+                      ? {
+                          id: matched.id,
+                          employeeId: matched.id,
+                          code: matched.employeeCode,
+                          fullName: matched.fullName,
+                          department: ln(matched.departmentName, matched.departmentNameEn),
+                        }
+                      : null;
+                  })()}
+                  onChange={(id) => setEmployeeId(id ? String(id) : '')}
+                  placeholder={tr(
+                    'Nhập tên hoặc mã NV để chọn...',
+                    'Search employee by name or code...',
+                  )}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">

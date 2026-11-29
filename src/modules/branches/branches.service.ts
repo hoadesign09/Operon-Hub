@@ -5,7 +5,8 @@ import {
   type PaginationMeta,
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
-import { invalidateAuthContextCache } from '@/modules/auth/auth.service';
+import { invalidateAuthContextCache, type AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import type { CreateBranchInput, UpdateBranchInput } from '@/modules/branches/branches.schema';
 import { AppError } from '@/shared/api-response';
 
@@ -51,12 +52,22 @@ function mapBranchRow(row: {
   };
 }
 
-export async function listBranches(query: {
-  page?: string | null;
-  limit?: string | null;
-  search?: string | null;
-  isActive?: string | null;
-}): Promise<{ items: BranchItem[]; meta: PaginationMeta }> {
+/** Branch CRUD (create/update/delete) is a global operation: only users with all-branch access. */
+export function assertCanManageBranches(auth: Pick<AuthContext, 'hasAllBranches'>): void {
+  if (!auth.hasAllBranches) {
+    throw new AppError('FORBIDDEN', 'Bạn không có quyền quản lý chi nhánh.', 403);
+  }
+}
+
+export async function listBranches(
+  query: {
+    page?: string | null;
+    limit?: string | null;
+    search?: string | null;
+    isActive?: string | null;
+  },
+  auth: Pick<AuthContext, 'hasAllBranches' | 'branchIds'>,
+): Promise<{ items: BranchItem[]; meta: PaginationMeta }> {
   const db = getDb();
   const pagination = parsePaginationParams(
     { page: query.page, limit: query.limit },
@@ -64,6 +75,10 @@ export async function listBranches(query: {
   );
 
   let baseQuery = db.selectFrom('branches').where('deleted_at', 'is', null);
+  const scope = getBranchScopeIds(auth);
+  if (scope) {
+    baseQuery = baseQuery.where('id', 'in', scope);
+  }
 
   if (query.search && query.search.trim().length > 0) {
     const keyword = `%${query.search.trim()}%`;
@@ -108,6 +123,37 @@ export async function listBranches(query: {
     items: rows.map(mapBranchRow),
     meta: buildPaginationMeta(total, pagination.page, pagination.limit),
   };
+}
+
+export async function getBranchById(
+  branchId: number,
+  auth: Pick<AuthContext, 'hasAllBranches' | 'branchIds'>,
+): Promise<BranchItem> {
+  const db = getDb();
+  const row = await db
+    .selectFrom('branches')
+    .select([
+      'id',
+      'code',
+      'name',
+      'name_en',
+      'tax_code',
+      'address',
+      'phone',
+      'is_headquarters',
+      'is_active',
+      'created_at',
+      'updated_at',
+    ])
+    .where('id', '=', branchId)
+    .where('deleted_at', 'is', null)
+    .executeTakeFirst();
+
+  if (!row) {
+    throw new AppError('BRANCH_NOT_FOUND', 'Không tìm thấy chi nhánh.', 404);
+  }
+  assertBranchAccess(auth, Number(row.id), 'Không tìm thấy chi nhánh.');
+  return mapBranchRow(row);
 }
 
 export async function createBranch(

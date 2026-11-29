@@ -13,6 +13,9 @@ import { getBudgetDetail } from '@/modules/payments/budgets.service';
 import { getPaymentDetail } from '@/modules/payments/payments.service';
 import { getProjectDetail } from '@/modules/projects/projects.service';
 import { getProposalDetail } from '@/modules/proposals/proposals.service';
+import { getCarBookingDetail } from '@/modules/car-booking/car-bookings.service';
+import { getDriverDetail } from '@/modules/car-booking/drivers.service';
+import { getVehicleDetail } from '@/modules/car-booking/vehicles.service';
 import { AppError } from '@/shared/api-response';
 
 const ENTITY_TYPE_REGEX = /^[a-z0-9_]{2,80}$/;
@@ -120,6 +123,21 @@ export async function assertCanReadEntityVersions(
     case 'meeting_rooms': {
       assertPermissionOrThrow(auth, 'hrm.rooms.read');
       await getMeetingRoomDetail(parsePositiveId(normalizedEntityId), auth);
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'car_bookings': {
+      assertPermissionOrThrow(auth, 'car_booking.read');
+      await getCarBookingDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'company_vehicles': {
+      assertPermissionOrThrow(auth, 'car_booking.read');
+      await getVehicleDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'company_drivers': {
+      assertPermissionOrThrow(auth, 'car_booking.read');
+      await getDriverDetail(auth, parsePositiveId(normalizedEntityId));
       return { normalizedEntityType, normalizedEntityId };
     }
     default:

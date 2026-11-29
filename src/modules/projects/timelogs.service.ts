@@ -2,6 +2,7 @@ import { getDb, type TimeLogApprovalStatus } from '@/config/database';
 import { roundCurrency } from '@/lib/portable/currency-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { recordTaskActivity } from '@/modules/projects/collaboration.service';
 import {
   assertProjectAccess,
@@ -191,7 +192,8 @@ export async function getActiveRunningTimer(auth: AuthContext): Promise<TimeLogI
     return null;
   }
   const db = getDb();
-  const row = await db
+  const branchScope = getBranchScopeIds(auth);
+  let query = db
     .selectFrom('task_time_logs as l')
     .innerJoin('projects as p', 'p.id', 'l.project_id')
     .innerJoin('tasks as t', 't.id', 'l.task_id')
@@ -220,9 +222,13 @@ export async function getActiveRunningTimer(auth: AuthContext): Promise<TimeLogI
     .where('l.employee_id', '=', emp.id)
     .where('l.started_at', 'is not', null)
     .where('l.ended_at', 'is', null)
-    .where('l.deleted_at', 'is', null)
-    .orderBy('l.started_at', 'desc')
-    .executeTakeFirst();
+    .where('l.deleted_at', 'is', null);
+
+  if (branchScope) {
+    query = query.where('p.branch_id', 'in', branchScope);
+  }
+
+  const row = await query.orderBy('l.started_at', 'desc').executeTakeFirst();
 
   return row ? mapTimeLogRow(row) : null;
 }
@@ -336,6 +342,8 @@ export async function stopTaskTimer(
     throw new AppError('NO_RUNNING_TIMER', 'Hiện không có đồng hồ bấm giờ nào đang chạy.', 404);
   }
 
+  await assertProjectAccess(auth, Number(running.project_id), 'VIEW');
+
   const now = new Date();
   const startMs = running.started_at ? new Date(running.started_at).getTime() : now.getTime();
   const mins = Math.max(1, Math.min(1440, Math.round((now.getTime() - startMs) / 60000)));
@@ -427,6 +435,11 @@ export async function listTimeLogs(
       'l.rejection_reason',
     ])
     .where('l.deleted_at', 'is', null);
+
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope) {
+    query = query.where('p.branch_id', 'in', branchScope);
+  }
 
   if (filters.projectId) {
     query = query.where('l.project_id', '=', filters.projectId);
@@ -537,6 +550,8 @@ export async function updateTimeLog(
     throw new AppError('TIMELOG_NOT_FOUND', 'Không tìm thấy bản ghi giờ công.', 404);
   }
 
+  await assertProjectAccess(auth, Number(existing.project_id), 'VIEW');
+
   if (!auth.isSuperAdmin && (!emp || Number(existing.employee_id) !== emp.id)) {
     throw new AppError('TIMELOG_FORBIDDEN', 'Bạn chỉ có thể chỉnh sửa giờ công của chính mình.', 403);
   }
@@ -588,7 +603,21 @@ export async function submitWeeklyTimesheet(
     .where('deleted_at', 'is', null);
 
   if (input.projectId) {
+    await assertProjectAccess(auth, input.projectId, 'VIEW');
     query = query.where('project_id', '=', input.projectId);
+  } else {
+    const branchScope = getBranchScopeIds(auth);
+    if (branchScope) {
+      query = query.where(({ exists, selectFrom }) =>
+        exists(
+          selectFrom('projects')
+            .select('projects.id')
+            .whereRef('projects.id', '=', 'task_time_logs.project_id')
+            .where('projects.branch_id', 'in', branchScope)
+            .where('projects.deleted_at', 'is', null),
+        ),
+      );
+    }
   }
 
   const res = await query.executeTakeFirst();

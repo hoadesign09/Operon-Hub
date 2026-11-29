@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  IconBuilding,
   IconCheck,
   IconInbox,
   IconLock,
@@ -41,6 +42,7 @@ interface UserRow {
   status: 'ACTIVE' | 'LOCKED';
   lastLoginAt: string | null;
   assignments: UserAssignment[];
+  extraBranchIds?: number[];
 }
 
 interface RoleRow {
@@ -109,6 +111,12 @@ export default function UsersRolesSettingsPage() {
 
   const [toggleStatusTarget, setToggleStatusTarget] = useState<UserRow | null>(null);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+
+  const [branchAccessTarget, setBranchAccessTarget] = useState<UserRow | null>(null);
+  const [draftExtraBranchIds, setDraftExtraBranchIds] = useState<number[]>([]);
+  const [isLoadingBranchAccess, setIsLoadingBranchAccess] = useState(false);
+  const [isSavingBranchAccess, setIsSavingBranchAccess] = useState(false);
+  const [branchAccessError, setBranchAccessError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -318,6 +326,77 @@ export default function UsersRolesSettingsPage() {
     }
   }
 
+  async function openBranchAccessModal(target: UserRow) {
+    setBranchAccessTarget(target);
+    setDraftExtraBranchIds(target.extraBranchIds ?? []);
+    setBranchAccessError('');
+    setIsLoadingBranchAccess(true);
+    try {
+      const res = await fetch(`/api/v1/core/users/${target.id}/branch-access`, {
+        cache: 'no-store',
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        data?: { branchIds?: number[] };
+        error?: { message?: string };
+      } | null;
+      if (res.ok && json?.success && Array.isArray(json.data?.branchIds)) {
+        setDraftExtraBranchIds(json.data.branchIds);
+      } else if (!res.ok) {
+        setBranchAccessError(
+          json?.error?.message ??
+            tr('Không thể tải danh sách chi nhánh kiêm nhiệm.', 'Unable to load extra branch access.'),
+        );
+      }
+    } catch {
+      setBranchAccessError(
+        tr('Lỗi kết nối khi tải quyền chi nhánh.', 'Connection error while loading branch access.'),
+      );
+    } finally {
+      setIsLoadingBranchAccess(false);
+    }
+  }
+
+  function toggleExtraBranchId(branchId: number) {
+    setDraftExtraBranchIds((prev) =>
+      prev.includes(branchId) ? prev.filter((id) => id !== branchId) : [...prev, branchId],
+    );
+  }
+
+  async function handleSaveBranchAccess() {
+    if (!branchAccessTarget) {
+      return;
+    }
+    setIsSavingBranchAccess(true);
+    setBranchAccessError('');
+    try {
+      const res = await fetch(`/api/v1/core/users/${branchAccessTarget.id}/branch-access`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchIds: draftExtraBranchIds }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || !json?.success) {
+        setBranchAccessError(
+          json?.error?.message ??
+            tr('Không thể lưu quyền chi nhánh kiêm nhiệm.', 'Unable to save extra branch access.'),
+        );
+        return;
+      }
+      setBranchAccessTarget(null);
+      triggerReload();
+    } catch {
+      setBranchAccessError(
+        tr('Lỗi kết nối khi lưu quyền chi nhánh.', 'Connection error while saving branch access.'),
+      );
+    } finally {
+      setIsSavingBranchAccess(false);
+    }
+  }
+
   const resolvedErrorMessage =
     errorMessage === ERR_LOAD_USERS
       ? tr('Không thể tải dữ liệu người dùng.', 'Unable to load user data.')
@@ -350,6 +429,9 @@ export default function UsersRolesSettingsPage() {
             type="button"
             onClick={() => {
               setNewRoleId(String(roles.find((r) => r.code === 'EMPLOYEE')?.id ?? roles[0]?.id ?? ''));
+              setNewBranchId(
+                currentUser?.hasAllBranches ? '' : String(branches[0]?.id ?? ''),
+              );
               setUserFormError('');
               setIsUserModalOpen(true);
             }}
@@ -482,6 +564,19 @@ export default function UsersRolesSettingsPage() {
                                     : tr(' (Toàn công ty)', ' (Company-wide)')}
                                 </span>
                               ))}
+                              {(u.extraBranchIds ?? []).map((bid) => {
+                                const b = branches.find((item) => item.id === bid);
+                                return (
+                                  <span
+                                    key={`extra-${bid}`}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
+                                    title={tr('Chi nhánh kiêm nhiệm', 'Extra branch access')}
+                                  >
+                                    <IconBuilding size={12} />
+                                    <span>+{b ? ln(b.name, b.nameEn) : `#${bid}`}</span>
+                                  </span>
+                                );
+                              })}
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
@@ -501,25 +596,37 @@ export default function UsersRolesSettingsPage() {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
-                            {canUpdateUser && !isSelf && (
-                              <button
-                                type="button"
-                                onClick={() => setToggleStatusTarget(u)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                              >
-                                {u.status === 'ACTIVE' ? (
-                                  <>
-                                    <IconLock size={14} className="text-rose-600" />
-                                    <span>{tr('Khóa', 'Lock')}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <IconLockOpen size={14} className="text-emerald-600" />
-                                    <span>{tr('Mở khóa', 'Unlock')}</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {canUpdateUser && (
+                                <button
+                                  type="button"
+                                  onClick={() => void openBranchAccessModal(u)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                >
+                                  <IconBuilding size={14} className="text-blue-600" />
+                                  <span>{tr('Chi nhánh', 'Branches')}</span>
+                                </button>
+                              )}
+                              {canUpdateUser && !isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => setToggleStatusTarget(u)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                >
+                                  {u.status === 'ACTIVE' ? (
+                                    <>
+                                      <IconLock size={14} className="text-rose-600" />
+                                      <span>{tr('Khóa', 'Lock')}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <IconLockOpen size={14} className="text-emerald-600" />
+                                      <span>{tr('Mở khóa', 'Unlock')}</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -749,7 +856,9 @@ export default function UsersRolesSettingsPage() {
                   onChange={(e) => setNewBranchId(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
                 >
-                  <option value="">{tr('Toàn công ty', 'Company-wide')}</option>
+                  {currentUser?.hasAllBranches && (
+                    <option value="">{tr('Toàn công ty', 'Company-wide')}</option>
+                  )}
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {ln(b.name, b.nameEn)} ({b.code})
@@ -778,6 +887,110 @@ export default function UsersRolesSettingsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {branchAccessTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {tr('Phân quyền chi nhánh kiêm nhiệm', 'Extra Branch Access')}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {branchAccessTarget.fullName} ({branchAccessTarget.email})
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingBranchAccess}
+                onClick={() => setBranchAccessTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <IconX size={18} />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs text-slate-600">
+              {tr(
+                'Chọn các chi nhánh bổ sung mà tài khoản này được phép xem và thao tác dữ liệu (ngoài chi nhánh chính của nhân viên).',
+                'Select additional branches this account is allowed to view and operate on (beyond the employee primary branch).',
+              )}
+            </p>
+
+            {branchAccessError && (
+              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {branchAccessError}
+              </div>
+            )}
+
+            <div className="mt-4 max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
+              {isLoadingBranchAccess ? (
+                <div className="py-4 text-center text-xs text-slate-500">
+                  {tr('Đang tải danh sách chi nhánh...', 'Loading branches...')}
+                </div>
+              ) : branches.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-500">
+                  {tr('Không có chi nhánh khả dụng.', 'No available branches.')}
+                </div>
+              ) : (
+                branches.map((b) => {
+                  const checked = draftExtraBranchIds.includes(b.id);
+                  return (
+                    <label
+                      key={b.id}
+                      className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 hover:bg-slate-50"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={isSavingBranchAccess}
+                          onChange={() => toggleExtraBranchId(b.id)}
+                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                        />
+                        <div>
+                          <div className="text-xs font-medium text-slate-800">
+                            {ln(b.name, b.nameEn)}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-400">{b.code}</div>
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isSavingBranchAccess}
+                onClick={() => setBranchAccessTarget(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {tr('Hủy', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={isSavingBranchAccess || isLoadingBranchAccess}
+                onClick={() => void handleSaveBranchAccess()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                <IconCheck size={16} />
+                <span>
+                  {isSavingBranchAccess
+                    ? tr('Đang lưu...', 'Saving...')
+                    : tr('Lưu chi nhánh', 'Save Branches')}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

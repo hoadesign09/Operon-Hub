@@ -341,13 +341,14 @@ async function fetchBudgetRows(auth: AuthContext, query: ListBudgetsQuery): Prom
     ])
     .where('pb.deleted_at', 'is', null);
 
-  if (!canManageBudgets(auth)) {
-    if (!auth.hasAllBranches && auth.branchIds.length > 0) {
-      qb = qb.where((eb) =>
-        eb.or([eb('pb.branch_id', 'is', null), eb('pb.branch_id', 'in', auth.branchIds)]),
-      );
-    }
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    qb = qb.where((eb) =>
+      eb.or([eb('pb.branch_id', 'is', null), eb('pb.branch_id', 'in', branchScopeIds)]),
+    );
+  }
 
+  if (!canManageBudgets(auth)) {
     if (auth.dataScope === 'DEPARTMENT') {
       const empScope = await resolveEmployeeAccessScope(auth);
       qb = qb.where((eb) => {
@@ -660,6 +661,16 @@ export async function getBudgetDetail(auth: AuthContext, budgetId: number): Prom
     ])
     .where('pr.budget_id', '=', budgetId)
     .where('pr.deleted_at', 'is', null);
+
+  const detailBranchScope = getBranchScopeIds(auth);
+  if (detailBranchScope) {
+    propQuery = propQuery.where((eb) =>
+      eb.or([eb('p.branch_id', 'is', null), eb('p.branch_id', 'in', detailBranchScope)]),
+    );
+    payQuery = payQuery.where((eb) =>
+      eb.or([eb('pr.branch_id', 'is', null), eb('pr.branch_id', 'in', detailBranchScope)]),
+    );
+  }
 
   if (empScope) {
     propQuery = propQuery.where((eb) => {

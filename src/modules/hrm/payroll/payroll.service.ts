@@ -18,6 +18,11 @@ import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
 import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
+import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
@@ -593,25 +598,27 @@ async function fetchPayslipSnapshot(
 async function assertPeriodAccess(
   periodId: number,
   auth: AuthContext,
+  options: { write?: boolean } = {},
 ): Promise<NonNullable<Awaited<ReturnType<typeof getPeriodByIdRaw>>>> {
   const period = await getPeriodByIdRaw(periodId);
   if (!period) {
     throw new AppError('PAYROLL_PERIOD_NOT_FOUND', 'Không tìm thấy kỳ lương.', 404);
   }
 
-  const scope = await resolveEmployeeAccessScope(auth);
-  if (scope.mode === 'BRANCH') {
-    if (
-      period.branch_id === null ||
-      !scope.branchIds.includes(Number(period.branch_id))
-    ) {
+  if (period.branch_id === null) {
+    if (options.write && !auth.hasAllBranches) {
       throw new AppError(
         'FORBIDDEN',
-        'Bạn không có quyền truy cập kỳ lương ngoài phạm vi chi nhánh được phân công.',
+        'Chỉ quản trị toàn hệ thống mới được phép thao tác kỳ lương toàn công ty.',
         403,
       );
     }
-  } else if (scope.mode === 'OWN' || scope.mode === 'DEPARTMENT') {
+  } else {
+    assertBranchAccess(auth, Number(period.branch_id), 'Không tìm thấy kỳ lương.');
+  }
+
+  const scope = await resolveEmployeeAccessScope(auth);
+  if (scope.mode === 'OWN' || scope.mode === 'DEPARTMENT') {
     if (!auth.isSuperAdmin && !hasRequiredPermission(auth, 'hrm.payroll.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền truy cập kỳ lương này.', 403);
     }
@@ -629,12 +636,14 @@ export async function listPayrollPeriods(
     { defaultLimit: 20, maxLimit: 100 },
   );
 
-  const scope = await resolveEmployeeAccessScope(auth);
-  if (scope.mode === 'BRANCH' && scope.branchIds.length === 0) {
-    return {
-      items: [],
-      meta: buildPaginationMeta(0, pagination.page, pagination.limit),
-    };
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (query.branchId && Number(query.branchId) > 0) {
+    if (!canAccessBranch(auth, Number(query.branchId))) {
+      return {
+        items: [],
+        meta: buildPaginationMeta(0, pagination.page, pagination.limit),
+      };
+    }
   }
 
   const db = getDb();
@@ -645,8 +654,10 @@ export async function listPayrollPeriods(
     .leftJoin('users as pu', 'pu.id', 'pp.paid_by')
     .where('pp.deleted_at', 'is', null);
 
-  if (scope.mode === 'BRANCH') {
-    baseQuery = baseQuery.where('pp.branch_id', 'in', scope.branchIds);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where((eb) =>
+      eb.or([eb('pp.branch_id', 'is', null), eb('pp.branch_id', 'in', branchScopeIds)]),
+    );
   }
 
   if (query.year && /^\d{4}$/.test(query.year)) {
@@ -718,17 +729,18 @@ export async function createPayrollPeriod(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<PayrollPeriodItem> {
-  const scope = await resolveEmployeeAccessScope(auth);
   const targetBranchId = input.branchId ?? null;
 
-  if (scope.mode === 'BRANCH') {
-    if (targetBranchId === null || !scope.branchIds.includes(targetBranchId)) {
+  if (targetBranchId === null) {
+    if (!auth.hasAllBranches) {
       throw new AppError(
         'FORBIDDEN',
-        'Bạn chỉ được tạo kỳ lương cho chi nhánh thuộc phạm vi quản lý của mình.',
+        'Chỉ quản trị toàn hệ thống mới được phép tạo kỳ lương toàn công ty.',
         403,
       );
     }
+  } else {
+    assertBranchAccess(auth, targetBranchId, 'Không tìm thấy chi nhánh đã chọn.');
   }
 
   const db = getDb();
@@ -861,6 +873,11 @@ export async function getPayrollPeriodDetail(
     .where('ps.payroll_period_id', '=', periodId)
     .where('ps.deleted_at', 'is', null);
 
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('ps.branch_id', 'in', branchScopeIds);
+  }
+
   if (query.departmentId && Number(query.departmentId) > 0) {
     baseQuery = baseQuery.where('ps.department_id', '=', Number(query.departmentId));
   }
@@ -945,7 +962,7 @@ export async function deletePayrollPeriod(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<void> {
-  const periodRow = await assertPeriodAccess(periodId, auth);
+  const periodRow = await assertPeriodAccess(periodId, auth, { write: true });
   if (periodRow.status === 'APPROVED' || periodRow.status === 'PAID') {
     throw new AppError(
       'PAYROLL_PERIOD_LOCKED',
@@ -1003,7 +1020,7 @@ export async function calculatePayrollPeriod(
   skippedUnlockedAttendanceCount: number;
   warnings: string[];
 }> {
-  const periodRow = await assertPeriodAccess(periodId, auth);
+  const periodRow = await assertPeriodAccess(periodId, auth, { write: true });
   if (periodRow.status === 'APPROVED' || periodRow.status === 'PAID') {
     throw new AppError(
       'PAYROLL_PERIOD_LOCKED',
@@ -1451,8 +1468,13 @@ export async function getPayslipDetail(
     throw new AppError('PAYSLIP_NOT_FOUND', 'Không tìm thấy phiếu lương.', 404);
   }
 
+  const isOwner =
+    row.employee_user_id !== null && Number(row.employee_user_id) === auth.userId;
   const canReadPayroll = hasRequiredPermission(auth, 'hrm.payroll.read');
   if (canReadPayroll) {
+    if (!isOwner) {
+      assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy phiếu lương.');
+    }
     const scope = await resolveEmployeeAccessScope(auth);
     const allowed = isEmployeeWithinScope(
       scope,
@@ -1472,8 +1494,9 @@ export async function getPayslipDetail(
       );
     }
   } else {
-    const isOwner =
-      row.employee_user_id !== null && Number(row.employee_user_id) === auth.userId;
+    if (!isOwner) {
+      assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy phiếu lương.');
+    }
     if (!isOwner || row.status !== 'PUBLISHED') {
       throw new AppError(
         'FORBIDDEN',
@@ -1556,7 +1579,8 @@ export async function updatePayslipManualItems(
     throw new AppError('PAYSLIP_NOT_FOUND', 'Không tìm thấy phiếu lương.', 404);
   }
 
-  await assertPeriodAccess(Number(row.payroll_period_id), auth);
+  assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy phiếu lương.');
+  await assertPeriodAccess(Number(row.payroll_period_id), auth, { write: true });
 
   if (row.period_status === 'APPROVED' || row.period_status === 'PAID') {
     throw new AppError(
@@ -1726,7 +1750,7 @@ export async function approvePayrollPeriod(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<PayrollPeriodItem> {
-  const periodRow = await assertPeriodAccess(periodId, auth);
+  const periodRow = await assertPeriodAccess(periodId, auth, { write: true });
   if (periodRow.status !== 'CALCULATED') {
     throw new AppError(
       'INVALID_STATUS_TRANSITION',
@@ -1784,7 +1808,7 @@ export async function reopenPayrollPeriod(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<PayrollPeriodItem> {
-  const periodRow = await assertPeriodAccess(periodId, auth);
+  const periodRow = await assertPeriodAccess(periodId, auth, { write: true });
   if (periodRow.status === 'PAID') {
     throw new AppError(
       'PAYROLL_ALREADY_PAID',
@@ -1854,7 +1878,7 @@ export async function payPayrollPeriod(
     );
   }
 
-  const periodRow = await assertPeriodAccess(periodId, auth);
+  const periodRow = await assertPeriodAccess(periodId, auth, { write: true });
   if (periodRow.status !== 'APPROVED') {
     throw new AppError(
       'INVALID_STATUS_TRANSITION',

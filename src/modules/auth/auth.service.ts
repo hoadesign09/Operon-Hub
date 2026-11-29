@@ -15,6 +15,7 @@ const DATA_SCOPE_PRIORITY: Record<DataScope, number> = {
 };
 
 const SUPER_ADMIN_ROLE_CODE = 'SUPER_ADMIN';
+export const BRANCH_VIEW_ALL_PERMISSION = 'core.branches.view_all';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const AUTH_CONTEXT_CACHE_TTL_MS = 30_000;
 const ALL_PERMISSIONS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -157,18 +158,9 @@ async function loadAuthContextUncached(userId: number): Promise<AuthContext | nu
 
   const roleIds = Array.from(new Set(roles.map((r) => r.id)));
   const isSuperAdmin = roles.some((r) => r.code === SUPER_ADMIN_ROLE_CODE);
-  const dataScope = isSuperAdmin
+  const roleDataScope = isSuperAdmin
     ? 'ALL'
     : resolveHighestDataScope(roles.map((r) => r.dataScope));
-
-  const hasAllBranches =
-    isSuperAdmin ||
-    dataScope === 'ALL' ||
-    roles.some((r) => r.branchId === null);
-
-  const assignedBranchIds = Array.from(
-    new Set(roles.map((r) => r.branchId).filter((id): id is number => id !== null)),
-  );
 
   const permissionsPromise = isSuperAdmin
     ? process.env.VITEST === 'true'
@@ -192,10 +184,34 @@ async function loadAuthContextUncached(userId: number): Promise<AuthContext | nu
           .then((rows) => rows.map((p) => p.code))
       : Promise.resolve<string[]>([]);
 
-  const branchesPromise =
+  const [permissions, primaryEmployee, extraAccessRows] = await Promise.all([
+    permissionsPromise,
+    db
+      .selectFrom('employees')
+      .select(['branch_id'])
+      .where('user_id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst(),
+    db.selectFrom('user_branch_access').select(['branch_id']).where('user_id', '=', userId).execute(),
+  ]);
+
+  // Branch isolation: only SUPER_ADMIN or roles holding `core.branches.view_all` see every branch.
+  const hasAllBranches = isSuperAdmin || permissions.includes(BRANCH_VIEW_ALL_PERMISSION);
+  const dataScope: DataScope =
+    !hasAllBranches && roleDataScope === 'ALL' ? 'BRANCH' : roleDataScope;
+
+  const assignedBranchIds = Array.from(
+    new Set<number>([
+      ...(primaryEmployee ? [Number(primaryEmployee.branch_id)] : []),
+      ...extraAccessRows.map((r) => Number(r.branch_id)),
+      ...roles.map((r) => r.branchId).filter((id): id is number => id !== null),
+    ]),
+  );
+
+  const branches: AuthBranchSummary[] =
     !hasAllBranches && assignedBranchIds.length === 0
-      ? Promise.resolve<AuthBranchSummary[]>([])
-      : (() => {
+      ? []
+      : await (() => {
           let branchQuery = db
             .selectFrom('branches')
             .select(['id', 'code', 'name', 'name_en', 'is_headquarters'])
@@ -216,8 +232,6 @@ async function loadAuthContextUncached(userId: number): Promise<AuthContext | nu
             })),
           );
         })();
-
-  const [permissions, branches] = await Promise.all([permissionsPromise, branchesPromise]);
 
   return {
     userId: Number(user.id),
@@ -470,3 +484,4 @@ export async function changeUserPassword(
     ipAddress,
   });
 }
+

@@ -3,6 +3,7 @@ import { roundCurrency } from '@/lib/portable/currency-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import type { CreateWorkHistoryInput } from '@/modules/hrm/contracts/contracts.schema';
+import { assertBranchAccess } from '@/modules/auth/branch-scope';
 import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
@@ -73,6 +74,7 @@ async function assertEmployeeWorkHistoryAccess(
     return target;
   }
 
+  assertBranchAccess(auth, target.branchId);
   const scope = await resolveEmployeeAccessScope(auth);
   if (!isEmployeeWithinScope(scope, target, auth.userId)) {
     throw new AppError(
@@ -193,13 +195,7 @@ export async function createEmployeeWorkHistory(
   const targetPositionId = toPositionId ?? emp.positionId;
 
   if (toBranchId !== null) {
-    if (!auth.isSuperAdmin && !auth.hasAllBranches && !auth.branchIds.includes(toBranchId)) {
-      throw new AppError(
-        'FORBIDDEN',
-        'Bạn không có quyền điều chuyển nhân viên sang chi nhánh ngoài phạm vi quản lý.',
-        403,
-      );
-    }
+    assertBranchAccess(auth, toBranchId);
     const branch = await db
       .selectFrom('branches')
       .select(['id'])

@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation';
 import {
   IconArrowLeft,
   IconCalendarTime,
-  IconCar,
   IconCheck,
   IconHeadset,
   IconSparkles,
@@ -24,33 +23,7 @@ interface PlannedServiceMeta {
   highlights: BilingualText[];
 }
 
-const PLANNED_SERVICES: Record<string, PlannedServiceMeta> = {
-  'car-booking': {
-    title: {
-      vi: 'Đặt xe Công tác',
-      en: 'Company Car Booking',
-    },
-    subtitle: {
-      vi: 'Đặt xe công ty đưa đón đối tác/công tác, chống trùng lịch xe và điều phối tài xế tự động theo chi nhánh.',
-      en: 'Reserve company vehicles for client visits or business trips with anti-overlap checks and driver dispatch.',
-    },
-    icon: IconCar,
-    highlights: [
-      {
-        vi: 'Lịch xe theo Tháng / Tuần / Ngày tương tự Đặt phòng họp — chỉ hiển thị xe còn trống theo giờ chọn',
-        en: 'Month / Week / Day fleet calendar showing only available vehicles for the selected time slot',
-      },
-      {
-        vi: 'Quản lý trạng thái chuyến đi (Pending / In-progress / Done / Cancelled), không xóa cứng dữ liệu DB',
-        en: 'Immutable lifecycle statuses (Pending / In-progress / Done / Cancelled) with no hard deletes',
-      },
-      {
-        vi: 'Ghi nhận lộ trình, số km công tác và phê duyệt nhanh cho chuyến đi ngoại tỉnh',
-        en: 'Route logging, mileage tracking, and approval flow for inter-city trips',
-      },
-    ],
-  },
-};
+const PLANNED_SERVICES: Record<string, PlannedServiceMeta> = {};
 
 export default function PlannedServiceDetailPage() {
   const params = useParams<{ slug: string }>();

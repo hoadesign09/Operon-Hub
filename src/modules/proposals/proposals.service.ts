@@ -30,6 +30,11 @@ import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import {
@@ -209,6 +214,44 @@ function safeJsonParse(raw: string | null): Record<string, unknown> | null {
 
 function hasManagePermission(auth: AuthContext): boolean {
   return auth.isSuperAdmin || auth.permissions.includes('proposals.manage');
+}
+
+async function assertProposalTargetsInScope(
+  auth: AuthContext,
+  targets: {
+    branchId?: number | null;
+    departmentId?: number | null;
+    budgetId?: number | null;
+  },
+): Promise<void> {
+  if (auth.hasAllBranches) {
+    return;
+  }
+  if (targets.branchId !== undefined && targets.branchId !== null) {
+    assertBranchAccess(auth, targets.branchId, 'Không tìm thấy chi nhánh áp dụng.');
+  }
+  const db = getDb();
+  if (targets.departmentId !== undefined && targets.departmentId !== null) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['branch_id'])
+      .where('id', '=', targets.departmentId)
+      .executeTakeFirst();
+    if (dept && !canAccessBranch(auth, Number(dept.branch_id))) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+  }
+  if (targets.budgetId !== undefined && targets.budgetId !== null) {
+    const budget = await db
+      .selectFrom('payment_budgets')
+      .select(['branch_id'])
+      .where('id', '=', targets.budgetId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (budget && budget.branch_id !== null && !canAccessBranch(auth, Number(budget.branch_id))) {
+      throw new AppError('BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách.', 404);
+    }
+  }
 }
 
 const PROPOSAL_CATEGORY_SNAPSHOT_COLUMNS = [
@@ -695,6 +738,9 @@ export async function assertProposalViewAccess(
   if (!row) {
     throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất nội bộ.', 404);
   }
+  if (!canAccessBranch(auth, row.branch_id !== null ? Number(row.branch_id) : null)) {
+    throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất nội bộ.', 404);
+  }
 
   const info = {
     id: Number(row.id),
@@ -820,6 +866,11 @@ export async function listProposals(
     .leftJoin('approval_requests as ar', 'ar.id', 'p.approval_request_id')
     .leftJoin('roles as apr_role', 'apr_role.id', 'ar.current_approver_role_id')
     .where('p.deleted_at', 'is', null);
+
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    baseQuery = baseQuery.where('p.branch_id', 'in', branchScopeIds);
+  }
 
   if (scopeFilter === 'my') {
     baseQuery = baseQuery.where('p.requester_user_id', '=', auth.userId);
@@ -1331,6 +1382,11 @@ export async function createProposal(
     throw new AppError('INVALID_BRANCH', 'Không xác định được chi nhánh áp dụng.', 400);
   }
   const resolvedBranchId = branchId;
+  await assertProposalTargetsInScope(auth, {
+    branchId: resolvedBranchId,
+    departmentId: input.departmentId ?? null,
+    budgetId: input.budgetId ?? null,
+  });
 
   const departmentId = input.departmentId !== undefined ? input.departmentId : empCtx.departmentId;
   let resolvedBudgetId: number | null = input.budgetId ?? null;
@@ -1457,6 +1513,12 @@ export async function updateProposal(
       409,
     );
   }
+
+  await assertProposalTargetsInScope(auth, {
+    branchId: input.branchId,
+    departmentId: input.departmentId,
+    budgetId: input.budgetId,
+  });
 
   const db = getDb();
   if (input.categoryId !== undefined) {

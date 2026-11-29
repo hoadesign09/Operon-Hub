@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import type {
   ProjectHealthStatus,
   ProjectMethodology,
@@ -363,33 +364,53 @@ export function ProjectFormModal({
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 {tr('Chủ dự án (Sponsor / Owner) *', 'Project Owner / Sponsor *')}
               </label>
-              <select
-                value={ownerEmployeeId}
-                onChange={(e) => setOwnerEmployeeId(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.employeeCode} — {emp.fullName}
-                  </option>
-                ))}
-              </select>
+              <PeoplePicker
+                entity="employee"
+                required
+                value={ownerEmployeeId > 0 ? ownerEmployeeId : null}
+                initialPerson={(() => {
+                  const matched = employees.find((emp) => emp.id === ownerEmployeeId);
+                  return matched
+                    ? {
+                        id: matched.id,
+                        employeeId: matched.id,
+                        code: matched.employeeCode,
+                        fullName: matched.fullName,
+                      }
+                    : null;
+                })()}
+                onChange={(id) => setOwnerEmployeeId(id ?? 0)}
+                placeholder={tr(
+                  'Nhập tên hoặc mã NV chủ dự án...',
+                  'Search project owner by name or code...',
+                )}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 {tr('Quản lý dự án (PM) *', 'Project Manager (PM) *')}
               </label>
-              <select
-                value={managerEmployeeId}
-                onChange={(e) => setManagerEmployeeId(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.employeeCode} — {emp.fullName}
-                  </option>
-                ))}
-              </select>
+              <PeoplePicker
+                entity="employee"
+                required
+                value={managerEmployeeId > 0 ? managerEmployeeId : null}
+                initialPerson={(() => {
+                  const matched = employees.find((emp) => emp.id === managerEmployeeId);
+                  return matched
+                    ? {
+                        id: matched.id,
+                        employeeId: matched.id,
+                        code: matched.employeeCode,
+                        fullName: matched.fullName,
+                      }
+                    : null;
+                })()}
+                onChange={(id) => setManagerEmployeeId(id ?? 0)}
+                placeholder={tr(
+                  'Nhập tên hoặc mã NV quản lý dự án...',
+                  'Search project manager by name or code...',
+                )}
+              />
             </div>
           </div>
 

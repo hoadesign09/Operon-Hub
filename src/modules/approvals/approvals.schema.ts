@@ -37,7 +37,16 @@ const workflowConditionsSchema = z
   .optional();
 
 export const createWorkflowSchema = z.object({
-  moduleCode: z.enum(['core', 'hrm', 'projects', 'proposals', 'it_requests', 'payments', 'crm']),
+  moduleCode: z.enum([
+    'core',
+    'hrm',
+    'projects',
+    'proposals',
+    'it_requests',
+    'payments',
+    'car_booking',
+    'crm',
+  ]),
   requestType: z
     .string()
     .trim()
@@ -57,7 +66,7 @@ export const createWorkflowSchema = z.object({
 
 export const updateWorkflowSchema = z.object({
   moduleCode: z
-    .enum(['core', 'hrm', 'projects', 'proposals', 'it_requests', 'payments', 'crm'])
+    .enum(['core', 'hrm', 'projects', 'proposals', 'it_requests', 'payments', 'car_booking', 'crm'])
     .optional(),
   requestType: z
     .string()

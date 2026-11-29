@@ -7,9 +7,9 @@ import { AppError, created, ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async (request: NextRequest) => {
+  async (request: NextRequest, _context, auth) => {
     const sp = request.nextUrl.searchParams;
-    const items = await listHolidays({
+    const items = await listHolidays(auth, {
       year: sp.get('year'),
       branchId: sp.get('branchId'),
     });

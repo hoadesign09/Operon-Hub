@@ -23,6 +23,7 @@ import {
 } from '@/components/hrm/OrgChartTree';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import { SkeletonOrgTree, SkeletonTable } from '@/components/ui/Skeleton';
 import { computeOrgTreeMetrics } from '@/lib/portable/org-chart-utils';
 import { fetchCachedJson, invalidateReferenceCache } from '@/shared/client/reference-cache';
@@ -1041,18 +1042,29 @@ export default function HrmOrganizationPage() {
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     {tr('Trưởng bộ phận', 'Department Manager')}
                   </label>
-                  <select
-                    value={deptManagerId}
-                    onChange={(e) => setDeptManagerId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="">{tr('-- Chưa gán --', '-- Unassigned --')}</option>
-                    {candidateManagers.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.fullName} ({emp.employeeCode})
-                      </option>
-                    ))}
-                  </select>
+                  <PeoplePicker
+                    entity="employee"
+                    branchId={deptBranchId ? Number(deptBranchId) : null}
+                    value={deptManagerId ? Number(deptManagerId) : null}
+                    initialPerson={(() => {
+                      const matched = candidateManagers.find(
+                        (emp) => String(emp.id) === deptManagerId,
+                      );
+                      return matched
+                        ? {
+                            id: matched.id,
+                            employeeId: matched.id,
+                            code: matched.employeeCode,
+                            fullName: matched.fullName,
+                          }
+                        : null;
+                    })()}
+                    onChange={(id) => setDeptManagerId(id ? String(id) : '')}
+                    placeholder={tr(
+                      'Nhập tên hoặc mã NV trưởng bộ phận...',
+                      'Search department manager by name or code...',
+                    )}
+                  />
                 </div>
               </div>
 

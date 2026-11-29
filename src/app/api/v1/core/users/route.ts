@@ -6,14 +6,17 @@ import { AppError, created, ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async (request) => {
+  async (request, _context, auth) => {
     const sp = request.nextUrl.searchParams;
-    const result = await listUsers({
-      page: sp.get('page'),
-      limit: sp.get('limit'),
-      search: sp.get('search'),
-      status: sp.get('status'),
-    });
+    const result = await listUsers(
+      {
+        page: sp.get('page'),
+        limit: sp.get('limit'),
+        search: sp.get('search'),
+        status: sp.get('status'),
+      },
+      auth,
+    );
     return ok(result.items, result.meta);
   },
   { permission: 'core.users.read' },
@@ -27,7 +30,7 @@ export const POST = withAuth(
     }
 
     const input = createUserSchema.parse(rawBody);
-    const user = await createUser(input, auth.userId, getRequestIp(request));
+    const user = await createUser(input, auth, getRequestIp(request));
     return created(user);
   },
   { permission: 'core.users.create' },

@@ -3,6 +3,7 @@ import { buildExcelBuffer } from '@/lib/portable/excel-exporter';
 import { parseExcelBuffer, type ExcelPrimitiveValue } from '@/lib/portable/excel-importer';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
@@ -200,12 +201,16 @@ export async function importAttendanceExcel(
   >();
 
   if (employeeCodes.length > 0) {
-    const empRows = await db
+    const branchScopeIds = getBranchScopeIds(auth);
+    let empQuery = db
       .selectFrom('employees')
       .select(['id', 'employee_code', 'branch_id', 'department_id', 'user_id'])
       .where('employee_code', 'in', employeeCodes)
-      .where('deleted_at', 'is', null)
-      .execute();
+      .where('deleted_at', 'is', null);
+    if (branchScopeIds) {
+      empQuery = empQuery.where('branch_id', 'in', branchScopeIds);
+    }
+    const empRows = await empQuery.execute();
 
     for (const row of empRows) {
       empMap.set(String(row.employee_code).toUpperCase(), {
