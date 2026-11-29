@@ -71,18 +71,19 @@ export async function listPositions(query: {
     baseQuery = baseQuery.where('is_active', '=', 0);
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select(['id', 'code', 'name', 'name_en', 'level', 'description', 'is_active', 'created_at'])
+      .orderBy('level', 'desc')
+      .orderBy('name', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select(['id', 'code', 'name', 'name_en', 'level', 'description', 'is_active', 'created_at'])
-    .orderBy('level', 'desc')
-    .orderBy('name', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   return {
     items: rows.map(mapPositionRow),

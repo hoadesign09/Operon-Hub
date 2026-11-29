@@ -10,7 +10,10 @@ import {
 } from '@tabler/icons-react';
 import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
+import { createTtlCache } from '@/lib/portable/ttl-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const INITIAL_NOTIF_DEDUPE_MS = 3_000;
 
 interface NotificationRow {
   id: number;
@@ -30,6 +33,14 @@ interface NotificationsResponse {
   error?: { message?: string };
 }
 
+const notificationsMountCache = createTtlCache<
+  string,
+  { ok: boolean; json: NotificationsResponse | null }
+>({
+  ttlMs: INITIAL_NOTIF_DEDUPE_MS,
+  maxEntries: 2,
+});
+
 export function NotificationBell() {
   const router = useRouter();
   const { t } = useI18n();
@@ -44,18 +55,41 @@ export function NotificationBell() {
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
 
-    fetch('/api/v1/core/notifications?limit=10', {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const json = (await res.json().catch(() => null)) as NotificationsResponse | null;
-        if (controller.signal.aborted) {
+    const loadPromise =
+      reloadTick === 0
+        ? notificationsMountCache.getOrLoad(
+            'limit10',
+            async () => {
+              const res = await fetch('/api/v1/core/notifications?limit=10', {
+                cache: 'no-store',
+              });
+              const json = (await res.json().catch(() => null)) as NotificationsResponse | null;
+              return { ok: res.ok, json };
+            },
+            { shouldCache: (val) => val.ok && Boolean(val.json?.success) },
+          )
+        : (async () => {
+            notificationsMountCache.delete('limit10');
+            const res = await fetch('/api/v1/core/notifications?limit=10', {
+              cache: 'no-store',
+              signal: controller.signal,
+            });
+            const json = (await res.json().catch(() => null)) as NotificationsResponse | null;
+            if (res.ok && json?.success) {
+              notificationsMountCache.set('limit10', { ok: true, json });
+            }
+            return { ok: res.ok, json };
+          })();
+
+    loadPromise
+      .then(({ ok, json }) => {
+        if (!active || controller.signal.aborted) {
           return;
         }
-        if (!res.ok || !json?.success || !json?.data) {
+        if (!ok || !json?.success || !json?.data) {
           setErrorMessage(json?.error?.message ?? '');
           setViewState('error');
           return;
@@ -66,14 +100,17 @@ export function NotificationBell() {
         setViewState('success');
       })
       .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
         setErrorMessage('NETWORK_ERROR');
         setViewState('error');
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [reloadTick]);
 
   useEffect(() => {
@@ -99,6 +136,7 @@ export function NotificationBell() {
 
   async function handleClickItem(item: NotificationRow) {
     if (!item.isRead) {
+      notificationsMountCache.clear();
       await fetch(`/api/v1/core/notifications/${item.id}/read`, { method: 'PATCH' }).catch(
         () => null,
       );
@@ -118,6 +156,7 @@ export function NotificationBell() {
     try {
       const res = await fetch('/api/v1/core/notifications/read-all', { method: 'PATCH' });
       if (res.ok) {
+        notificationsMountCache.clear();
         setItems((prev) => prev.map((row) => ({ ...row, isRead: true })));
         setUnreadCount(0);
       }

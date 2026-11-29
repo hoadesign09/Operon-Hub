@@ -168,39 +168,40 @@ export async function listLeaveBalances(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('lb.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('lb.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'lb.id',
+        'lb.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'lb.leave_type_id',
+        'lt.code as leave_type_code',
+        'lt.name as leave_type_name',
+        'lt.name_en as leave_type_name_en',
+        'lt.is_paid',
+        'lb.year',
+        'lb.entitled_days',
+        'lb.carried_over_days',
+        'lb.used_days',
+        'lb.pending_days',
+        'lb.note',
+      ])
+      .orderBy('e.employee_code', 'asc')
+      .orderBy('lt.id', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'lb.id',
-      'lb.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'lb.leave_type_id',
-      'lt.code as leave_type_code',
-      'lt.name as leave_type_name',
-      'lt.name_en as leave_type_name_en',
-      'lt.is_paid',
-      'lb.year',
-      'lb.entitled_days',
-      'lb.carried_over_days',
-      'lb.used_days',
-      'lb.pending_days',
-      'lb.note',
-    ])
-    .orderBy('e.employee_code', 'asc')
-    .orderBy('lt.id', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: LeaveBalanceItem[] = rows.map((row) => {
     const entitledDays = Number(row.entitled_days);

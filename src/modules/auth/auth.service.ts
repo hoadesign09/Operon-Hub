@@ -2,6 +2,7 @@ import { getDb, type DataScope } from '@/config/database';
 import { getServerEnv } from '@/config/env';
 import { hashPassword, verifyPassword } from '@/lib/portable/password-hasher';
 import { generateSecureToken, sha256Hex } from '@/lib/portable/token-hash';
+import { createTtlCache, type TtlCache } from '@/lib/portable/ttl-cache';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { signAccessToken } from '@/modules/auth/jwt';
 import { AppError } from '@/shared/api-response';
@@ -15,6 +16,46 @@ const DATA_SCOPE_PRIORITY: Record<DataScope, number> = {
 
 const SUPER_ADMIN_ROLE_CODE = 'SUPER_ADMIN';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const AUTH_CONTEXT_CACHE_TTL_MS = 30_000;
+const ALL_PERMISSIONS_CACHE_TTL_MS = 5 * 60 * 1000;
+const AUTH_CONTEXT_CACHE_MAX_ENTRIES = 500;
+
+interface GlobalAuthCacheContainer {
+  __operonAuthContextCache?: TtlCache<number, AuthContext | null>;
+  __operonAllPermissionsCache?: TtlCache<string, string[]>;
+}
+
+const globalAuthCache = globalThis as unknown as GlobalAuthCacheContainer;
+
+function getAuthContextCache(): TtlCache<number, AuthContext | null> {
+  if (!globalAuthCache.__operonAuthContextCache) {
+    globalAuthCache.__operonAuthContextCache = createTtlCache<number, AuthContext | null>({
+      ttlMs: AUTH_CONTEXT_CACHE_TTL_MS,
+      maxEntries: AUTH_CONTEXT_CACHE_MAX_ENTRIES,
+    });
+  }
+  return globalAuthCache.__operonAuthContextCache;
+}
+
+function getAllPermissionsCache(): TtlCache<string, string[]> {
+  if (!globalAuthCache.__operonAllPermissionsCache) {
+    globalAuthCache.__operonAllPermissionsCache = createTtlCache<string, string[]>({
+      ttlMs: ALL_PERMISSIONS_CACHE_TTL_MS,
+      maxEntries: 2,
+    });
+  }
+  return globalAuthCache.__operonAllPermissionsCache;
+}
+
+export function invalidateAuthContextCache(userId?: number): void {
+  const authCache = getAuthContextCache();
+  if (typeof userId === 'number' && Number.isInteger(userId) && userId > 0) {
+    authCache.delete(userId);
+    return;
+  }
+  authCache.clear();
+  getAllPermissionsCache().clear();
+}
 
 export interface AuthBranchSummary {
   id: number;
@@ -75,34 +116,35 @@ export function hasRequiredPermission(
   return auth.permissions.includes(permission);
 }
 
-export async function loadAuthContext(userId: number): Promise<AuthContext | null> {
+async function loadAuthContextUncached(userId: number): Promise<AuthContext | null> {
   const db = getDb();
 
-  const user = await db
-    .selectFrom('users')
-    .select(['id', 'email', 'full_name', 'avatar_url', 'status'])
-    .where('id', '=', userId)
-    .where('deleted_at', 'is', null)
-    .executeTakeFirst();
+  const [user, roleRows] = await Promise.all([
+    db
+      .selectFrom('users')
+      .select(['id', 'email', 'full_name', 'avatar_url', 'status'])
+      .where('id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst(),
+    db
+      .selectFrom('user_roles')
+      .innerJoin('roles', 'roles.id', 'user_roles.role_id')
+      .select([
+        'roles.id as role_id',
+        'roles.code as role_code',
+        'roles.name as role_name',
+        'roles.name_en as role_name_en',
+        'roles.data_scope as data_scope',
+        'user_roles.branch_id as branch_id',
+      ])
+      .where('user_roles.user_id', '=', userId)
+      .where('roles.deleted_at', 'is', null)
+      .execute(),
+  ]);
 
   if (!user) {
     return null;
   }
-
-  const roleRows = await db
-    .selectFrom('user_roles')
-    .innerJoin('roles', 'roles.id', 'user_roles.role_id')
-    .select([
-      'roles.id as role_id',
-      'roles.code as role_code',
-      'roles.name as role_name',
-      'roles.name_en as role_name_en',
-      'roles.data_scope as data_scope',
-      'user_roles.branch_id as branch_id',
-    ])
-    .where('user_roles.user_id', '=', userId)
-    .where('roles.deleted_at', 'is', null)
-    .execute();
 
   const roles: AuthRoleSummary[] = roleRows.map((r) => ({
     id: Number(r.role_id),
@@ -119,21 +161,6 @@ export async function loadAuthContext(userId: number): Promise<AuthContext | nul
     ? 'ALL'
     : resolveHighestDataScope(roles.map((r) => r.dataScope));
 
-  let permissions: string[] = [];
-  if (isSuperAdmin) {
-    const allPerms = await db.selectFrom('permissions').select(['code']).execute();
-    permissions = allPerms.map((p) => p.code);
-  } else if (roleIds.length > 0) {
-    const permRows = await db
-      .selectFrom('role_permissions')
-      .innerJoin('permissions', 'permissions.id', 'role_permissions.permission_id')
-      .select(['permissions.code'])
-      .where('role_permissions.role_id', 'in', roleIds)
-      .distinct()
-      .execute();
-    permissions = permRows.map((p) => p.code);
-  }
-
   const hasAllBranches =
     isSuperAdmin ||
     dataScope === 'ALL' ||
@@ -143,42 +170,54 @@ export async function loadAuthContext(userId: number): Promise<AuthContext | nul
     new Set(roles.map((r) => r.branchId).filter((id): id is number => id !== null)),
   );
 
-  let branchQuery = db
-    .selectFrom('branches')
-    .select(['id', 'code', 'name', 'name_en', 'is_headquarters'])
-    .where('deleted_at', 'is', null)
-    .where('is_active', '=', 1)
-    .orderBy('is_headquarters', 'desc')
-    .orderBy('name', 'asc');
+  const permissionsPromise = isSuperAdmin
+    ? process.env.VITEST === 'true'
+      ? db
+          .selectFrom('permissions')
+          .select(['code'])
+          .execute()
+          .then((rows) => rows.map((p) => p.code))
+      : getAllPermissionsCache().getOrLoad('all', async () => {
+          const allPerms = await db.selectFrom('permissions').select(['code']).execute();
+          return allPerms.map((p) => p.code);
+        })
+    : roleIds.length > 0
+      ? db
+          .selectFrom('role_permissions')
+          .innerJoin('permissions', 'permissions.id', 'role_permissions.permission_id')
+          .select(['permissions.code'])
+          .where('role_permissions.role_id', 'in', roleIds)
+          .distinct()
+          .execute()
+          .then((rows) => rows.map((p) => p.code))
+      : Promise.resolve<string[]>([]);
 
-  if (!hasAllBranches) {
-    if (assignedBranchIds.length === 0) {
-      return {
-        userId: Number(user.id),
-        email: user.email,
-        fullName: user.full_name,
-        avatarUrl: user.avatar_url,
-        status: user.status,
-        roles,
-        permissions,
-        dataScope,
-        isSuperAdmin,
-        hasAllBranches,
-        branchIds: [],
-        branches: [],
-      };
-    }
-    branchQuery = branchQuery.where('id', 'in', assignedBranchIds);
-  }
+  const branchesPromise =
+    !hasAllBranches && assignedBranchIds.length === 0
+      ? Promise.resolve<AuthBranchSummary[]>([])
+      : (() => {
+          let branchQuery = db
+            .selectFrom('branches')
+            .select(['id', 'code', 'name', 'name_en', 'is_headquarters'])
+            .where('deleted_at', 'is', null)
+            .where('is_active', '=', 1)
+            .orderBy('is_headquarters', 'desc')
+            .orderBy('name', 'asc');
+          if (!hasAllBranches) {
+            branchQuery = branchQuery.where('id', 'in', assignedBranchIds);
+          }
+          return branchQuery.execute().then((rows) =>
+            rows.map((b) => ({
+              id: Number(b.id),
+              code: b.code,
+              name: b.name,
+              nameEn: b.name_en ?? null,
+              isHeadquarters: Boolean(b.is_headquarters),
+            })),
+          );
+        })();
 
-  const branchRows = await branchQuery.execute();
-  const branches: AuthBranchSummary[] = branchRows.map((b) => ({
-    id: Number(b.id),
-    code: b.code,
-    name: b.name,
-    nameEn: b.name_en ?? null,
-    isHeadquarters: Boolean(b.is_headquarters),
-  }));
+  const [permissions, branches] = await Promise.all([permissionsPromise, branchesPromise]);
 
   return {
     userId: Number(user.id),
@@ -194,6 +233,23 @@ export async function loadAuthContext(userId: number): Promise<AuthContext | nul
     branchIds: branches.map((b) => b.id),
     branches,
   };
+}
+
+export async function loadAuthContext(
+  userId: number,
+  options?: { bypassCache?: boolean; forceCache?: boolean },
+): Promise<AuthContext | null> {
+  const shouldBypass =
+    options?.bypassCache === true ||
+    (process.env.VITEST === 'true' && options?.forceCache !== true);
+
+  if (shouldBypass) {
+    return loadAuthContextUncached(userId);
+  }
+
+  return getAuthContextCache().getOrLoad(userId, () => loadAuthContextUncached(userId), {
+    shouldCache: (val) => val !== null && val.status === 'ACTIVE',
+  });
 }
 
 export async function loginWithPassword(

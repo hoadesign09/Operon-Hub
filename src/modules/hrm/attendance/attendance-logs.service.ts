@@ -706,42 +706,43 @@ export async function listAttendanceLogs(
     return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('al.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('al.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'al.id',
+        'al.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'e.department_id',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'al.work_date',
+        'al.shift_id',
+        'ws.code as shift_code',
+        'ws.name as shift_name',
+        'ws.name_en as shift_name_en',
+        'al.check_in_at',
+        'al.check_out_at',
+        'al.source',
+        'al.late_minutes',
+        'al.early_leave_minutes',
+        'al.worked_hours',
+        'al.status',
+        'al.note',
+      ])
+      .orderBy('al.work_date', 'desc')
+      .orderBy('e.employee_code', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'al.id',
-      'al.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'e.department_id',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'al.work_date',
-      'al.shift_id',
-      'ws.code as shift_code',
-      'ws.name as shift_name',
-      'ws.name_en as shift_name_en',
-      'al.check_in_at',
-      'al.check_out_at',
-      'al.source',
-      'al.late_minutes',
-      'al.early_leave_minutes',
-      'al.worked_hours',
-      'al.status',
-      'al.note',
-    ])
-    .orderBy('al.work_date', 'desc')
-    .orderBy('e.employee_code', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   return {
     items: rows.map(mapRowToAttendanceLogItem),

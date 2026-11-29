@@ -274,16 +274,57 @@ export interface RefreshTokensTable {
   created_at: Generated<Date>;
 }
 
+export type EntityVersionActionType =
+  | 'CREATE'
+  | 'UPDATE'
+  | 'CANCEL'
+  | 'DELETE'
+  | 'STATUS_CHANGE';
+export type AuditLogActionType = EntityVersionActionType | 'AUTH' | 'SYSTEM';
+
 export interface AuditLogsTable {
   id: Generated<number>;
   user_id: number | null;
   module_code: string;
   action: string;
+  action_type: Generated<AuditLogActionType>;
   entity_type: string;
   entity_id: string | null;
+  entity_code: OptionalNullableString;
+  version_no: ColumnType<number | null, number | null | undefined, number | null | undefined>;
   old_values: string | null;
   new_values: string | null;
+  change_reason: OptionalNullableString;
   ip_address: string | null;
+  request_id: OptionalNullableString;
+  user_agent: OptionalNullableString;
+  created_at: Generated<Date>;
+}
+
+export interface EntityVersionsTable {
+  id: Generated<number>;
+  audit_log_id: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  module_code: string;
+  entity_type: string;
+  entity_id: string;
+  entity_code: OptionalNullableString;
+  entity_label: OptionalNullableString;
+  version_no: number;
+  action_type: EntityVersionActionType;
+  action_code: string;
+  actor_id: number | null;
+  snapshot_before: OptionalNullableString;
+  snapshot_after: OptionalNullableString;
+  diff_fields: OptionalNullableString;
+  changed_fields_count: Generated<number>;
+  change_summary: OptionalNullableString;
+  change_reason: OptionalNullableString;
+  ip_address: OptionalNullableString;
+  user_agent: OptionalNullableString;
+  request_id: OptionalNullableString;
+  prev_checksum: string;
+  checksum_sha256: string;
+  created_at_ms: number;
   created_at: Generated<Date>;
 }
 
@@ -1653,6 +1694,7 @@ export interface DatabaseSchema {
   user_roles: UserRolesTable;
   refresh_tokens: RefreshTokensTable;
   audit_logs: AuditLogsTable;
+  entity_versions: EntityVersionsTable;
   approval_workflows: ApprovalWorkflowsTable;
   approval_workflow_steps: ApprovalWorkflowStepsTable;
   approval_requests: ApprovalRequestsTable;
@@ -1750,6 +1792,12 @@ function createMysqlPool(): Pool {
     database: env.DB_NAME,
     connectionLimit: env.DB_POOL_LIMIT,
     waitForConnections: true,
+    queueLimit: 100,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
+    connectTimeout: 10_000,
+    maxIdle: Math.min(10, env.DB_POOL_LIMIT),
+    idleTimeout: 60_000,
     charset: 'utf8mb4',
     decimalNumbers: false,
   });

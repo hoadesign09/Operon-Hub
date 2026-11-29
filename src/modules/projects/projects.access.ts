@@ -200,12 +200,14 @@ export async function assertProjectAccess(
   idOrCode: string | number,
   requirement: 'VIEW' | 'CONTRIBUTE' | 'MANAGE' | 'ARCHIVE' = 'VIEW',
 ): Promise<ProjectAccessContext> {
-  const project = await resolveProjectByIdOrCode(idOrCode);
+  const [project, employee] = await Promise.all([
+    resolveProjectByIdOrCode(idOrCode),
+    resolveEmployeeForUser(auth.userId),
+  ]);
   if (!project) {
     throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án yêu cầu.', 404);
   }
 
-  const employee = await resolveEmployeeForUser(auth.userId);
   const db = getDb();
 
   let projectRole: ProjectMemberRole | null = null;

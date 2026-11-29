@@ -8,6 +8,9 @@
     },
     {
       "path": ".agents/skills/agents"
+    },
+    {
+      "path": ".agents/skills/utils"
     }
   ]
 }

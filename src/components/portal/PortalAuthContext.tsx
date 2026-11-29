@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PortalModuleDefinition } from '@/modules/registry';
+import { invalidateReferenceCache } from '@/shared/client/reference-cache';
 
 export interface ClientBranch {
   id: number;
@@ -116,13 +117,31 @@ async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
   };
 }
 
-export function PortalAuthProvider({ children }: { children: ReactNode }) {
+export interface PortalAuthProviderProps {
+  children: ReactNode;
+  initialUser?: ClientAuthUser | null;
+  initialModules?: PortalModuleDefinition[];
+}
+
+export function PortalAuthProvider({
+  children,
+  initialUser = null,
+  initialModules = [],
+}: PortalAuthProviderProps) {
   const router = useRouter();
-  const [user, setUser] = useState<ClientAuthUser | null>(null);
-  const [modules, setModules] = useState<PortalModuleDefinition[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const hasInitialSession = initialUser !== null;
+  const [user, setUser] = useState<ClientAuthUser | null>(initialUser);
+  const [modules, setModules] = useState<PortalModuleDefinition[]>(
+    hasInitialSession ? initialModules : [],
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(!hasInitialSession);
   const [error, setError] = useState<string | null>(null);
-  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(() => {
+    if (initialUser && !initialUser.hasAllBranches && initialUser.branches.length > 0) {
+      return initialUser.branches[0]?.id ?? null;
+    }
+    return null;
+  });
 
   const applySessionResult = useCallback(
     (result: {
@@ -132,6 +151,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       error: string | null;
     }) => {
       if (result.status === 'unauthenticated') {
+        invalidateReferenceCache();
         setUser(null);
         setModules([]);
         setIsLoading(false);
@@ -150,6 +170,9 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (hasInitialSession) {
+      return;
+    }
     const controller = new AbortController();
     fetchMeWithRefresh(controller.signal)
       .then((result) => {
@@ -168,7 +191,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     return () => {
       controller.abort();
     };
-  }, [applySessionResult]);
+  }, [applySessionResult, hasInitialSession]);
 
   const refreshSession = useCallback(async () => {
     const controller = new AbortController();
@@ -187,6 +210,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST' });
     } finally {
+      invalidateReferenceCache();
       setUser(null);
       setModules([]);
       router.replace('/login');

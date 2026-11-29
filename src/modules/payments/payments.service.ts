@@ -33,6 +33,7 @@ import {
   type ApprovalRequestItem,
 } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
@@ -340,6 +341,98 @@ function toIsoDateTime(value: Date | string | null | undefined): string | null {
   return new Date(value).toISOString();
 }
 
+const PAYMENT_CATEGORY_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'name',
+  'name_en',
+  'description',
+  'default_payment_type',
+  'requires_receipt',
+  'color',
+  'sort_order',
+  'is_active',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+const PAYMENT_REQUEST_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'payment_type',
+  'category_id',
+  'title',
+  'description',
+  'priority',
+  'status',
+  'requester_user_id',
+  'requester_employee_id',
+  'branch_id',
+  'department_id',
+  'budget_id',
+  'proposal_id',
+  'project_id',
+  'linked_advance_id',
+  'is_settled',
+  'settled_by_payment_id',
+  'payment_method',
+  'beneficiary_type',
+  'beneficiary_name',
+  'beneficiary_tax_code',
+  'bank_name',
+  'bank_account_no',
+  'bank_branch',
+  'currency',
+  'subtotal_amount',
+  'tax_amount',
+  'total_amount',
+  'advance_amount',
+  'net_settlement_amount',
+  'payable_amount',
+  'approved_amount',
+  'disbursed_amount',
+  'budget_reserved_amount',
+  'budget_spent_amount',
+  'proposal_reserve_used',
+  'is_over_budget',
+  'due_date',
+  'advance_due_date',
+  'approval_request_id',
+  'submitted_at',
+  'approved_at',
+  'paid_at',
+  'rejection_reason',
+  'revision_note',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadPaymentCategorySnapshot(
+  executor: DbExecutor,
+  categoryId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('payment_categories')
+    .select([...PAYMENT_CATEGORY_SNAPSHOT_COLUMNS])
+    .where('id', '=', categoryId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
+}
+
+async function loadPaymentRequestSnapshot(
+  executor: DbExecutor,
+  paymentId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('payment_requests')
+    .select([...PAYMENT_REQUEST_SNAPSHOT_COLUMNS])
+    .where('id', '=', paymentId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
+}
+
 function isFinanceManager(auth: AuthContext): boolean {
   return (
     auth.isSuperAdmin ||
@@ -463,7 +556,7 @@ export async function assertNoDuplicateInvoiceNumbers(
     .select(['pr.id', 'pr.code', 'pr.beneficiary_tax_code', 'pi.invoice_no'])
     .where('pr.deleted_at', 'is', null)
     .where('pr.status', 'not in', ['REJECTED', 'CANCELLED'])
-    .where(sql<boolean>`UPPER(TRIM(pi.invoice_no)) IN (${sql.join(normalizedInvoices)})`);
+    .where('pi.invoice_no', 'in', normalizedInvoices);
 
   if (excludePaymentId) {
     query = query.where('pr.id', '!=', excludePaymentId);
@@ -655,13 +748,18 @@ export async function createPaymentCategory(
     .executeTakeFirstOrThrow();
 
   const createdId = Number(inserted.insertId);
+  const afterSnapshot = await loadPaymentCategorySnapshot(db, createdId);
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'CATEGORY_CREATED',
+    actionType: 'CREATE',
     entityType: 'payment_categories',
     entityId: createdId,
-    newValues: { code: input.code, name: input.name },
+    entityCode: input.code,
+    entityLabel: input.name,
+    oldValues: null,
+    newValues: afterSnapshot ?? { code: input.code, name: input.name },
     ipAddress,
   });
 
@@ -703,6 +801,8 @@ export async function updatePaymentCategory(
     }
   }
 
+  const beforeSnapshot = await loadPaymentCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('payment_categories')
     .set({
@@ -726,13 +826,19 @@ export async function updatePaymentCategory(
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadPaymentCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'CATEGORY_UPDATED',
+    actionType: 'UPDATE',
     entityType: 'payment_categories',
     entityId: categoryId,
-    newValues: input as Record<string, unknown>,
+    entityCode: String(afterSnapshot?.code ?? existing.code),
+    entityLabel: String(afterSnapshot?.name ?? existing.name),
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -776,19 +882,27 @@ export async function deletePaymentCategory(
     );
   }
 
+  const beforeSnapshot = await loadPaymentCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('payment_categories')
     .set({ deleted_at: new Date(), is_active: 0, updated_by: auth.userId })
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadPaymentCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'CATEGORY_DELETED',
+    actionType: 'DELETE',
     entityType: 'payment_categories',
     entityId: categoryId,
-    oldValues: { code: existing.code },
+    entityCode: existing.code,
+    entityLabel: typeof beforeSnapshot?.name === 'string' ? beforeSnapshot.name : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 }
@@ -836,9 +950,53 @@ function buildScopedPaymentsBaseQuery(
   return query;
 }
 
+function buildScopedPaymentsCountBaseQuery(
+  auth: AuthContext,
+  empDepartmentId: number | null,
+  actionableApprovalIds: number[],
+  options: { needsRequesterJoin: boolean; needsApprovalJoin: boolean },
+) {
+  const db = getDb();
+
+  let query = db
+    .selectFrom('payment_requests as p')
+    .where('p.deleted_at', 'is', null);
+
+  if (options.needsRequesterJoin) {
+    query = query.innerJoin('users as req', 'req.id', 'p.requester_user_id');
+  }
+  if (options.needsApprovalJoin) {
+    query = query.leftJoin('approval_requests as ar', 'ar.id', 'p.approval_request_id');
+  }
+
+  if (!isFinanceManager(auth) && auth.dataScope !== 'ALL') {
+    query = query.where((eb) => {
+      const clauses = [eb('p.requester_user_id', '=', auth.userId)];
+      if (actionableApprovalIds.length > 0) {
+        clauses.push(eb('p.approval_request_id', 'in', actionableApprovalIds));
+      }
+
+      if (auth.dataScope === 'BRANCH') {
+        if (auth.hasAllBranches) {
+          clauses.push(eb('p.id', '>', 0));
+        } else if (auth.branchIds.length > 0) {
+          clauses.push(eb('p.branch_id', 'in', auth.branchIds));
+        }
+      } else if (auth.dataScope === 'DEPARTMENT' && empDepartmentId !== null) {
+        clauses.push(eb('p.department_id', '=', empDepartmentId));
+      }
+
+      return eb.or(clauses);
+    });
+  }
+
+  return query;
+}
+
 export async function listPayments(
   auth: AuthContext,
   rawQuery: ListPaymentsQuery,
+  options?: { maxLimit?: number },
 ): Promise<{ items: PaymentListItemView[]; meta: PaginationMeta }> {
   const pagination = parsePaginationParams(
     {
@@ -847,78 +1005,123 @@ export async function listPayments(
     },
     {
       defaultLimit: 20,
-      maxLimit: 5000,
+      maxLimit: options?.maxLimit ?? 200,
     },
   );
-  const empCtx =
-    auth.dataScope === 'DEPARTMENT' && !isFinanceManager(auth)
-      ? await resolveRequesterEmployeeContext(auth.userId)
-      : null;
+  const needsActionableIds =
+    !auth.isSuperAdmin &&
+    (rawQuery.scope === 'pending_my_approval' ||
+      (rawQuery.scope !== 'mine' && !isFinanceManager(auth) && auth.dataScope !== 'ALL'));
 
-  const actionableApprovalIds = !auth.isSuperAdmin
-    ? (await listActionablePendingApprovals(auth, PAYMENT_MODULE_CODE, PAYMENT_ENTITY_TYPE)).map(
-        (x) => x.id,
-      )
-    : [];
+  const [empCtx, actionableApprovalIds] = await Promise.all([
+    auth.dataScope === 'DEPARTMENT' && !isFinanceManager(auth)
+      ? resolveRequesterEmployeeContext(auth.userId)
+      : Promise.resolve(null),
+    needsActionableIds
+      ? listActionablePendingApprovals(auth, PAYMENT_MODULE_CODE, PAYMENT_ENTITY_TYPE).then((xs) =>
+          xs.map((x) => x.id),
+        )
+      : Promise.resolve<number[]>([]),
+  ]);
+
+  if (rawQuery.scope === 'pending_my_approval' && !auth.isSuperAdmin && actionableApprovalIds.length === 0) {
+    return {
+      items: [],
+      meta: buildPaginationMeta(0, pagination.page, pagination.limit),
+    };
+  }
+
   const today = getTodayDateString();
-  let query = buildScopedPaymentsBaseQuery(auth, empCtx?.departmentId ?? null, actionableApprovalIds);
+  const keyword = rawQuery.search?.trim() || '';
+  const needsApprovalJoin = rawQuery.scope === 'pending_my_approval';
+
+  let rowsQuery = buildScopedPaymentsBaseQuery(auth, empCtx?.departmentId ?? null, actionableApprovalIds);
+  let countQuery = buildScopedPaymentsCountBaseQuery(
+    auth,
+    empCtx?.departmentId ?? null,
+    actionableApprovalIds,
+    {
+      needsRequesterJoin: keyword.length > 0,
+      needsApprovalJoin,
+    },
+  );
 
   if (rawQuery.scope === 'mine') {
-    query = query.where('p.requester_user_id', '=', auth.userId);
+    rowsQuery = rowsQuery.where('p.requester_user_id', '=', auth.userId);
+    countQuery = countQuery.where('p.requester_user_id', '=', auth.userId);
   } else if (rawQuery.scope === 'pending_my_approval') {
-    query = query.where('p.status', '=', 'PENDING_APPROVAL').where('ar.status', '=', 'PENDING');
+    rowsQuery = rowsQuery.where('p.status', '=', 'PENDING_APPROVAL').where('ar.status', '=', 'PENDING');
+    countQuery = countQuery
+      .where('p.status', '=', 'PENDING_APPROVAL')
+      .where(sql<boolean>`ar.status = 'PENDING'`);
     if (!auth.isSuperAdmin) {
-      if (actionableApprovalIds.length === 0) {
-        return {
-          items: [],
-          meta: buildPaginationMeta(0, pagination.page, pagination.limit),
-        };
-      }
-      query = query.where('ar.id', 'in', actionableApprovalIds);
+      rowsQuery = rowsQuery.where('ar.id', 'in', actionableApprovalIds);
+      countQuery = countQuery.where('p.approval_request_id', 'in', actionableApprovalIds);
     }
   } else if (rawQuery.scope === 'ready_to_disburse') {
-    query = query.where('p.status', 'in', ['APPROVED', 'PARTIALLY_PAID']);
+    rowsQuery = rowsQuery.where('p.status', 'in', ['APPROVED', 'PARTIALLY_PAID']);
+    countQuery = countQuery.where('p.status', 'in', ['APPROVED', 'PARTIALLY_PAID']);
   } else if (rawQuery.scope === 'unsettled_advances') {
-    query = query
+    rowsQuery = rowsQuery
+      .where('p.payment_type', '=', 'CASH_ADVANCE')
+      .where('p.status', '=', 'PAID')
+      .where('p.is_settled', '=', 0);
+    countQuery = countQuery
       .where('p.payment_type', '=', 'CASH_ADVANCE')
       .where('p.status', '=', 'PAID')
       .where('p.is_settled', '=', 0);
   } else if (rawQuery.scope === 'overdue') {
-    query = query
+    rowsQuery = rowsQuery
+      .where('p.status', 'in', ['PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_PAID'])
+      .where('p.due_date', 'is not', null)
+      .where('p.due_date', '<', today);
+    countQuery = countQuery
       .where('p.status', 'in', ['PENDING_APPROVAL', 'APPROVED', 'PARTIALLY_PAID'])
       .where('p.due_date', 'is not', null)
       .where('p.due_date', '<', today);
   }
 
   if (rawQuery.paymentType) {
-    query = query.where('p.payment_type', '=', rawQuery.paymentType as PaymentType);
+    const pt = rawQuery.paymentType as PaymentType;
+    rowsQuery = rowsQuery.where('p.payment_type', '=', pt);
+    countQuery = countQuery.where('p.payment_type', '=', pt);
   }
   if (rawQuery.status) {
-    query = query.where('p.status', '=', rawQuery.status as PaymentStatus);
+    const st = rawQuery.status as PaymentStatus;
+    rowsQuery = rowsQuery.where('p.status', '=', st);
+    countQuery = countQuery.where('p.status', '=', st);
   }
   if (rawQuery.priority) {
-    query = query.where('p.priority', '=', rawQuery.priority as PaymentPriority);
+    const pr = rawQuery.priority as PaymentPriority;
+    rowsQuery = rowsQuery.where('p.priority', '=', pr);
+    countQuery = countQuery.where('p.priority', '=', pr);
   }
   if (rawQuery.categoryId) {
-    query = query.where('p.category_id', '=', rawQuery.categoryId);
+    rowsQuery = rowsQuery.where('p.category_id', '=', rawQuery.categoryId);
+    countQuery = countQuery.where('p.category_id', '=', rawQuery.categoryId);
   }
   if (rawQuery.branchId) {
-    query = query.where('p.branch_id', '=', rawQuery.branchId);
+    rowsQuery = rowsQuery.where('p.branch_id', '=', rawQuery.branchId);
+    countQuery = countQuery.where('p.branch_id', '=', rawQuery.branchId);
   }
   if (rawQuery.budgetId) {
-    query = query.where('p.budget_id', '=', rawQuery.budgetId);
+    rowsQuery = rowsQuery.where('p.budget_id', '=', rawQuery.budgetId);
+    countQuery = countQuery.where('p.budget_id', '=', rawQuery.budgetId);
   }
   if (rawQuery.fromDate) {
-    query = query.where('p.created_at', '>=', new Date(`${rawQuery.fromDate}T00:00:00.000Z`));
+    const fromDt = new Date(`${rawQuery.fromDate}T00:00:00.000Z`);
+    rowsQuery = rowsQuery.where('p.created_at', '>=', fromDt);
+    countQuery = countQuery.where('p.created_at', '>=', fromDt);
   }
   if (rawQuery.toDate) {
-    query = query.where('p.created_at', '<=', new Date(`${rawQuery.toDate}T23:59:59.999Z`));
+    const toDt = new Date(`${rawQuery.toDate}T23:59:59.999Z`);
+    rowsQuery = rowsQuery.where('p.created_at', '<=', toDt);
+    countQuery = countQuery.where('p.created_at', '<=', toDt);
   }
 
-  const keyword = rawQuery.search?.trim();
   if (keyword) {
     const like = `%${keyword}%`;
-    query = query.where((eb) =>
+    rowsQuery = rowsQuery.where((eb) =>
       eb.or([
         eb('p.code', 'like', like),
         eb('p.title', 'like', like),
@@ -933,71 +1136,87 @@ export async function listPayments(
         ),
       ]),
     );
+    countQuery = countQuery.where((eb) =>
+      eb.or([
+        eb('p.code', 'like', like),
+        eb('p.title', 'like', like),
+        eb('p.beneficiary_name', 'like', like),
+        sql<boolean>`req.full_name LIKE ${like}`,
+        eb.exists(
+          eb
+            .selectFrom('payment_request_items as pi')
+            .select(['pi.id'])
+            .whereRef('pi.payment_request_id', '=', 'p.id')
+            .where('pi.invoice_no', 'like', like),
+        ),
+      ]),
+    );
   }
 
-  const countRow = await query
-    .select((eb) => eb.fn.count<number>('p.id').distinct().as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    countQuery
+      .select((eb) => eb.fn.count<number>('p.id').as('total'))
+      .executeTakeFirst(),
+    rowsQuery
+      .select([
+        'p.id',
+        'p.code',
+        'p.payment_type',
+        'p.category_id',
+        'c.name as category_name',
+        'c.name_en as category_name_en',
+        'c.color as category_color',
+        'p.title',
+        'p.priority',
+        'p.status',
+        'p.requester_user_id',
+        'req.full_name as requester_name',
+        'p.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'p.department_id',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'p.budget_id',
+        'bud.code as budget_code',
+        'bud.name as budget_name',
+        'bud.name_en as budget_name_en',
+        'p.budget_reserved_amount',
+        'p.budget_spent_amount',
+        'p.proposal_reserve_used',
+        'p.is_over_budget',
+        'p.proposal_id',
+        'prop.proposal_code as proposal_code',
+        'p.project_id',
+        'proj.code as project_code',
+        'p.linked_advance_id',
+        'p.is_settled',
+        'p.payment_method',
+        'p.beneficiary_type',
+        'p.beneficiary_name',
+        'p.currency',
+        'p.subtotal_amount',
+        'p.tax_amount',
+        'p.total_amount',
+        'p.advance_amount',
+        'p.net_settlement_amount',
+        'p.payable_amount',
+        'p.approved_amount',
+        'p.disbursed_amount',
+        'p.due_date',
+        'p.advance_due_date',
+        'p.submitted_at',
+        'p.approved_at',
+        'p.paid_at',
+        'p.created_at',
+      ])
+      .orderBy('p.created_at', 'desc')
+      .orderBy('p.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await query
-    .select([
-      'p.id',
-      'p.code',
-      'p.payment_type',
-      'p.category_id',
-      'c.name as category_name',
-      'c.name_en as category_name_en',
-      'c.color as category_color',
-      'p.title',
-      'p.priority',
-      'p.status',
-      'p.requester_user_id',
-      'req.full_name as requester_name',
-      'p.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'p.department_id',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'p.budget_id',
-      'bud.code as budget_code',
-      'bud.name as budget_name',
-      'bud.name_en as budget_name_en',
-      'p.budget_reserved_amount',
-      'p.budget_spent_amount',
-      'p.proposal_reserve_used',
-      'p.is_over_budget',
-      'p.proposal_id',
-      'prop.proposal_code as proposal_code',
-      'p.project_id',
-      'proj.code as project_code',
-      'p.linked_advance_id',
-      'p.is_settled',
-      'p.payment_method',
-      'p.beneficiary_type',
-      'p.beneficiary_name',
-      'p.currency',
-      'p.subtotal_amount',
-      'p.tax_amount',
-      'p.total_amount',
-      'p.advance_amount',
-      'p.net_settlement_amount',
-      'p.payable_amount',
-      'p.approved_amount',
-      'p.disbursed_amount',
-      'p.due_date',
-      'p.advance_due_date',
-      'p.submitted_at',
-      'p.approved_at',
-      'p.paid_at',
-      'p.created_at',
-    ])
-    .orderBy('p.created_at', 'desc')
-    .orderBy('p.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: PaymentListItemView[] = rows.map((r) => {
     const totalAmount = Number(r.total_amount ?? 0);
@@ -1563,25 +1782,28 @@ export async function createPaymentRequest(
       .executeTakeFirstOrThrow();
 
     const paymentId = Number(inserted.insertId);
-    for (let i = 0; i < input.items.length; i += 1) {
-      const raw = input.items[i];
-      const computed = calc.items[i];
+    if (input.items.length > 0) {
       await trx
         .insertInto('payment_request_items')
-        .values({
-          payment_request_id: paymentId,
-          description: raw.description,
-          invoice_no: raw.invoiceNo?.trim() || null,
-          invoice_date: raw.invoiceDate ?? null,
-          quantity: computed.quantity,
-          unit_price: computed.unitPrice,
-          tax_rate: computed.taxRate,
-          subtotal_amount: computed.subtotalAmount,
-          tax_amount: computed.taxAmount,
-          line_total: computed.lineTotal,
-          note: raw.note?.trim() || null,
-          sort_order: i + 1,
-        })
+        .values(
+          input.items.map((raw, i) => {
+            const computed = calc.items[i];
+            return {
+              payment_request_id: paymentId,
+              description: raw.description,
+              invoice_no: raw.invoiceNo?.trim().toUpperCase() || null,
+              invoice_date: raw.invoiceDate ?? null,
+              quantity: computed.quantity,
+              unit_price: computed.unitPrice,
+              tax_rate: computed.taxRate,
+              subtotal_amount: computed.subtotalAmount,
+              tax_amount: computed.taxAmount,
+              line_total: computed.lineTotal,
+              note: raw.note?.trim() || null,
+              sort_order: i + 1,
+            };
+          }),
+        )
         .execute();
     }
 
@@ -1603,13 +1825,19 @@ export async function createPaymentRequest(
     return paymentId;
   });
 
+  const afterSnapshot = await loadPaymentRequestSnapshot(db, createdPaymentId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'PAYMENT_CREATED',
+    actionType: 'CREATE',
     entityType: 'payment_requests',
     entityId: createdPaymentId,
-    newValues: { paymentType: input.paymentType, totalAmount: calc.totalAmount },
+    entityCode: typeof afterSnapshot?.code === 'string' ? afterSnapshot.code : null,
+    entityLabel: typeof afterSnapshot?.title === 'string' ? afterSnapshot.title : input.title,
+    oldValues: null,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1639,14 +1867,16 @@ export async function updatePaymentRequest(
   }
 
   const db = getDb();
-  await db.transaction().execute(async (trx) => {
+  const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
     const current = await trx
       .selectFrom('payment_requests')
-      .selectAll()
+      .select([...PAYMENT_REQUEST_SNAPSHOT_COLUMNS])
       .where('id', '=', paymentId)
       .where('deleted_at', 'is', null)
       .forUpdate()
       .executeTakeFirstOrThrow();
+
+    const before: Record<string, unknown> = { ...current };
 
     const nextPaymentType = input.paymentType ?? current.payment_type;
     const nextLinkedAdvanceId =
@@ -1679,25 +1909,28 @@ export async function updatePaymentRequest(
         .where('payment_request_id', '=', paymentId)
         .execute();
 
-      for (let i = 0; i < input.items.length; i += 1) {
-        const raw = input.items[i];
-        const computed = calc.items[i];
+      if (input.items.length > 0) {
         await trx
           .insertInto('payment_request_items')
-          .values({
-            payment_request_id: paymentId,
-            description: raw.description,
-            invoice_no: raw.invoiceNo?.trim() || null,
-            invoice_date: raw.invoiceDate ?? null,
-            quantity: computed.quantity,
-            unit_price: computed.unitPrice,
-            tax_rate: computed.taxRate,
-            subtotal_amount: computed.subtotalAmount,
-            tax_amount: computed.taxAmount,
-            line_total: computed.lineTotal,
-            note: raw.note?.trim() || null,
-            sort_order: i + 1,
-          })
+          .values(
+            input.items.map((raw, i) => {
+              const computed = calc.items[i];
+              return {
+                payment_request_id: paymentId,
+                description: raw.description,
+                invoice_no: raw.invoiceNo?.trim().toUpperCase() || null,
+                invoice_date: raw.invoiceDate ?? null,
+                quantity: computed.quantity,
+                unit_price: computed.unitPrice,
+                tax_rate: computed.taxRate,
+                subtotal_amount: computed.subtotalAmount,
+                tax_amount: computed.taxAmount,
+                line_total: computed.lineTotal,
+                note: raw.note?.trim() || null,
+                sort_order: i + 1,
+              };
+            }),
+          )
           .execute();
       }
     }
@@ -1777,15 +2010,32 @@ export async function updatePaymentRequest(
         metadata_json: JSON.stringify({ totalAmount }),
       })
       .execute();
+
+    const after = await loadPaymentRequestSnapshot(trx, paymentId);
+    return { beforeSnapshot: before, afterSnapshot: after };
   });
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'PAYMENT_UPDATED',
+    actionType: 'UPDATE',
     entityType: 'payment_requests',
     entityId: paymentId,
-    newValues: { title: input.title, paymentType: input.paymentType },
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot.code === 'string'
+          ? beforeSnapshot.code
+          : access.code,
+    entityLabel:
+      typeof afterSnapshot?.title === 'string'
+        ? afterSnapshot.title
+        : typeof beforeSnapshot.title === 'string'
+          ? beforeSnapshot.title
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1810,19 +2060,27 @@ export async function deletePaymentRequest(
   }
 
   const db = getDb();
+  const beforeSnapshot = await loadPaymentRequestSnapshot(db, paymentId);
+
   await db
     .updateTable('payment_requests')
     .set({ deleted_at: new Date(), updated_by: auth.userId })
     .where('id', '=', paymentId)
     .execute();
 
+  const afterSnapshot = await loadPaymentRequestSnapshot(db, paymentId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'PAYMENT_DELETED',
+    actionType: 'DELETE',
     entityType: 'payment_requests',
     entityId: paymentId,
-    oldValues: { code: access.code, status: access.status },
+    entityCode: access.code,
+    entityLabel: typeof beforeSnapshot?.title === 'string' ? beforeSnapshot.title : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 }
@@ -1849,7 +2107,9 @@ export async function submitPaymentRequest(
 
   let budgetAlert: BudgetAlertInfo | null = null;
 
-  const approvalRequestId = await db.transaction().execute(async (trx) => {
+  const { approvalRequestId, beforeSnapshot, afterSnapshot } = await db
+    .transaction()
+    .execute(async (trx) => {
     const payment = await trx
       .selectFrom('payment_requests as p')
       .innerJoin('payment_categories as c', 'c.id', 'p.category_id')
@@ -1877,6 +2137,8 @@ export async function submitPaymentRequest(
       .where('p.deleted_at', 'is', null)
       .forUpdate()
       .executeTakeFirstOrThrow();
+
+    const before = await loadPaymentRequestSnapshot(trx, paymentId);
 
     const totalAmount = Number(payment.total_amount ?? 0);
     const payableAmount = Number(payment.payable_amount ?? 0);
@@ -1983,7 +2245,12 @@ export async function submitPaymentRequest(
       })
       .execute();
 
-    return createdApproval.approvalRequestId;
+    const after = await loadPaymentRequestSnapshot(trx, paymentId);
+    return {
+      approvalRequestId: createdApproval.approvalRequestId,
+      beforeSnapshot: before,
+      afterSnapshot: after,
+    };
   });
 
   await notifyApprovalRequestCreated(approvalRequestId);
@@ -1992,9 +2259,23 @@ export async function submitPaymentRequest(
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'PAYMENT_SUBMITTED',
+    actionType: 'STATUS_CHANGE',
     entityType: 'payment_requests',
     entityId: paymentId,
-    newValues: { approvalRequestId },
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot?.code === 'string'
+          ? beforeSnapshot.code
+          : access.code,
+    entityLabel:
+      typeof afterSnapshot?.title === 'string'
+        ? afterSnapshot.title
+        : typeof beforeSnapshot?.title === 'string'
+          ? beforeSnapshot.title
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -2009,6 +2290,10 @@ export async function transitionPaymentStatus(
 ): Promise<PaymentDetailView> {
   const access = await assertPaymentViewAccess(auth, paymentId);
   const db = getDb();
+  let beforeSnapshot: Record<string, unknown> | null = null;
+  let afterSnapshot: Record<string, unknown> | null = null;
+  let changeReason: string | null = input.note?.trim() || null;
+
   if (input.action === 'REQUEST_REVISION') {
     if (access.status !== 'PENDING_APPROVAL') {
       throw new AppError(
@@ -2054,7 +2339,10 @@ export async function transitionPaymentStatus(
     }
 
     const note = input.note!.trim();
+    changeReason = note;
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadPaymentRequestSnapshot(trx, paymentId);
+
       if (access.approvalRequestId) {
         const ar = await trx
           .selectFrom('approval_requests')
@@ -2126,6 +2414,8 @@ export async function transitionPaymentStatus(
           metadata_json: JSON.stringify({ note }),
         })
         .execute();
+
+      afterSnapshot = await loadPaymentRequestSnapshot(trx, paymentId);
     });
 
     if (access.requesterUserId !== auth.userId) {
@@ -2152,7 +2442,10 @@ export async function transitionPaymentStatus(
     }
 
     const reason = input.note?.trim() || 'Người dùng thu hồi / hủy đề nghị thanh toán';
+    changeReason = reason;
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadPaymentRequestSnapshot(trx, paymentId);
+
       if (access.approvalRequestId) {
         const ar = await trx
           .selectFrom('approval_requests')
@@ -2212,16 +2505,36 @@ export async function transitionPaymentStatus(
           metadata_json: JSON.stringify({ reason }),
         })
         .execute();
+
+      afterSnapshot = await loadPaymentRequestSnapshot(trx, paymentId);
     });
   }
+
+  const finalAfter = afterSnapshot as Record<string, unknown> | null;
+  const finalBefore = beforeSnapshot as Record<string, unknown> | null;
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: `PAYMENT_${input.action}`,
+    actionType: input.action === 'CANCEL' ? 'CANCEL' : 'STATUS_CHANGE',
     entityType: 'payment_requests',
     entityId: paymentId,
-    newValues: { action: input.action, note: input.note ?? null },
+    entityCode:
+      typeof finalAfter?.code === 'string'
+        ? finalAfter.code
+        : typeof finalBefore?.code === 'string'
+          ? finalBefore.code
+          : access.code,
+    entityLabel:
+      typeof finalAfter?.title === 'string'
+        ? finalAfter.title
+        : typeof finalBefore?.title === 'string'
+          ? finalBefore.title
+          : null,
+    oldValues: finalBefore,
+    newValues: finalAfter,
+    changeReason,
     ipAddress,
   });
 

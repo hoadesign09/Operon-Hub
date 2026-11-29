@@ -1,6 +1,7 @@
 import { getDb, type ApproverType } from '@/config/database';
 import type { WorkflowConditionRule } from '@/lib/portable/approval-engine';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { CreateWorkflowInput, UpdateWorkflowInput } from '@/modules/approvals/approvals.schema';
 import { AppError } from '@/shared/api-response';
 
@@ -46,6 +47,70 @@ function parseConditions(raw: unknown): WorkflowConditionRule | null {
     return raw as WorkflowConditionRule;
   }
   return null;
+}
+
+async function fetchWorkflowSnapshot(
+  workflowId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('approval_workflows')
+    .select([
+      'id',
+      'module_code',
+      'request_type',
+      'branch_id',
+      'name',
+      'name_en',
+      'description',
+      'conditions_json',
+      'is_active',
+      'created_by',
+      'updated_by',
+      'deleted_at',
+    ])
+    .where('id', '=', workflowId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const stepRows = await executor
+    .selectFrom('approval_workflow_steps')
+    .select(['step_order', 'approver_type', 'approver_role_id', 'approver_user_id'])
+    .where('workflow_id', '=', workflowId)
+    .orderBy('step_order', 'asc')
+    .execute();
+
+  return {
+    entityCode: `${row.module_code.toUpperCase()}:${row.request_type}`,
+    entityLabel: row.name,
+    snapshot: {
+      id: Number(row.id),
+      module_code: row.module_code,
+      request_type: row.request_type,
+      branch_id: row.branch_id !== null ? Number(row.branch_id) : null,
+      name: row.name,
+      name_en: row.name_en ?? null,
+      description: row.description,
+      conditions: parseConditions(row.conditions_json),
+      is_active: Boolean(row.is_active),
+      steps: stepRows.map((s) => ({
+        step_order: Number(s.step_order),
+        approver_type: s.approver_type,
+        approver_role_id: s.approver_role_id !== null ? Number(s.approver_role_id) : null,
+        approver_user_id: s.approver_user_id !== null ? Number(s.approver_user_id) : null,
+      })),
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 async function fetchStepsByWorkflowIds(
@@ -250,17 +315,23 @@ export async function createWorkflow(
         .execute();
     }
 
-    return workflowId;
-  });
+    const after = await fetchWorkflowSnapshot(workflowId, trx);
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'WORKFLOW_CREATE',
+      actionType: 'CREATE',
+      entityType: 'approval_workflows',
+      entityId: workflowId,
+      entityCode: after?.entityCode ?? `${input.moduleCode.toUpperCase()}:${input.requestType}`,
+      entityLabel: after?.entityLabel ?? input.name,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
 
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'WORKFLOW_CREATE',
-    entityType: 'approval_workflows',
-    entityId: createdId,
-    newValues: { name: input.name, moduleCode: input.moduleCode, requestType: input.requestType },
-    ipAddress,
+    return workflowId;
   });
 
   const all = await listWorkflows({});
@@ -308,6 +379,8 @@ export async function updateWorkflow(
   }
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchWorkflowSnapshot(workflowId, trx);
+
     await trx
       .updateTable('approval_workflows')
       .set({
@@ -350,17 +423,35 @@ export async function updateWorkflow(
           .execute();
       }
     }
-  });
 
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'WORKFLOW_UPDATE',
-    entityType: 'approval_workflows',
-    entityId: workflowId,
-    oldValues: { name: existing.name, isActive: Boolean(existing.is_active) },
-    newValues: { name: input.name ?? existing.name, isActive: input.isActive ?? Boolean(existing.is_active) },
-    ipAddress,
+    const after = await fetchWorkflowSnapshot(workflowId, trx);
+    const isToggleOnly =
+      input.isActive !== undefined &&
+      Boolean(existing.is_active) !== input.isActive &&
+      input.moduleCode === undefined &&
+      input.requestType === undefined &&
+      input.branchId === undefined &&
+      input.name === undefined &&
+      input.nameEn === undefined &&
+      input.description === undefined &&
+      input.conditions === undefined &&
+      input.steps === undefined;
+
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'WORKFLOW_UPDATE',
+      actionType: isToggleOnly ? 'STATUS_CHANGE' : 'UPDATE',
+      entityType: 'approval_workflows',
+      entityId: workflowId,
+      entityCode:
+        after?.entityCode ?? `${existing.module_code.toUpperCase()}:${existing.request_type}`,
+      entityLabel: after?.entityLabel ?? input.name ?? existing.name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const all = await listWorkflows({});
@@ -380,7 +471,7 @@ export async function softDeleteWorkflow(
 
   const existing = await db
     .selectFrom('approval_workflows')
-    .select(['id', 'name'])
+    .select(['id', 'module_code', 'request_type', 'name'])
     .where('id', '=', workflowId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -389,19 +480,31 @@ export async function softDeleteWorkflow(
     throw new AppError('WORKFLOW_NOT_FOUND', 'Không tìm thấy quy trình phê duyệt.', 404);
   }
 
-  await db
-    .updateTable('approval_workflows')
-    .set({ deleted_at: new Date(), is_active: 0, updated_by: actorId })
-    .where('id', '=', workflowId)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchWorkflowSnapshot(workflowId, trx);
 
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'WORKFLOW_DELETE',
-    entityType: 'approval_workflows',
-    entityId: workflowId,
-    oldValues: { name: existing.name },
-    ipAddress,
+    await trx
+      .updateTable('approval_workflows')
+      .set({ deleted_at: new Date(), is_active: 0, updated_by: actorId })
+      .where('id', '=', workflowId)
+      .execute();
+
+    const after = await fetchWorkflowSnapshot(workflowId, trx);
+
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'WORKFLOW_DELETE',
+      actionType: 'DELETE',
+      entityType: 'approval_workflows',
+      entityId: workflowId,
+      entityCode:
+        before?.entityCode ?? `${existing.module_code.toUpperCase()}:${existing.request_type}`,
+      entityLabel: before?.entityLabel ?? existing.name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -11,6 +12,7 @@ import {
   IconClock,
   IconDoor,
   IconEdit,
+  IconHistory,
   IconLoader2,
   IconNotes,
   IconUser,
@@ -22,6 +24,14 @@ import type { RoomBookingStatus } from '@/config/database';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import type { MeetingRoomItem, RoomBookingItem } from '@/modules/hrm/office/meeting-rooms.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
 
 interface RoomBookingModalProps {
   rooms: MeetingRoomItem[];
@@ -203,15 +213,18 @@ export function RoomBookingModal({
     trRef.current = tr;
   }, [tr]);
 
-  const [initialClock] = useState(() => {
+  const [initialClock, setInitialClock] = useState(() => {
     const now = new Date();
+    const nextMinute = new Date(now.getTime() + 60 * 1000);
+    nextMinute.setSeconds(0, 0);
     return {
-      minDateTime: toLocalDateTimeInput(now),
+      minDateTime: toLocalDateTimeInput(nextMinute),
       defaults: buildDefaultStartEnd(now, defaultDate, defaultStartHour),
     };
   });
 
   const [mode, setMode] = useState<ModalMode>(initialBooking ? 'view' : 'create');
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
 
   const [title, setTitle] = useState(initialBooking?.title ?? '');
   const [startTime, setStartTime] = useState(
@@ -392,6 +405,13 @@ export function RoomBookingModal({
   }
 
   function handleEnterEditMode() {
+    const now = new Date();
+    const nextMinute = new Date(now.getTime() + 60 * 1000);
+    nextMinute.setSeconds(0, 0);
+    setInitialClock((prev) => ({
+      ...prev,
+      minDateTime: toLocalDateTimeInput(nextMinute),
+    }));
     resetFormToInitial();
     setIsCancelPanelOpen(false);
     setMode('edit');
@@ -844,9 +864,9 @@ export function RoomBookingModal({
               </div>
             )}
 
-            {/* View Mode Footer: Explicit Edit / Cancel Buttons */}
+            {/* View Mode Footer: Explicit Edit / Cancel / Version History Buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 {initialBooking.canCancel && !isCancelPanelOpen && (
                   <button
                     type="button"
@@ -861,6 +881,15 @@ export function RoomBookingModal({
                     <span>{tr('Hủy lịch', 'Cancel Booking')}</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setIsVersionHistoryOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  <IconHistory size={16} className="text-blue-600" />
+                  <span>{tr('Lịch sử phiên bản', 'Version History')}</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1163,6 +1192,16 @@ export function RoomBookingModal({
           </form>
         )}
       </div>
+
+      {initialBooking && isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="room_bookings"
+          entityId={initialBooking.id}
+          title={tr(`Lịch sử phiên bản — BK-${initialBooking.id}`, `Version History — BK-${initialBooking.id}`)}
+        />
+      )}
     </div>
   );
 }

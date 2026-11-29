@@ -37,6 +37,7 @@ import { Skeleton, SkeletonTable } from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
 import type { PaginationMeta } from '@/lib/portable/pagination';
+import { fetchCachedJson } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface ProposalRow {
@@ -157,51 +158,51 @@ export default function ProposalsPage() {
   }, [search]);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
     Promise.all([
       fetch('/api/v1/proposals/categories?includeInactive=true', {
         cache: 'no-store',
         signal: controller.signal,
-      }),
-      fetch('/api/v1/core/branches?limit=100&isActive=true', {
-        cache: 'no-store',
-        signal: controller.signal,
-      }),
-      fetch('/api/v1/hrm/org/departments?limit=200', {
-        cache: 'no-store',
-        signal: controller.signal,
-      }),
+      })
+        .then((r) => (r.ok ? r.json().catch(() => null) : null))
+        .catch(() => null),
+      fetchCachedJson<{ success?: boolean; data?: BranchOption[] }>(
+        '/api/v1/core/branches?limit=100&isActive=true',
+      ).catch(() => null),
+      fetchCachedJson<{ success?: boolean; data?: DepartmentOption[] }>(
+        '/api/v1/hrm/org/departments?limit=200',
+      ).catch(() => null),
       fetch('/api/v1/payments/budgets/options', {
         cache: 'no-store',
         signal: controller.signal,
-      }),
+      })
+        .then((r) => (r.ok ? r.json().catch(() => null) : null))
+        .catch(() => null),
     ])
-      .then(async ([catRes, brRes, deptRes, budRes]) => {
-        if (controller.signal.aborted) {
+      .then(([catJson, brJson, deptJson, budJson]) => {
+        if (!active || controller.signal.aborted) {
           return;
         }
-        const [catJson, brJson, deptJson, budJson] = await Promise.all([
-          catRes.json().catch(() => null),
-          brRes.json().catch(() => null),
-          deptRes.json().catch(() => null),
-          budRes.json().catch(() => null),
-        ]);
-        if (catRes.ok && catJson?.success) {
+        if (catJson?.success) {
           setCategories((catJson.data ?? []) as ProposalCategoryOption[]);
         }
-        if (brRes.ok && brJson?.success) {
+        if (brJson?.success) {
           setBranches((brJson.data ?? []) as BranchOption[]);
         }
-        if (deptRes.ok && deptJson?.success) {
+        if (deptJson?.success) {
           setDepartments((deptJson.data ?? []) as DepartmentOption[]);
         }
-        if (budRes.ok && budJson?.success) {
+        if (budJson?.success) {
           setBudgetOptions((budJson.data ?? []) as BudgetOptionDto[]);
         }
       })
       .catch(() => undefined);
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [reloadTick]);
 
   useEffect(() => {
@@ -414,15 +415,15 @@ export default function ProposalsPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-semibold text-cyan-300">
               <IconFileDescription size={14} />
-              <span>{tr('Phân hệ Đề xuất & Tờ trình Nội bộ', 'Internal Proposals & Approvals')}</span>
+              <span>{tr('Module Đề xuất & Tờ trình Nội bộ', 'Internal Proposals & Approvals')}</span>
             </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">
               {tr('Quản lý Đề xuất Nội bộ', 'Internal Proposals Workspace')}
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-slate-300">
               {tr(
-                'Lập tờ trình mua sắm, sự kiện, đào tạo, cải tiến quy trình kèm bảng dự toán chi tiết và phê duyệt đa cấp tự động qua Core Approval Engine.',
-                'Submit procurement, event, training, and process proposals with itemized budgets and multi-level routing via the Core Approval Engine.',
+                'Lập tờ trình mua sắm, sự kiện, đào tạo, cải tiến quy trình kèm bảng dự toán chi tiết và phê duyệt đa cấp tự động.',
+                'Submit procurement, event, training, and process proposals with itemized budgets and automated multi-level routing.',
               )}
             </p>
           </div>
@@ -716,9 +717,12 @@ export default function ProposalsPage() {
                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
               />
               <input
+                id="proposals-search"
+                name="search"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label={tr('Tìm kiếm đề xuất', 'Search proposals')}
                 placeholder={tr(
                   'Tìm mã đề xuất, tiêu đề, người tạo, nhà cung cấp...',
                   'Search code, title, requester, vendor...',
@@ -728,12 +732,15 @@ export default function ProposalsPage() {
             </div>
 
             <select
+              id="proposals-category"
+              name="categoryId"
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);
                 setPage(1);
                 setViewState('loading');
               }}
+              aria-label={tr('Lọc theo danh mục', 'Filter by category')}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
             >
               <option value="">{tr('Tất cả danh mục', 'All categories')}</option>
@@ -745,12 +752,15 @@ export default function ProposalsPage() {
             </select>
 
             <select
+              id="proposals-status"
+              name="status"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
                 setPage(1);
                 setViewState('loading');
               }}
+              aria-label={tr('Lọc theo trạng thái', 'Filter by status')}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
             >
               <option value="">{tr('Tất cả trạng thái', 'All statuses')}</option>
@@ -763,12 +773,15 @@ export default function ProposalsPage() {
 
             <div className="flex gap-2">
               <select
+                id="proposals-priority"
+                name="priority"
                 value={priorityFilter}
                 onChange={(e) => {
                   setPriorityFilter(e.target.value);
                   setPage(1);
                   setViewState('loading');
                 }}
+                aria-label={tr('Lọc theo độ ưu tiên', 'Filter by priority')}
                 className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
               >
                 <option value="">{tr('Mọi ưu tiên', 'All priorities')}</option>
@@ -782,12 +795,15 @@ export default function ProposalsPage() {
               </select>
               {branches.length > 1 && (
                 <select
+                  id="proposals-branch"
+                  name="branchId"
                   value={branchFilter}
                   onChange={(e) => {
                     setBranchFilter(e.target.value);
                     setPage(1);
                     setViewState('loading');
                   }}
+                  aria-label={tr('Lọc theo chi nhánh', 'Filter by branch')}
                   className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
                 >
                   <option value="">{tr('Mọi chi nhánh', 'All branches')}</option>

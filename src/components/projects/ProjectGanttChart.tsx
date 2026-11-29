@@ -157,8 +157,8 @@ export function ProjectGanttChart({
       if (res.ok) {
         setBanner(
           tr(
-            'Đã gửi yêu cầu nghiệm thu cột mốc sang Core Approval Engine.',
-            'Milestone sign-off submitted to Core Approval Engine.',
+            'Đã gửi yêu cầu nghiệm thu cột mốc sang Hộp thư Phê duyệt.',
+            'Milestone sign-off submitted to Approval Workflow.',
           ),
         );
         await loadGantt();

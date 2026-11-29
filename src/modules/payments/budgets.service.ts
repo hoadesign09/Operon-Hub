@@ -22,6 +22,7 @@ import {
   type PaginationMeta,
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { BUDGET_ENTITY_TYPE } from '@/modules/payments/budgets.constants';
@@ -204,6 +205,46 @@ function toIsoDate(value: Date | string | null | undefined): string {
 function toIsoDateTime(value: Date | string | null | undefined): string {
   if (!value) return new Date().toISOString();
   return new Date(value).toISOString();
+}
+
+const PAYMENT_BUDGET_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'name',
+  'name_en',
+  'description',
+  'fiscal_year',
+  'period_type',
+  'period_label',
+  'start_date',
+  'end_date',
+  'branch_id',
+  'department_id',
+  'category_id',
+  'project_id',
+  'owner_user_id',
+  'currency',
+  'allocated_amount',
+  'reserved_amount',
+  'spent_amount',
+  'warning_threshold_percent',
+  'enforcement_mode',
+  'status',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadBudgetSnapshot(
+  executor: DbExecutor,
+  budgetId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('payment_budgets')
+    .select([...PAYMENT_BUDGET_SNAPSHOT_COLUMNS])
+    .where('id', '=', budgetId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
 }
 
 export function canManageBudgets(auth: AuthContext): boolean {
@@ -832,13 +873,19 @@ export async function createBudget(
     return budgetId;
   });
 
+  const afterSnapshot = await loadBudgetSnapshot(db, createdId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'BUDGET_CREATED',
+    actionType: 'CREATE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: createdId,
-    newValues: { name: input.name, allocatedAmount, fiscalYear: input.fiscalYear },
+    entityCode: typeof afterSnapshot?.code === 'string' ? afterSnapshot.code : null,
+    entityLabel: typeof afterSnapshot?.name === 'string' ? afterSnapshot.name : input.name,
+    oldValues: null,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -872,6 +919,8 @@ export async function updateBudget(
     throw new AppError('INVALID_DATE_RANGE', 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.', 400);
   }
 
+  const beforeSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await db
     .updateTable('payment_budgets')
     .set({
@@ -897,13 +946,29 @@ export async function updateBudget(
     .where('id', '=', budgetId)
     .execute();
 
+  const afterSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'BUDGET_UPDATED',
+    actionType: 'UPDATE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: budgetId,
-    newValues: input as Record<string, unknown>,
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot?.code === 'string'
+          ? beforeSnapshot.code
+          : existing.code,
+    entityLabel:
+      typeof afterSnapshot?.name === 'string'
+        ? afterSnapshot.name
+        : typeof beforeSnapshot?.name === 'string'
+          ? beforeSnapshot.name
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -919,10 +984,10 @@ export async function adjustBudgetAllocation(
   const db = getDb();
   const amount = roundCurrency(input.amount);
 
-  await db.transaction().execute(async (trx) => {
+  const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
     const row = await trx
       .selectFrom('payment_budgets')
-      .select(['id', 'code', 'status', 'allocated_amount', 'reserved_amount', 'spent_amount'])
+      .select([...PAYMENT_BUDGET_SNAPSHOT_COLUMNS])
       .where('id', '=', budgetId)
       .where('deleted_at', 'is', null)
       .forUpdate()
@@ -935,6 +1000,7 @@ export async function adjustBudgetAllocation(
       throw new AppError('BUDGET_CLOSED', 'Không thể điều chỉnh hạn mức quỹ ngân sách đã đóng sổ.', 409);
     }
 
+    const before: Record<string, unknown> = { ...row };
     const allocated = Number(row.allocated_amount ?? 0);
     const reserved = Number(row.reserved_amount ?? 0);
     const spent = Number(row.spent_amount ?? 0);
@@ -977,15 +1043,33 @@ export async function adjustBudgetAllocation(
         actor_user_id: auth.userId,
       })
       .execute();
+
+    const after = await loadBudgetSnapshot(trx, budgetId);
+    return { beforeSnapshot: before, afterSnapshot: after };
   });
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: input.action === 'TOP_UP' ? 'BUDGET_TOP_UP' : 'BUDGET_REDUCE',
+    actionType: 'UPDATE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: budgetId,
-    newValues: { action: input.action, amount, reason: input.reason },
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot.code === 'string'
+          ? beforeSnapshot.code
+          : null,
+    entityLabel:
+      typeof afterSnapshot?.name === 'string'
+        ? afterSnapshot.name
+        : typeof beforeSnapshot.name === 'string'
+          ? beforeSnapshot.name
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason: input.reason.trim(),
     ipAddress,
   });
 
@@ -1001,11 +1085,11 @@ export async function transferBudgetAllocation(
   const amount = roundCurrency(input.amount);
   const lockIds = [input.fromBudgetId, input.toBudgetId].sort((a, b) => a - b);
 
-  await db.transaction().execute(async (trx) => {
+  const { fromBefore, fromAfter, toBefore, toAfter } = await db.transaction().execute(async (trx) => {
     // Lock in deterministic ascending ID order to prevent deadlocks
     const lockedRows = await trx
       .selectFrom('payment_budgets')
-      .select(['id', 'code', 'name', 'status', 'allocated_amount', 'reserved_amount', 'spent_amount'])
+      .select([...PAYMENT_BUDGET_SNAPSHOT_COLUMNS])
       .where('id', 'in', lockIds)
       .where('deleted_at', 'is', null)
       .orderBy('id', 'asc')
@@ -1028,6 +1112,9 @@ export async function transferBudgetAllocation(
         409,
       );
     }
+
+    const fromSnapBefore: Record<string, unknown> = { ...fromRow };
+    const toSnapBefore: Record<string, unknown> = { ...toRow };
 
     const fromAlloc = Number(fromRow.allocated_amount ?? 0);
     const fromResv = Number(fromRow.reserved_amount ?? 0);
@@ -1100,20 +1187,67 @@ export async function transferBudgetAllocation(
         },
       ])
       .execute();
+
+    const [fromSnapAfter, toSnapAfter] = await Promise.all([
+      loadBudgetSnapshot(trx, Number(fromRow.id)),
+      loadBudgetSnapshot(trx, Number(toRow.id)),
+    ]);
+
+    return {
+      fromBefore: fromSnapBefore,
+      fromAfter: fromSnapAfter,
+      toBefore: toSnapBefore,
+      toAfter: toSnapAfter,
+    };
   });
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'BUDGET_TRANSFERRED',
+    actionType: 'UPDATE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: input.fromBudgetId,
-    newValues: {
-      fromBudgetId: input.fromBudgetId,
-      toBudgetId: input.toBudgetId,
-      amount,
-      reason: input.reason,
-    },
+    entityCode:
+      typeof fromAfter?.code === 'string'
+        ? fromAfter.code
+        : typeof fromBefore.code === 'string'
+          ? fromBefore.code
+          : null,
+    entityLabel:
+      typeof fromAfter?.name === 'string'
+        ? fromAfter.name
+        : typeof fromBefore.name === 'string'
+          ? fromBefore.name
+          : null,
+    oldValues: fromBefore,
+    newValues: fromAfter,
+    changeReason: input.reason.trim(),
+    ipAddress,
+  });
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: PAYMENT_MODULE_CODE,
+    action: 'BUDGET_TRANSFER_RECEIVED',
+    actionType: 'UPDATE',
+    entityType: BUDGET_ENTITY_TYPE,
+    entityId: input.toBudgetId,
+    entityCode:
+      typeof toAfter?.code === 'string'
+        ? toAfter.code
+        : typeof toBefore.code === 'string'
+          ? toBefore.code
+          : null,
+    entityLabel:
+      typeof toAfter?.name === 'string'
+        ? toAfter.name
+        : typeof toBefore.name === 'string'
+          ? toBefore.name
+          : null,
+    oldValues: toBefore,
+    newValues: toAfter,
+    changeReason: input.reason.trim(),
     ipAddress,
   });
 
@@ -1177,20 +1311,38 @@ export async function changeBudgetStatus(
     }
   }
 
+  const beforeSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await db
     .updateTable('payment_budgets')
     .set({ status: input.status, updated_by: auth.userId })
     .where('id', '=', budgetId)
     .execute();
 
+  const afterSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'BUDGET_STATUS_CHANGED',
+    actionType: 'STATUS_CHANGE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: budgetId,
-    oldValues: { status: row.status },
-    newValues: { status: input.status, reason: input.reason ?? null },
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot?.code === 'string'
+          ? beforeSnapshot.code
+          : row.code,
+    entityLabel:
+      typeof afterSnapshot?.name === 'string'
+        ? afterSnapshot.name
+        : typeof beforeSnapshot?.name === 'string'
+          ? beforeSnapshot.name
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason: input.reason?.trim() || null,
     ipAddress,
   });
 
@@ -1244,19 +1396,27 @@ export async function deleteBudget(
     );
   }
 
+  const beforeSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await db
     .updateTable('payment_budgets')
     .set({ deleted_at: new Date(), updated_by: auth.userId })
     .where('id', '=', budgetId)
     .execute();
 
+  const afterSnapshot = await loadBudgetSnapshot(db, budgetId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PAYMENT_MODULE_CODE,
     action: 'BUDGET_DELETED',
+    actionType: 'DELETE',
     entityType: BUDGET_ENTITY_TYPE,
     entityId: budgetId,
-    oldValues: { code: row.code },
+    entityCode: row.code,
+    entityLabel: typeof beforeSnapshot?.name === 'string' ? beforeSnapshot.name : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 }

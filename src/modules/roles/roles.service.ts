@@ -1,5 +1,7 @@
 import { getDb, type DataScope } from '@/config/database';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
+import { invalidateAuthContextCache } from '@/modules/auth/auth.service';
 import { AppError } from '@/shared/api-response';
 
 const SUPER_ADMIN_CODE = 'SUPER_ADMIN';
@@ -115,6 +117,63 @@ export async function listPermissions(): Promise<{
   return { items, grouped };
 }
 
+async function fetchRoleSnapshot(
+  roleId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('roles')
+    .select([
+      'id',
+      'code',
+      'name',
+      'name_en',
+      'data_scope',
+      'description',
+      'is_system',
+      'created_by',
+      'updated_by',
+      'deleted_at',
+    ])
+    .where('id', '=', roleId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const permRows = await executor
+    .selectFrom('role_permissions as rp')
+    .innerJoin('permissions as p', 'p.id', 'rp.permission_id')
+    .select(['rp.permission_id', 'p.code as permission_code'])
+    .where('rp.role_id', '=', roleId)
+    .orderBy('rp.permission_id', 'asc')
+    .execute();
+
+  return {
+    entityCode: row.code,
+    entityLabel: row.name,
+    snapshot: {
+      id: Number(row.id),
+      code: row.code,
+      name: row.name,
+      name_en: row.name_en ?? null,
+      data_scope: row.data_scope,
+      description: row.description,
+      is_system: Boolean(row.is_system),
+      permission_ids: permRows.map((p) => Number(p.permission_id)),
+      permission_codes: permRows.map((p) => p.permission_code).sort(),
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
+}
+
 export async function updateRolePermissions(
   roleId: number,
   permissionIds: number[],
@@ -155,32 +214,36 @@ export async function updateRolePermissions(
     }
   }
 
-  const oldPerms = await db
-    .selectFrom('role_permissions')
-    .select(['permission_id'])
-    .where('role_id', '=', roleId)
-    .execute();
-
   await db.transaction().execute(async (trx) => {
+    const before = await fetchRoleSnapshot(roleId, trx);
+
     await trx.deleteFrom('role_permissions').where('role_id', '=', roleId).execute();
-    for (const permId of uniquePermIds) {
+    if (uniquePermIds.length > 0) {
       await trx
         .insertInto('role_permissions')
-        .values({ role_id: roleId, permission_id: permId })
+        .values(uniquePermIds.map((permId) => ({ role_id: roleId, permission_id: permId })))
         .execute();
     }
+
+    const after = await fetchRoleSnapshot(roleId, trx);
+
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'ROLE_PERMISSIONS_UPDATE',
+      actionType: 'UPDATE',
+      entityType: 'roles',
+      entityId: roleId,
+      entityCode: after?.entityCode ?? role.code,
+      entityLabel: after?.entityLabel ?? role.name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'ROLE_PERMISSIONS_UPDATE',
-    entityType: 'roles',
-    entityId: roleId,
-    oldValues: { permissionIds: oldPerms.map((p) => Number(p.permission_id)) },
-    newValues: { roleCode: role.code, permissionIds: uniquePermIds },
-    ipAddress,
-  });
+  invalidateAuthContextCache();
 
   return { roleId, permissionIds: uniquePermIds };
 }

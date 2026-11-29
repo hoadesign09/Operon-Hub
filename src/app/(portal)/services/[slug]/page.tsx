@@ -27,7 +27,7 @@ interface PlannedServiceMeta {
 const PLANNED_SERVICES: Record<string, PlannedServiceMeta> = {
   'car-booking': {
     title: {
-      vi: 'Đặt xe Công tác (Car Booking)',
+      vi: 'Đặt xe Công tác',
       en: 'Company Car Booking',
     },
     subtitle: {

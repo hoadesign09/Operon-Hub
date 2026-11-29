@@ -20,6 +20,7 @@ import {
 } from '@/modules/approvals/approvals.service';
 import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
   isEmployeeWithinScope,
@@ -82,6 +83,77 @@ const STATUS_LABELS: Record<LeaveRequestStatus, string> = {
 
 function toIsoDate(value: Date | string): string {
   return value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : String(value).slice(0, 10);
+}
+
+async function fetchLeaveRequestSnapshot(
+  id: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('leave_requests as lr')
+    .leftJoin('employees as e', 'e.id', 'lr.employee_id')
+    .leftJoin('leave_types as lt', 'lt.id', 'lr.leave_type_id')
+    .select([
+      'lr.id',
+      'lr.request_code',
+      'lr.employee_id',
+      'e.full_name as employee_name',
+      'lr.leave_type_id',
+      'lt.name as leave_type_name',
+      'lr.start_date',
+      'lr.end_date',
+      'lr.start_session',
+      'lr.end_session',
+      'lr.total_days',
+      'lr.reason',
+      'lr.attachment_url',
+      'lr.status',
+      'lr.approval_request_id',
+      'lr.created_by',
+      'lr.updated_by',
+      'lr.deleted_at',
+    ])
+    .where('lr.id', '=', id)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const labelParts = [row.request_code];
+  if (row.employee_name) labelParts.push(row.employee_name);
+  const entityLabel =
+    row.leave_type_name
+      ? `${labelParts.join(' — ')} (${row.leave_type_name})`
+      : labelParts.join(' — ');
+
+  return {
+    entityCode: row.request_code,
+    entityLabel,
+    snapshot: {
+      id: Number(row.id),
+      request_code: row.request_code,
+      employee_id: Number(row.employee_id),
+      leave_type_id: Number(row.leave_type_id),
+      start_date: toIsoDate(row.start_date),
+      end_date: toIsoDate(row.end_date),
+      start_session: row.start_session,
+      end_session: row.end_session,
+      total_days: Number(row.total_days),
+      reason: row.reason,
+      attachment_url: row.attachment_url,
+      status: row.status,
+      approval_request_id:
+        row.approval_request_id !== null ? Number(row.approval_request_id) : null,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 async function resolveCurrentEmployeeForUser(userId: number) {
@@ -470,44 +542,45 @@ export async function listLeaveRequests(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('lr.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('lr.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'lr.id',
+        'lr.request_code',
+        'lr.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'lr.leave_type_id',
+        'lt.code as leave_type_code',
+        'lt.name as leave_type_name',
+        'lt.name_en as leave_type_name_en',
+        'lt.is_paid',
+        'lr.start_date',
+        'lr.end_date',
+        'lr.start_session',
+        'lr.end_session',
+        'lr.total_days',
+        'lr.reason',
+        'lr.attachment_url',
+        'lr.status',
+        'lr.approval_request_id',
+        'lr.created_at',
+      ])
+      .orderBy('lr.created_at', 'desc')
+      .orderBy('lr.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'lr.id',
-      'lr.request_code',
-      'lr.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'lr.leave_type_id',
-      'lt.code as leave_type_code',
-      'lt.name as leave_type_name',
-      'lt.name_en as leave_type_name_en',
-      'lt.is_paid',
-      'lr.start_date',
-      'lr.end_date',
-      'lr.start_session',
-      'lr.end_session',
-      'lr.total_days',
-      'lr.reason',
-      'lr.attachment_url',
-      'lr.status',
-      'lr.approval_request_id',
-      'lr.created_at',
-    ])
-    .orderBy('lr.created_at', 'desc')
-    .orderBy('lr.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: LeaveRequestItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -687,6 +760,23 @@ export async function createLeaveRequest(
       createdApprovalId = submitRes.approvalRequestId;
     }
 
+    const after = await fetchLeaveRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: input.submitNow ? 'LEAVE_REQUEST_SUBMIT' : 'LEAVE_REQUEST_CREATE',
+      actionType: 'CREATE',
+      entityType: 'leave_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? finalCode,
+      entityLabel: after?.entityLabel ?? finalCode,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      changeReason: input.reason.trim(),
+      ipAddress,
+      trx,
+    });
+
     return { createdId: id, approvalRequestId: createdApprovalId };
   });
 
@@ -698,21 +788,6 @@ export async function createLeaveRequest(
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn nghỉ phép vừa tạo.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: input.submitNow ? 'LEAVE_REQUEST_SUBMIT' : 'LEAVE_REQUEST_CREATE',
-    entityType: 'leave_requests',
-    entityId: createdId,
-    newValues: {
-      requestCode: created.requestCode,
-      totalDays: created.totalDays,
-      status: created.status,
-      approvalRequestId: created.approvalRequestId,
-    },
-    ipAddress,
-  });
 
   return created;
 }
@@ -795,6 +870,8 @@ export async function updateLeaveRequest(
   }
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchLeaveRequestSnapshot(id, trx);
+
     await checkOverlapInTrx(
       trx,
       Number(existing.employee_id),
@@ -825,26 +902,28 @@ export async function updateLeaveRequest(
       })
       .where('id', '=', id)
       .execute();
+
+    const after = await fetchLeaveRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'LEAVE_REQUEST_UPDATE',
+      actionType: 'UPDATE',
+      entityType: 'leave_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? before?.entityCode ?? null,
+      entityLabel: after?.entityLabel ?? before?.entityLabel ?? null,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const updated = await fetchLeaveRequestByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn sau khi cập nhật.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'LEAVE_REQUEST_UPDATE',
-    entityType: 'leave_requests',
-    entityId: id,
-    newValues: {
-      startDate: updated.startDate,
-      endDate: updated.endDate,
-      totalDays: updated.totalDays,
-    },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -904,7 +983,8 @@ export async function submitLeaveRequest(
       );
     }
 
-    return lockBalanceAndSubmitApprovalInTrx(trx, {
+    const before = await fetchLeaveRequestSnapshot(id, trx);
+    const submitRes = await lockBalanceAndSubmitApprovalInTrx(trx, {
       leaveRequestId: Number(row.id),
       requestCode: row.request_code,
       employeeId: Number(row.employee_id),
@@ -924,6 +1004,24 @@ export async function submitLeaveRequest(
       reason: row.reason,
       requesterUserId: auth.userId,
     });
+
+    const after = await fetchLeaveRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'LEAVE_REQUEST_SUBMIT',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'leave_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? row.request_code,
+      entityLabel: after?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return submitRes;
   });
 
   await notifyApprovalRequestCreated(approvalRequestId);
@@ -932,16 +1030,6 @@ export async function submitLeaveRequest(
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn sau khi gửi duyệt.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'LEAVE_REQUEST_SUBMIT',
-    entityType: 'leave_requests',
-    entityId: id,
-    newValues: { status: updated.status, approvalRequestId },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -975,6 +1063,8 @@ export async function cancelLeaveRequest(
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn nghỉ phép này.', 403);
   }
 
+  const before = await fetchLeaveRequestSnapshot(id, db);
+
   if (row.status === 'DRAFT') {
     await db
       .updateTable('leave_requests')
@@ -997,6 +1087,7 @@ export async function cancelLeaveRequest(
     );
   }
 
+  const after = await fetchLeaveRequestSnapshot(id, db);
   const updated = await fetchLeaveRequestByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn sau khi hủy.', 500);
@@ -1006,9 +1097,14 @@ export async function cancelLeaveRequest(
     userId: auth.userId,
     moduleCode: 'hrm',
     action: 'LEAVE_REQUEST_CANCEL',
+    actionType: 'CANCEL',
     entityType: 'leave_requests',
     entityId: id,
-    newValues: { status: updated.status, comment: comment?.trim() || null },
+    entityCode: after?.entityCode ?? before?.entityCode ?? updated.requestCode,
+    entityLabel: after?.entityLabel ?? before?.entityLabel ?? updated.requestCode,
+    oldValues: before?.snapshot ?? null,
+    newValues: after?.snapshot ?? null,
+    changeReason: comment?.trim() || null,
     ipAddress,
   });
 
@@ -1046,20 +1142,31 @@ export async function softDeleteLeaveRequest(
     );
   }
 
-  await db
-    .updateTable('leave_requests')
-    .set({ deleted_at: new Date(), updated_by: auth.userId })
-    .where('id', '=', id)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchLeaveRequestSnapshot(id, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'LEAVE_REQUEST_DELETE',
-    entityType: 'leave_requests',
-    entityId: id,
-    oldValues: { requestCode: row.request_code, status: row.status },
-    ipAddress,
+    await trx
+      .updateTable('leave_requests')
+      .set({ deleted_at: new Date(), updated_by: auth.userId })
+      .where('id', '=', id)
+      .execute();
+
+    const after = await fetchLeaveRequestSnapshot(id, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'LEAVE_REQUEST_DELETE',
+      actionType: 'DELETE',
+      entityType: 'leave_requests',
+      entityId: id,
+      entityCode: before?.entityCode ?? row.request_code,
+      entityLabel: before?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return { id, deleted: true };

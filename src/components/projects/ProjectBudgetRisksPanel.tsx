@@ -143,8 +143,8 @@ export function ProjectBudgetRisksPanel({
         setBudget(json.data);
         setMsg(
           tr(
-            'Đã trình duyệt điều chỉnh ngân sách sang Core Approval Engine.',
-            'Budget item submitted to Core Approval Engine.',
+            'Đã trình duyệt điều chỉnh ngân sách sang Hộp thư Phê duyệt.',
+            'Budget item submitted to Approval Workflow.',
           ),
         );
       }

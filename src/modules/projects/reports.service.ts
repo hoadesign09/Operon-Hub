@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { getDb, type ProjectHealthStatus, type ProjectStatus } from '@/config/database';
 import { formatVND, roundCurrency } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
@@ -101,12 +102,23 @@ export async function getPortfolioDashboardSummary(
 
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [taskRows, timeAgg, riskRows, sprintRows] = await Promise.all([
+  const [taskAggRows, timeAgg, riskAggRows, sprintRows] = await Promise.all([
     db
       .selectFrom('tasks')
-      .select(['project_id', 'status_category', 'due_date', 'completed_at'])
+      .select([
+        'project_id',
+        (eb) => eb.fn.count<number>('id').as('total_tasks'),
+        sql<number>`SUM(CASE WHEN status_category = 'DONE' THEN 1 ELSE 0 END)`.as('completed_tasks'),
+        sql<number>`SUM(CASE WHEN status_category = 'DONE' AND (due_date IS NULL OR COALESCE(DATE(completed_at), ${todayIso}) <= DATE(due_date)) THEN 1 ELSE 0 END)`.as(
+          'completed_on_time',
+        ),
+        sql<number>`SUM(CASE WHEN status_category != 'DONE' AND due_date IS NOT NULL AND DATE(due_date) < ${todayIso} THEN 1 ELSE 0 END)`.as(
+          'overdue_tasks',
+        ),
+      ])
       .where('project_id', 'in', projectIds)
       .where('deleted_at', 'is', null)
+      .groupBy('project_id')
       .execute(),
     db
       .selectFrom('task_time_logs')
@@ -116,10 +128,15 @@ export async function getPortfolioDashboardSummary(
       .executeTakeFirst(),
     db
       .selectFrom('project_risks')
-      .select(['project_id', 'severity_score', 'status'])
+      .select([
+        'project_id',
+        (eb) => eb.fn.count<number>('id').as('high_risk_count'),
+      ])
       .where('project_id', 'in', projectIds)
       .where('status', 'in', ['OPEN', 'MITIGATING', 'ESCALATED'])
+      .where('severity_score', '>=', 12)
       .where('deleted_at', 'is', null)
+      .groupBy('project_id')
       .execute(),
     db
       .selectFrom('project_sprints as s')
@@ -133,42 +150,36 @@ export async function getPortfolioDashboardSummary(
       .execute(),
   ]);
 
+  let totalTasks = 0;
   let completedTasks = 0;
   let completedOnTime = 0;
   let overdueTasks = 0;
   const overdueByProject = new Map<number, number>();
 
-  for (const t of taskRows) {
-    const dueIso = t.due_date
-      ? t.due_date instanceof Date
-        ? t.due_date.toISOString().slice(0, 10)
-        : String(t.due_date).slice(0, 10)
-      : null;
+  for (const row of taskAggRows) {
+    const pid = Number(row.project_id);
+    const projTotal = Number(row.total_tasks ?? 0);
+    const projCompleted = Number(row.completed_tasks ?? 0);
+    const projOnTime = Number(row.completed_on_time ?? 0);
+    const projOverdue = Number(row.overdue_tasks ?? 0);
 
-    if (t.status_category === 'DONE') {
-      completedTasks += 1;
-      const doneIso = t.completed_at
-        ? t.completed_at instanceof Date
-          ? t.completed_at.toISOString().slice(0, 10)
-          : String(t.completed_at).slice(0, 10)
-        : todayIso;
-      if (!dueIso || doneIso <= dueIso) {
-        completedOnTime += 1;
-      }
-    } else if (dueIso && dueIso < todayIso) {
-      overdueTasks += 1;
-      const pid = Number(t.project_id);
-      overdueByProject.set(pid, (overdueByProject.get(pid) ?? 0) + 1);
+    totalTasks += projTotal;
+    completedTasks += projCompleted;
+    completedOnTime += projOnTime;
+    overdueTasks += projOverdue;
+    if (projOverdue > 0) {
+      overdueByProject.set(pid, projOverdue);
     }
   }
 
   let highRiskCount = 0;
   const highRisksByProject = new Map<number, number>();
-  for (const r of riskRows) {
-    if (Number(r.severity_score) >= 12) {
-      highRiskCount += 1;
-      const pid = Number(r.project_id);
-      highRisksByProject.set(pid, (highRisksByProject.get(pid) ?? 0) + 1);
+  for (const r of riskAggRows) {
+    const pid = Number(r.project_id);
+    const cnt = Number(r.high_risk_count ?? 0);
+    highRiskCount += cnt;
+    if (cnt > 0) {
+      highRisksByProject.set(pid, cnt);
     }
   }
 
@@ -204,7 +215,7 @@ export async function getPortfolioDashboardSummary(
       totalProjects: projects.length,
       activeProjects: statusMap.get('ACTIVE') ?? 0,
       completedProjects: statusMap.get('COMPLETED') ?? 0,
-      totalTasks: taskRows.length,
+      totalTasks,
       completedTasks,
       overdueTasks,
       onTimeRatePercent,

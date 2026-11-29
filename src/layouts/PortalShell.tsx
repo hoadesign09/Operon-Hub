@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -29,7 +29,6 @@ import {
   IconLayoutDashboard,
   IconLayoutKanban,
   IconListCheck,
-  IconLogout,
   IconMenu2,
   IconReceipt2,
   IconRefresh,
@@ -44,12 +43,12 @@ import { LanguageSwitcher } from '@/components/portal/LanguageSwitcher';
 import { NotificationBell } from '@/components/portal/NotificationBell';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ThemeToggle } from '@/components/portal/ThemeToggle';
+import { UserProfileMenu } from '@/components/portal/UserProfileMenu';
 import { QuickTimerWidget } from '@/components/projects/QuickTimerWidget';
 import { SkeletonPortalShell } from '@/components/ui/Skeleton';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import {
   buildDualRailGroups,
-  getUserInitials,
   resolveActiveRailKey,
   resolvePageContextLabel,
   type PortalRailKey,
@@ -120,14 +119,32 @@ export function PortalShell({ children }: { children: ReactNode }) {
     selectedBranchId,
     setSelectedBranchId,
     refreshSession,
-    logout,
   } = usePortalAuth();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<PortalRailKey, boolean>>>({
     crm: true,
   });
+
+  const navGroups = useMemo(
+    () =>
+      user
+        ? buildDualRailGroups(modules, locale, user.permissions, user.isSuperAdmin)
+        : [],
+    [modules, locale, user],
+  );
+
+  const activeRailKey = useMemo(() => resolveActiveRailKey(pathname), [pathname]);
+
+  const pageContext = useMemo(
+    () => resolvePageContextLabel(pathname, navGroups, locale),
+    [pathname, navGroups, locale],
+  );
+
+  const adminNavItems = useMemo(
+    () => navGroups.find((group) => group.key === 'admin')?.items ?? [],
+    [navGroups],
+  );
 
   if (isLoading) {
     return <PortalLoadingView />;
@@ -158,21 +175,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const navGroups = buildDualRailGroups(modules, locale, user.permissions, user.isSuperAdmin);
-  const activeRailKey = resolveActiveRailKey(pathname);
-  const pageContext = resolvePageContextLabel(pathname, navGroups, locale);
-  const primaryRoleName =
-    ln(user.roles[0]?.name, user.roles[0]?.nameEn) || t('common.user');
-  const userInitials = getUserInitials(user.fullName);
-  const isProfileActive = pathname === '/my/profile' || pathname.startsWith('/my/profile/');
-
   function toggleGroup(key: PortalRailKey) {
     setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
-
-  async function handleLogout() {
-    setIsLoggingOut(true);
-    await logout();
   }
 
   return (
@@ -293,32 +297,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-
-        {/* Compact Classic User Profile Footer */}
-        <div className="shrink-0 border-t border-[#CFD6DF] bg-white p-2.5">
-          <Link
-            href="/my/profile"
-            onClick={() => setIsMobileMenuOpen(false)}
-            title={t('shell.avatarTooltip', { name: user.fullName, role: primaryRoleName })}
-            aria-label={t('shell.avatarAria', { name: user.fullName })}
-            className={`flex items-center gap-2.5 rounded border p-1.5 transition ${
-              isProfileActive
-                ? 'border-[#BDD2EC] bg-[#E6EEF8]'
-                : 'border-transparent hover:border-[#CFD6DF] hover:bg-[#F8F9FB]'
-            }`}
-          >
-            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1D4E89] text-[11px] font-bold text-white">
-              {userInitials}
-              <span className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold text-slate-900">
-                {user.fullName}
-              </span>
-              <span className="block truncate text-[10px] text-slate-500">{primaryRoleName}</span>
-            </span>
-          </Link>
-        </div>
       </aside>
 
       {/* Main Precision Grid Full-Width Content Shell */}
@@ -375,19 +353,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
             <div className="hidden h-4 w-px bg-[#CFD6DF] sm:block" />
 
-            <button
-              type="button"
-              disabled={isLoggingOut}
-              onClick={() => void handleLogout()}
-              title={t('shell.logoutTitle')}
-              aria-label={t('common.logout')}
-              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#BFC8D4] bg-white px-2.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
-            >
-              <IconLogout size={14} />
-              <span className="hidden sm:inline">
-                {isLoggingOut ? t('common.loggingOut') : t('common.logout')}
-              </span>
-            </button>
+            <UserProfileMenu adminItems={adminNavItems} />
           </div>
         </header>
 

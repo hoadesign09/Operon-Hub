@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -12,6 +13,7 @@ import {
   IconDownload,
   IconEdit,
   IconFileTypePdf,
+  IconHistory,
   IconLock,
   IconMessageCircle,
   IconPaperclip,
@@ -47,6 +49,14 @@ import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import type { SlaHealthStatus } from '@/lib/portable/sla-calculator';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
 
 interface ChecklistRow {
   id: number;
@@ -252,6 +262,7 @@ export default function ItRequestDetailPage() {
   const [isActing, setIsActing] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Checklist input
@@ -623,6 +634,14 @@ export default function ItRequestDetailPage() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsVersionHistoryOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <IconHistory size={15} className="text-blue-600" />
+            <span>{tr('Lịch sử phiên bản', 'Version History')}</span>
+          </button>
           {detail.actions.canExportPdf && (
             <button
               type="button"
@@ -1336,7 +1355,7 @@ export default function ItRequestDetailPage() {
               <IconShieldCheck size={19} className="text-indigo-600" />
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  {tr('Luồng Phê duyệt (Core Approval Engine)', 'Approval Workflow (Core Approval Engine)')}
+                  {tr('Luồng Phê duyệt Tập trung', 'Central Approval Workflow')}
                 </h2>
                 <p className="text-xs text-slate-500">
                   {detail.approval
@@ -1558,6 +1577,16 @@ export default function ItRequestDetailPage() {
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => void handleDeleteTicket()}
       />
+
+      {isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="it_requests"
+          entityId={detail.id}
+          title={tr(`Lịch sử phiên bản — ${detail.code}`, `Version History — ${detail.code}`)}
+        />
+      )}
     </div>
   );
 }

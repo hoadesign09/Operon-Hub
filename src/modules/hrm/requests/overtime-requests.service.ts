@@ -20,6 +20,7 @@ import {
 } from '@/modules/approvals/approvals.service';
 import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
   isEmployeeWithinScope,
@@ -76,6 +77,71 @@ const STATUS_LABELS: Record<LeaveRequestStatus, string> = {
 
 function toIsoDate(value: Date | string): string {
   return value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : String(value).slice(0, 10);
+}
+
+async function fetchOvertimeRequestSnapshot(
+  id: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('overtime_requests as ot')
+    .leftJoin('employees as e', 'e.id', 'ot.employee_id')
+    .select([
+      'ot.id',
+      'ot.request_code',
+      'ot.employee_id',
+      'e.full_name as employee_name',
+      'ot.work_date',
+      'ot.start_time',
+      'ot.end_time',
+      'ot.total_hours',
+      'ot.ot_rate_type',
+      'ot.is_holiday',
+      'ot.reason',
+      'ot.status',
+      'ot.approval_request_id',
+      'ot.created_by',
+      'ot.updated_by',
+      'ot.deleted_at',
+    ])
+    .where('ot.id', '=', id)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const workDate = toIsoDate(row.work_date);
+  const entityLabel = row.employee_name
+    ? `${row.request_code} — ${row.employee_name} (${workDate})`
+    : `${row.request_code} (${workDate})`;
+
+  return {
+    entityCode: row.request_code,
+    entityLabel,
+    snapshot: {
+      id: Number(row.id),
+      request_code: row.request_code,
+      employee_id: Number(row.employee_id),
+      work_date: workDate,
+      start_time: row.start_time,
+      end_time: row.end_time,
+      total_hours: Number(row.total_hours),
+      ot_rate_type: row.ot_rate_type,
+      is_holiday: Number(row.is_holiday) === 1,
+      reason: row.reason,
+      status: row.status,
+      approval_request_id:
+        row.approval_request_id !== null ? Number(row.approval_request_id) : null,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 async function resolveCurrentEmployee(userId: number) {
@@ -369,39 +435,40 @@ export async function listOvertimeRequests(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('ot.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('ot.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'ot.id',
+        'ot.request_code',
+        'ot.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'ot.work_date',
+        'ot.start_time',
+        'ot.end_time',
+        'ot.total_hours',
+        'ot.ot_rate_type',
+        'ot.is_holiday',
+        'ot.reason',
+        'ot.status',
+        'ot.approval_request_id',
+        'ot.created_at',
+      ])
+      .orderBy('ot.work_date', 'desc')
+      .orderBy('ot.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'ot.id',
-      'ot.request_code',
-      'ot.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'ot.work_date',
-      'ot.start_time',
-      'ot.end_time',
-      'ot.total_hours',
-      'ot.ot_rate_type',
-      'ot.is_holiday',
-      'ot.reason',
-      'ot.status',
-      'ot.approval_request_id',
-      'ot.created_at',
-    ])
-    .orderBy('ot.work_date', 'desc')
-    .orderBy('ot.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: OvertimeRequestItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -534,6 +601,23 @@ export async function createOvertimeRequest(
       createdApprovalId = submitRes.approvalRequestId;
     }
 
+    const after = await fetchOvertimeRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: input.submitNow ? 'OVERTIME_REQUEST_SUBMIT' : 'OVERTIME_REQUEST_CREATE',
+      actionType: 'CREATE',
+      entityType: 'overtime_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? finalCode,
+      entityLabel: after?.entityLabel ?? finalCode,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      changeReason: input.reason.trim(),
+      ipAddress,
+      trx,
+    });
+
     return { createdId: id, approvalRequestId: createdApprovalId };
   });
 
@@ -545,21 +629,6 @@ export async function createOvertimeRequest(
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn tăng ca vừa tạo.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: input.submitNow ? 'OVERTIME_REQUEST_SUBMIT' : 'OVERTIME_REQUEST_CREATE',
-    entityType: 'overtime_requests',
-    entityId: createdId,
-    newValues: {
-      requestCode: created.requestCode,
-      totalHours: created.totalHours,
-      otRateType: created.otRateType,
-      status: created.status,
-    },
-    ipAddress,
-  });
 
   return created;
 }
@@ -616,6 +685,8 @@ export async function updateOvertimeRequest(
   const otRateType = classifyOtRateType(nextWorkDate, { isHoliday: nextIsHoliday });
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchOvertimeRequestSnapshot(id, trx);
+
     await checkOtOverlapInTrx(
       trx,
       Number(existing.employee_id),
@@ -639,22 +710,28 @@ export async function updateOvertimeRequest(
       })
       .where('id', '=', id)
       .execute();
+
+    const after = await fetchOvertimeRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'OVERTIME_REQUEST_UPDATE',
+      actionType: 'UPDATE',
+      entityType: 'overtime_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? before?.entityCode ?? null,
+      entityLabel: after?.entityLabel ?? before?.entityLabel ?? null,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const updated = await fetchOvertimeByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn tăng ca sau cập nhật.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'OVERTIME_REQUEST_UPDATE',
-    entityType: 'overtime_requests',
-    entityId: id,
-    newValues: { workDate: updated.workDate, totalHours: updated.totalHours, otRateType },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -704,7 +781,8 @@ export async function submitOvertimeRequest(
       throw new AppError('INVALID_OT_STATUS', 'Chỉ có thể gửi duyệt đơn ở trạng thái Nháp.', 409);
     }
 
-    return submitOvertimeInTrx(trx, {
+    const before = await fetchOvertimeRequestSnapshot(id, trx);
+    const submitRes = await submitOvertimeInTrx(trx, {
       id: Number(row.id),
       requestCode: row.request_code,
       employeeId: Number(row.employee_id),
@@ -719,6 +797,24 @@ export async function submitOvertimeRequest(
       reason: row.reason,
       requesterUserId: auth.userId,
     });
+
+    const after = await fetchOvertimeRequestSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'OVERTIME_REQUEST_SUBMIT',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'overtime_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? row.request_code,
+      entityLabel: after?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return submitRes;
   });
 
   await notifyApprovalRequestCreated(approvalRequestId);
@@ -727,16 +823,6 @@ export async function submitOvertimeRequest(
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn tăng ca sau khi gửi.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'OVERTIME_REQUEST_SUBMIT',
-    entityType: 'overtime_requests',
-    entityId: id,
-    newValues: { status: updated.status, approvalRequestId },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -765,6 +851,8 @@ export async function cancelOvertimeRequest(
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn tăng ca này.', 403);
   }
 
+  const before = await fetchOvertimeRequestSnapshot(id, db);
+
   if (row.status === 'DRAFT') {
     await db
       .updateTable('overtime_requests')
@@ -787,6 +875,7 @@ export async function cancelOvertimeRequest(
     );
   }
 
+  const after = await fetchOvertimeRequestSnapshot(id, db);
   const updated = await fetchOvertimeByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn tăng ca sau khi hủy.', 500);
@@ -796,9 +885,14 @@ export async function cancelOvertimeRequest(
     userId: auth.userId,
     moduleCode: 'hrm',
     action: 'OVERTIME_REQUEST_CANCEL',
+    actionType: 'CANCEL',
     entityType: 'overtime_requests',
     entityId: id,
-    newValues: { status: updated.status, comment: comment?.trim() || null },
+    entityCode: after?.entityCode ?? before?.entityCode ?? updated.requestCode,
+    entityLabel: after?.entityLabel ?? before?.entityLabel ?? updated.requestCode,
+    oldValues: before?.snapshot ?? null,
+    newValues: after?.snapshot ?? null,
+    changeReason: comment?.trim() || null,
     ipAddress,
   });
 
@@ -836,20 +930,31 @@ export async function softDeleteOvertimeRequest(
     );
   }
 
-  await db
-    .updateTable('overtime_requests')
-    .set({ deleted_at: new Date(), updated_by: auth.userId })
-    .where('id', '=', id)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchOvertimeRequestSnapshot(id, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'OVERTIME_REQUEST_DELETE',
-    entityType: 'overtime_requests',
-    entityId: id,
-    oldValues: { requestCode: row.request_code, status: row.status },
-    ipAddress,
+    await trx
+      .updateTable('overtime_requests')
+      .set({ deleted_at: new Date(), updated_by: auth.userId })
+      .where('id', '=', id)
+      .execute();
+
+    const after = await fetchOvertimeRequestSnapshot(id, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'OVERTIME_REQUEST_DELETE',
+      actionType: 'DELETE',
+      entityType: 'overtime_requests',
+      entityId: id,
+      entityCode: before?.entityCode ?? row.request_code,
+      entityLabel: before?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return { id, deleted: true };

@@ -24,6 +24,7 @@ import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatDateVN } from '@/lib/portable/date-utils';
+import { fetchCachedJson, invalidateReferenceCache } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface EmployeeRow {
@@ -115,28 +116,31 @@ export default function EmployeesPage() {
   }, [searchInput]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     Promise.all([
-      fetch('/api/v1/hrm/org/departments?limit=200', { signal: controller.signal }).then((r) =>
-        r.json(),
-      ),
-      fetch('/api/v1/hrm/org/positions?limit=100', { signal: controller.signal }).then((r) =>
-        r.json(),
-      ),
+      fetchCachedJson<{ success?: boolean; data?: DepartmentOption[] }>(
+        '/api/v1/hrm/org/departments?limit=200',
+      ).catch(() => null),
+      fetchCachedJson<{ success?: boolean; data?: PositionOption[] }>(
+        '/api/v1/hrm/org/positions?limit=100',
+      ).catch(() => null),
     ])
       .then(([deptJson, posJson]) => {
+        if (!active) return;
         if (deptJson?.success && Array.isArray(deptJson.data)) {
-          setDepartments(deptJson.data as DepartmentOption[]);
+          setDepartments(deptJson.data);
         }
         if (posJson?.success && Array.isArray(posJson.data)) {
-          setPositions(posJson.data as PositionOption[]);
+          setPositions(posJson.data);
         }
       })
       .catch(() => {
-        // Ignore abort / metadata load failure
+        // Ignore metadata load failure
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -271,6 +275,7 @@ export default function EmployeesPage() {
         return;
       }
       setDeletingEmployee(null);
+      invalidateReferenceCache('/api/v1/hrm/employees');
       triggerReload();
     } finally {
       setIsDeleting(false);
@@ -407,12 +412,15 @@ export default function EmployeesPage() {
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
             />
             <input
+              id="employees-search"
+              name="search"
               type="text"
               value={searchInput}
               onChange={(e) => {
                 setIsLoading(true);
                 setSearchInput(e.target.value);
               }}
+              aria-label={tr('Tìm kiếm nhân viên', 'Search employees')}
               placeholder={tr(
                 'Tìm theo Mã NV, Họ tên, Email, SĐT...',
                 'Search by Employee Code, Name, Email, Phone...',
@@ -422,12 +430,15 @@ export default function EmployeesPage() {
           </div>
 
           <select
+            id="employees-department"
+            name="departmentId"
             value={departmentFilter}
             onChange={(e) => {
               setIsLoading(true);
               setDepartmentFilter(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo phòng ban', 'Filter by department')}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           >
             <option value="">{tr('Tất cả phòng ban', 'All departments')}</option>
@@ -439,12 +450,15 @@ export default function EmployeesPage() {
           </select>
 
           <select
+            id="employees-position"
+            name="positionId"
             value={positionFilter}
             onChange={(e) => {
               setIsLoading(true);
               setPositionFilter(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo chức danh', 'Filter by position')}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           >
             <option value="">{tr('Tất cả chức danh', 'All positions')}</option>
@@ -456,12 +470,15 @@ export default function EmployeesPage() {
           </select>
 
           <select
+            id="employees-status"
+            name="status"
             value={statusFilter}
             onChange={(e) => {
               setIsLoading(true);
               setStatusFilter(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo trạng thái', 'Filter by status')}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           >
             <option value="">{tr('Tất cả trạng thái', 'All statuses')}</option>
@@ -678,6 +695,7 @@ export default function EmployeesPage() {
           if (provisioned) {
             setProvisionedBanner(provisioned);
           }
+          invalidateReferenceCache('/api/v1/hrm/employees');
           triggerReload();
         }}
       />

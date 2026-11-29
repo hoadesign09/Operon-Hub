@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -35,6 +36,14 @@ import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
+
 interface RefOption {
   id: number;
   code: string;
@@ -61,6 +70,7 @@ export default function BudgetDetailPage() {
   const [categories, setCategories] = useState<PaymentCategoryDto[]>([]);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
   const [editKey, setEditKey] = useState(0);
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [confirmStatusTarget, setConfirmStatusTarget] = useState<
@@ -240,6 +250,14 @@ export default function BudgetDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsVersionHistoryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20"
+            >
+              <IconHistory size={15} />
+              <span>{tr('Lịch sử phiên bản', 'Version History')}</span>
+            </button>
             {detail.actions.canAdjust && (
               <button
                 type="button"
@@ -682,6 +700,16 @@ export default function BudgetDetailPage() {
         onCancel={() => setConfirmStatusTarget(null)}
         onConfirm={() => void handleConfirmStatusChange()}
       />
+
+      {isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="payment_budgets"
+          entityId={detail.id}
+          title={tr(`Lịch sử phiên bản — ${detail.code}`, `Version History — ${detail.code}`)}
+        />
+      )}
     </div>
   );
 }

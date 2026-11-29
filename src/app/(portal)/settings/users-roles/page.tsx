@@ -21,6 +21,7 @@ import {
   SkeletonTable,
 } from '@/components/ui/Skeleton';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
+import { fetchCachedJson } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface UserAssignment {
@@ -115,6 +116,7 @@ export default function UsersRolesSettingsPage() {
   }, [searchInput]);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
     const userParams = new URLSearchParams({ page: '1', limit: '50' });
     if (debouncedSearch) {
@@ -122,21 +124,22 @@ export default function UsersRolesSettingsPage() {
     }
 
     Promise.all([
-      fetch(`/api/v1/core/users?${userParams.toString()}`, { cache: 'no-store', signal: controller.signal }),
-      fetch('/api/v1/core/roles', { cache: 'no-store', signal: controller.signal }),
-      fetch('/api/v1/core/permissions', { cache: 'no-store', signal: controller.signal }),
-      fetch('/api/v1/core/branches?limit=100&isActive=true', { cache: 'no-store', signal: controller.signal }),
+      fetch(`/api/v1/core/users?${userParams.toString()}`, { cache: 'no-store', signal: controller.signal })
+        .then(async (r) => ({ ok: r.ok, json: await r.json().catch(() => null) })),
+      fetch('/api/v1/core/roles', { cache: 'no-store', signal: controller.signal })
+        .then((r) => r.json().catch(() => null)),
+      fetchCachedJson<{ success?: boolean; data?: { grouped?: Record<string, PermissionRow[]> } }>(
+        '/api/v1/core/permissions',
+      ).catch(() => null),
+      fetchCachedJson<{ success?: boolean; data?: BranchOption[] }>(
+        '/api/v1/core/branches?limit=100&isActive=true',
+      ).catch(() => null),
     ])
-      .then(async ([uRes, rRes, pRes, bRes]) => {
-        if (controller.signal.aborted) {
+      .then(([uRes, rJson, pJson, bJson]) => {
+        if (!active || controller.signal.aborted) {
           return;
         }
-        const [uJson, rJson, pJson, bJson] = await Promise.all([
-          uRes.json().catch(() => null),
-          rRes.json().catch(() => null),
-          pRes.json().catch(() => null),
-          bRes.json().catch(() => null),
-        ]);
+        const uJson = uRes.json;
 
         if (!uRes.ok || !uJson?.success) {
           setErrorMessage(uJson?.error?.message ?? ERR_LOAD_USERS);
@@ -163,14 +166,17 @@ export default function UsersRolesSettingsPage() {
         setViewState('success');
       })
       .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
         setErrorMessage(ERR_NETWORK_USERS);
         setViewState('error');
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [debouncedSearch, reloadTick]);
 
   function triggerReload() {
@@ -214,7 +220,7 @@ export default function UsersRolesSettingsPage() {
         return;
       }
       setPermToast(
-        tr('Đã lưu ma trận phân quyền thành công.', 'Permission matrix saved successfully.'),
+        tr('Đã lưu cấu hình quyền và phân quyền hệ thống thành công.', 'System permissions saved successfully.'),
       );
       triggerReload();
     } catch {
@@ -330,12 +336,12 @@ export default function UsersRolesSettingsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            {tr('Người dùng & Phân quyền RBAC', 'Users & Roles (RBAC)')}
+            {tr('Quyền & Phân quyền hệ thống', 'Users & System Permissions')}
           </h1>
           <p className="text-sm text-slate-500">
             {tr(
-              'Quản lý tài khoản đăng nhập, gán vai trò theo chi nhánh và thiết lập ma trận quyền.',
-              'Manage user accounts, branch role assignments, and the permission matrix.',
+              'Quản lý tài khoản đăng nhập, gán vai trò theo chi nhánh và thiết lập quyền truy cập cho từng module.',
+              'Manage user accounts, branch role assignments, and module access permissions.',
             )}
           </p>
         </div>
@@ -381,7 +387,7 @@ export default function UsersRolesSettingsPage() {
         >
           <IconShieldCheck size={17} />
           <span>
-            {tr('Vai trò & Ma trận Quyền', 'Roles & Permission Matrix')} ({roles.length})
+            {tr('Vai trò & Phân quyền hệ thống', 'Roles & Permissions')} ({roles.length})
           </span>
         </button>
       </div>
@@ -423,7 +429,10 @@ export default function UsersRolesSettingsPage() {
               className="pointer-events-none absolute left-7 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
+              id="users-roles-search"
+              name="search"
               type="text"
+              aria-label={tr('Tìm kiếm tài khoản', 'Search user accounts')}
               placeholder={tr('Tìm theo họ tên hoặc email...', 'Search by full name or email...')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -605,7 +614,7 @@ export default function UsersRolesSettingsPage() {
                   {Object.entries(permissionsGrouped).map(([modCode, perms]) => (
                     <div key={modCode} className="rounded-xl border border-slate-200 p-4">
                       <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                        {tr('Phân hệ', 'Module')}: {modCode}
+                        {tr('Module', 'Module')}: {modCode}
                       </h4>
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {perms.map((perm) => (
@@ -636,8 +645,8 @@ export default function UsersRolesSettingsPage() {
             ) : (
               <p className="text-sm text-slate-500">
                 {tr(
-                  'Chọn một vai trò để xem ma trận phân quyền.',
-                  'Select a role to view its permission matrix.',
+                  'Chọn một vai trò để xem và thiết lập quyền truy cập.',
+                  'Select a role to view and configure its permissions.',
                 )}
               </p>
             )}

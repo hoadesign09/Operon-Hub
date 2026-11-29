@@ -517,7 +517,8 @@ export async function listApprovalInbox(
   );
 
   const scope = query.scope ?? 'pending_my_action';
-  const actionablePendingIds = !auth.isSuperAdmin
+  const needsActionableIds = !auth.isSuperAdmin && scope !== 'sent_by_me';
+  const actionablePendingIds = needsActionableIds
     ? (await listActionablePendingApprovals(auth, query.moduleCode?.trim() || undefined)).map(
         (x) => x.id,
       )
@@ -566,41 +567,42 @@ export async function listApprovalInbox(
     baseQuery = baseQuery.where('ar.status', '=', query.status as ApprovalRequestStatus);
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('ar.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('ar.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .leftJoin('users as req_user', 'req_user.id', 'ar.requester_id')
+      .leftJoin('roles as app_role', 'app_role.id', 'ar.current_approver_role_id')
+      .select([
+        'ar.id',
+        'ar.workflow_id',
+        'ar.module_code',
+        'ar.request_type',
+        'ar.entity_type',
+        'ar.entity_id',
+        'ar.branch_id',
+        'ar.requester_id',
+        'req_user.full_name as requester_name',
+        'ar.title',
+        'ar.summary',
+        'ar.current_step',
+        'ar.total_steps',
+        'ar.current_approver_user_id',
+        'ar.current_approver_role_id',
+        'app_role.name as approver_role_name',
+        'app_role.name_en as approver_role_name_en',
+        'ar.status',
+        'ar.submitted_at',
+        'ar.completed_at',
+      ])
+      .orderBy('ar.submitted_at', 'desc')
+      .orderBy('ar.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .leftJoin('users as req_user', 'req_user.id', 'ar.requester_id')
-    .leftJoin('roles as app_role', 'app_role.id', 'ar.current_approver_role_id')
-    .select([
-      'ar.id',
-      'ar.workflow_id',
-      'ar.module_code',
-      'ar.request_type',
-      'ar.entity_type',
-      'ar.entity_id',
-      'ar.branch_id',
-      'ar.requester_id',
-      'req_user.full_name as requester_name',
-      'ar.title',
-      'ar.summary',
-      'ar.current_step',
-      'ar.total_steps',
-      'ar.current_approver_user_id',
-      'ar.current_approver_role_id',
-      'app_role.name as approver_role_name',
-      'app_role.name_en as approver_role_name_en',
-      'ar.status',
-      'ar.submitted_at',
-      'ar.completed_at',
-    ])
-    .orderBy('ar.submitted_at', 'desc')
-    .orderBy('ar.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: ApprovalRequestItem[] = rows.map((row) => ({
     id: Number(row.id),

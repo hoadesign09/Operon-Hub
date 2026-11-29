@@ -91,7 +91,7 @@ export const enDictionary: Record<TranslationKey, string> = {
   'nav.item.settingsBranches': 'Branches',
   'nav.item.settingsUsersRoles': 'Users & Roles (RBAC)',
   'nav.item.settingsWorkflows': 'Approval Workflows',
-  'nav.item.settingsAuditLogs': 'Audit Logs',
+  'nav.item.settingsAuditLogs': 'Audit & Version History',
   'nav.item.hrmOrganization': 'Org Structure',
   'nav.item.hrmEmployees': 'Employees 360°',
   'nav.item.hrmContracts': 'Labor Contracts',
@@ -103,9 +103,12 @@ export const enDictionary: Record<TranslationKey, string> = {
   'nav.item.hrmOfficeAnnouncements': 'Announcements',
 
   // Shell Tooltips & Actions
-  'shell.avatarTooltip': '{name} ({role}) — Open account & personal profile',
-  'shell.avatarAria': 'Personal profile: {name}',
+  'shell.avatarTooltip': '{name} ({role}) — Open account & settings menu',
+  'shell.avatarAria': 'Account menu: {name}',
   'shell.logoutTitle': 'Sign out of current session',
+  'shell.userMenu.accountSection': 'Personal Account',
+  'shell.userMenu.systemSettingsSection': 'System Settings',
+  'shell.userMenu.changePassword': 'Change Password',
 
   // Notifications
   'notifications.aria': 'Notifications',

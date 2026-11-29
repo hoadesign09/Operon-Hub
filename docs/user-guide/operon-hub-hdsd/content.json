@@ -1,0 +1,1047 @@
+{
+  "cover": {
+    "brandTag": "OPERON HUB  •  TÀI LIỆU HƯỚNG DẪN SỬ DỤNG CHÍNH THỨC",
+    "systemName": "HỆ THỐNG CỔNG VẬN HÀNH DOANH NGHIỆP OPERON HUB",
+    "title": "TÀI LIỆU HƯỚNG DẪN SỬ DỤNG",
+    "subtitle": "Hướng dẫn vận hành chi tiết từng Module, Quy trình nghiệp vụ và Phân công theo 11 Vai trò người dùng",
+    "tagline": "Cẩm nang chuẩn doanh nghiệp dành cho người dùng cuối — Bao phủ toàn bộ các module đang hoạt động: Cổng Thông tin Nhân viên, Phê duyệt Tập trung, Dịch vụ & Đề xuất, Thanh toán & Ngân sách, Quản lý Dự án, Hành chính Nhân sự (HRM) và Quản trị Hệ thống.",
+    "version": "3.0",
+    "releaseDate": "28/11/2026",
+    "author": "Phòng Công nghệ Thông tin & Ban Vận hành Operon Hub",
+    "audience": "Toàn thể Cán bộ Nhân viên, Trưởng Bộ phận, Chuyên trách (Nhân sự, C&B, Kế toán, Hành chính, IT, PMO), Ban Giám đốc và Quản trị Hệ thống",
+    "scopeSummary": "5 nhóm module đang vận hành chính thức với đầy đủ sơ đồ quy trình, vòng đời trạng thái và hướng dẫn riêng cho 11 vai trò",
+    "confidentialNote": "Tài liệu lưu hành nội bộ — Phục vụ đào tạo chuẩn hóa vận hành và tra cứu nghiệp vụ hằng ngày trên Operon Hub."
+  },
+  "includeToc": true,
+  "headerText": "Operon Hub — Hướng dẫn Sử dụng Chi tiết theo Module, Quy trình & 11 Vai trò",
+  "footerText": "Operon Hub • Tài liệu hướng dẫn sử dụng nội bộ (Phiên bản 3.0)",
+  "sections": [
+    {
+      "heading": "Phần 1. Tổng quan Hệ thống, Quyền và Phân quyền hệ thống",
+      "tocNote": "Tất cả 11 vai trò",
+      "description": "**Operon Hub** là nền tảng quản trị vận hành tập trung giúp doanh nghiệp số hóa đồng bộ toàn bộ hoạt động hằng ngày trên một giao diện thống nhất — từ **Cổng Thông tin Nhân viên** (hồ sơ, chấm công, đơn từ, phiếu lương, tài sản), **Hệ thống Phê duyệt Tập trung**, **Dịch vụ & Đề xuất** (phòng họp, hỗ trợ IT, đề xuất nội bộ, thanh toán & quản lý ngân sách), **Quản lý Dự án**, đến **Hành chính Nhân sự (HRM)** và **Quản trị Hệ thống** đa chi nhánh.",
+      "paragraphs": [
+        "Để bảo vệ dữ liệu nội bộ và giúp mỗi cá nhân tập trung đúng vào phạm vi công việc, hệ thống áp dụng cơ chế **Quyền và Phân quyền hệ thống** gồm **11 vai trò tiêu chuẩn** kết hợp **4 cấp độ Phạm vi dữ liệu**:",
+        "• **Phạm vi Cá nhân:** Chỉ nhìn thấy và thao tác trên dữ liệu của chính mình (hồ sơ cá nhân, đơn từ mình gửi, phiếu lương đã phát hành, tài sản đang giữ, dự án mình được mời).\n• **Phạm vi Phòng ban:** Thấy thông tin nhân sự, chấm công, đơn từ, tài sản và quỹ ngân sách của phòng ban mình trực tiếp phụ trách; chỉ duyệt được phiếu phát sinh từ phòng ban của mình.\n• **Phạm vi Chi nhánh:** Vận hành toàn bộ nghiệp vụ nhân sự hoặc hành chính – tài sản trong ranh giới chi nhánh được giao (ví dụ chỉ Trụ sở chính HQ hoặc chỉ Chi nhánh TP. Hồ Chí Minh).\n• **Phạm vi Toàn công ty:** Quan sát, tổng hợp, phê duyệt và quản trị xuyên suốt tất cả các chi nhánh trên toàn doanh nghiệp."
+      ],
+      "tables": [
+        {
+          "title": "Bảng 1.1 — Quyền và Phân quyền hệ thống của 11 Vai trò trên Operon Hub",
+          "headers": ["Vai trò người dùng", "Phạm vi dữ liệu", "Các module hiển thị trên thanh menu", "Trách nhiệm nghiệp vụ chính & Ranh giới bảo mật"],
+          "colWidths": [19, 13, 25, 43],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            [
+              "1. Nhân viên",
+              "Cá nhân",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Quản lý Dự án; HRM (xem giới hạn)",
+              "Sử dụng đầy đủ Cổng Thông tin Nhân viên (hồ sơ, đơn từ, chấm công, phiếu lương, tài sản); đặt phòng họp; tạo Yêu cầu Hỗ trợ IT, Đề xuất Nội bộ, Đề nghị Thanh toán/Tạm ứng; làm việc & chấm giờ trên dự án được mời. Không xem được lương, CCCD, ngân sách hay phiếu của người khác."
+            ],
+            [
+              "2. Trưởng Bộ phận",
+              "Phòng ban",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự (Phòng ban)",
+              "Quản lý nhân sự, chấm công, đơn từ và tài sản trong phòng ban; duyệt cấp 1 tại **Hộp thư Phê duyệt** cho nghỉ phép/OT/công tác, đề xuất, thanh toán của phòng mình; theo dõi số dư ngân sách phòng ban. Bị chặn duyệt/xem phiếu của phòng ban khác và chặn tự duyệt phiếu của mình."
+            ],
+            [
+              "3. Chuyên viên Nhân sự",
+              "Chi nhánh",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự",
+              "Tạo/cập nhật hồ sơ nhân viên, hợp đồng, quá trình công tác, ca làm, lịch lễ, nhập công Excel và xuất bản bản tin nội bộ tại **đúng chi nhánh phụ trách**. Không điều chuyển sang chi nhánh ngoài phạm vi, không chốt bảng công và không chạy/duyệt bảng lương."
+            ],
+            [
+              "4. Trưởng phòng Nhân sự",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự; Quản trị (Luồng duyệt)",
+              "Toàn quyền module HRM trên mọi chi nhánh: sơ đồ tổ chức, hồ sơ nhân sự, hợp đồng, quỹ phép năm, **Chốt/Mở khóa bảng công tháng**, điều phối phòng họp, bản tin nội bộ, phê duyệt nhân sự và cấu hình **Luồng phê duyệt**. Chỉ xem đối chiếu bảng lương, không tự xác nhận chi trả lương."
+            ],
+            [
+              "5. Kế toán Lương (C&B)",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự (Công – Lương)",
+              "Đối chiếu hợp đồng, ngày công, đơn phép toàn công ty; cấu hình bảo hiểm và thuế TNCN; tạo kỳ lương, chạy tính lương, hiệu chỉnh thưởng/khấu trừ, phê duyệt & xác nhận chi trả kỳ lương để phát hành phiếu lương PDF; hỗ trợ thanh toán & quản lý ngân sách."
+            ],
+            [
+              "6. Kế toán Thanh toán",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất (Thanh toán & Ngân sách)",
+              "Kiểm soát chứng từ thanh toán/tạm ứng/hoàn ứng toàn công ty; bấm **Yêu cầu bổ sung** khi thiếu hóa đơn; phê duyệt tài chính; ghi nhận giải ngân kèm mã giao dịch và tải **Ủy nhiệm chi (UNC)**; tạo quỹ, điều chỉnh hạn mức, điều chuyển quỹ tại **Quản lý Ngân sách**."
+            ],
+            [
+              "7. Hành chính Văn phòng",
+              "Chi nhánh",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự (Tài sản, Phòng họp, Bản tin)",
+              "Quản trị kho tài sản (nhập kho, cấp phát đúng nhân sự cùng chi nhánh, in biên bản bàn giao PDF, thu hồi, bảo trì); quản lý phòng họp & điều phối lịch; xuất bản bản tin nội bộ; duyệt và thực thi đề xuất hành chính."
+            ],
+            [
+              "8. Kỹ thuật viên IT (Helpdesk)",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất (Hỗ trợ IT); HRM (Kho tài sản)",
+              "Tiếp nhận, phân công người xử lý, cập nhật tiến độ, tạm dừng SLA khi chờ phản hồi và hoàn tất toàn bộ **Yêu cầu Hỗ trợ IT**; quản trị danh mục dịch vụ IT & thời hạn cam kết (SLA); đồng quản trị kho thiết bị công nghệ."
+            ],
+            [
+              "9. Trưởng ban Quản lý Dự án (PMO)",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Quản lý Dự án (toàn quyền)",
+              "Quản trị danh mục dự án toàn công ty, khởi tạo & duyệt dự án mới, chuyển giao Quản lý dự án, kiểm soát bản đồ **Phân bổ Nguồn lực**, duyệt **Chấm giờ & Bảng công Dự án**, quản trị ngân sách/rủi ro dự án, thư viện mẫu dự án và xuất báo cáo."
+            ],
+            [
+              "10. Ban Giám đốc",
+              "Toàn công ty",
+              "Cổng Thông tin Nhân viên; Dịch vụ & Đề xuất; Hành chính Nhân sự; Quản trị (chỉ xem)",
+              "Giám sát chỉ số điều hành đa chi nhánh trên **Tổng quan Hệ thống**; phê duyệt cấp cuối các đề xuất và thanh toán giá trị cao; phê duyệt & xác nhận chi trả kỳ lương; quản trị quỹ ngân sách; phát hành thông báo toàn công ty; tra cứu nhật ký hệ thống."
+            ],
+            [
+              "11. Quản trị Hệ thống",
+              "Toàn hệ thống",
+              "Hiển thị đầy đủ 5 nhóm module (gồm toàn bộ Quản trị Hệ thống)",
+              "Toàn quyền vận hành và cấu hình nền tảng: quản trị danh mục chi nhánh, tạo/khóa tài khoản, gán vai trò theo chi nhánh, cấu hình **Quyền & Phân quyền hệ thống**, thiết lập **Luồng phê duyệt** đa cấp và giám sát **Nhật ký hệ thống**."
+            ]
+          ]
+        },
+        {
+          "title": "Bảng 1.2 — Lộ trình tra cứu nhanh theo từng Vai trò",
+          "headers": ["Vai trò của bạn", "Các phần cần đọc trọng tâm"],
+          "colWidths": [32, 68],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Nhân viên mới gia nhập", "Phần 2 (Đăng nhập) → Phần 3 (Cổng Thông tin Nhân viên) → Phần 5, 6, 7 (Dịch vụ, Đề xuất, Thanh toán) → Phần 8 (Dự án) → Mục 11.1"],
+            ["Trưởng Bộ phận", "Phần 3 → Phần 4 (Hộp thư Phê duyệt) → Phần 6 (Đề xuất) → Phần 7 (Thanh toán & Ngân sách phòng) → Phần 9 (HRM phòng ban) → Mục 11.1"],
+            ["Chuyên viên / Trưởng phòng Nhân sự", "Phần 4 (Phê duyệt) → Phần 9 (Toàn bộ module HRM) → Phần 10.2 (Luồng phê duyệt) → Mục 11.2"],
+            ["Kế toán Lương (C&B) & Kế toán Thanh toán", "Phần 4 → Phần 7 (Thanh toán, Tạm ứng, Giải ngân & Quản lý Ngân sách) → Mục 9.4 (Tính lương) → Mục 11.2 & 11.3"],
+            ["Hành chính Văn phòng & Kỹ thuật viên IT", "Phần 5 (Phòng họp & Yêu cầu Hỗ trợ IT) → Phần 6 (Thực thi đề xuất) → Mục 9.5 (Kho tài sản & Bản tin) → Mục 11.3"],
+            ["Trưởng ban Quản lý Dự án (PMO)", "Phần 4 → Phần 8 (Toàn bộ module Quản lý Dự án) → Mục 11.4"],
+            ["Ban Giám đốc & Quản trị Hệ thống", "Phần 4 → Phần 7.3 (Ngân sách) → Mục 9.4 (Duyệt lương) → Phần 10 (Quản trị Hệ thống) → Mục 11.4"]
+          ]
+        }
+      ],
+      "callout": {
+        "type": "info",
+        "title": "Yêu cầu trình duyệt & Môi trường làm việc tốt nhất",
+        "text": "Sử dụng **Google Chrome** hoặc **Microsoft Edge** phiên bản mới nhất trên máy tính có độ phân giải từ `1280×720` trở lên. Toàn bộ giao diện hỗ trợ đầy đủ **Chế độ Sáng / Chế độ Tối** và chuyển đổi song ngữ **Tiếng Việt (VI) / Tiếng Anh (EN)** tức thì."
+      }
+    },
+    {
+      "heading": "Phần 2. Truy cập Hệ thống, Bảo mật Tài khoản & Giao diện Làm việc",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò",
+        "scope": "Theo tài khoản nội bộ được cấp",
+        "menuPath": "Đăng nhập Hệ thống → Tổng quan Hệ thống"
+      },
+      "description": "Hướng dẫn quy trình tiếp nhận tài khoản, đăng nhập an toàn, đổi mật khẩu định kỳ và sử dụng thành thạo bố cục giao diện hai tầng của Operon Hub.",
+      "processFlow": {
+        "title": "Quy trình Cấp phát, Đăng nhập & Bảo mật Tài khoản",
+        "steps": [
+          { "stage": "Bước 1", "actor": "Nhân sự / Quản trị", "action": "Tạo hồ sơ & tự cấp tài khoản theo đúng vai trò, chi nhánh" },
+          { "stage": "Bước 2", "actor": "Người dùng", "action": "Đăng nhập bằng **Email công việc** và mật khẩu tạm" },
+          { "stage": "Bước 3", "actor": "Người dùng", "action": "Vào **Hồ sơ của tôi** → bấm **Đổi mật khẩu** cá nhân" },
+          { "stage": "Bước 4", "actor": "Hệ thống", "action": "Tự thu hồi các phiên cũ & mở đúng menu theo vai trò" }
+        ],
+        "branches": [
+          "**Quên mật khẩu hoặc sai quá nhiều lần:** Liên hệ **IT Helpdesk / Quản trị Hệ thống** để đặt lại mật khẩu tạm.",
+          "**Nhân sự nghỉ việc:** Khi Phòng Nhân sự chuyển trạng thái hồ sơ sang *Đã nghỉ việc*, tài khoản đăng nhập sẽ **tự động bị khóa** và đăng xuất khỏi mọi thiết bị ngay lập tức."
+        ]
+      },
+      "steps": [
+        {
+          "title": "2.1. Các bước Đăng nhập Hệ thống",
+          "roles": "Tất cả 11 vai trò",
+          "numbered": true,
+          "details": [
+            "Truy cập đường dẫn nội bộ của **Operon Hub** trên trình duyệt Chrome hoặc Edge để mở màn hình **Đăng nhập hệ thống**.",
+            "Nhập **Email công việc** và **Mật khẩu** được cấp. Có thể bấm biểu tượng con mắt để kiểm tra chính xác ký tự trước khi gửi.",
+            "Bấm nút **Đăng nhập Hệ thống**. Hệ thống xác thực tài khoản và đưa bạn thẳng vào **Tổng quan Hệ thống**."
+          ],
+          "fieldTable": {
+            "headers": ["Trường thông tin", "Bắt buộc", "Quy tắc nhập & Ví dụ"],
+            "colWidths": [24, 14, 62],
+            "rows": [
+              ["Email công việc", "Có (*)", "Nhập đúng địa chỉ email doanh nghiệp đã được gán tài khoản. VD: **nguyen.van.an@operonhub.local**."],
+              ["Mật khẩu", "Có (*)", "Phân biệt chữ hoa/thường. Khi đổi mật khẩu mới cần tối thiểu **8 ký tự** (khuyến nghị gồm chữ hoa, chữ thường, số và ký tự đặc biệt)."]
+            ]
+          },
+          "image": "screenshots/01-dang-nhap.png",
+          "caption": "Hình 1: Màn hình Đăng nhập Hệ thống Operon Hub",
+          "expectedResult": "Trình duyệt mở ra trang **Tổng quan Hệ thống** với lời chào kèm họ tên, mã nhân viên, chức danh và danh sách module đúng với vai trò của bạn."
+        },
+        {
+          "title": "2.2. Bố cục Giao diện chính & Các tiện ích trên Thanh đầu trang",
+          "roles": "Tất cả 11 vai trò",
+          "details": [
+            "**Thanh điều hướng bên trái (2 tầng):** Gom toàn bộ tính năng thành 5 nhóm module đang hoạt động gồm **Cổng Thông tin Nhân viên**, **Dịch vụ & Đề xuất**, **Quản lý Dự án**, **Hành chính Nhân sự** và **Quản trị Hệ thống** (chỉ hiển thị với vai trò có thẩm quyền). Nhóm **Quan hệ Khách hàng (CRM)** hiện gắn nhãn *Sắp ra mắt* cho giai đoạn mở rộng kế tiếp. Thẻ tên ở góc dưới bên trái giúp mở nhanh **Hồ sơ của tôi**.",
+            "**Thanh đầu trang (Topbar):** Gồm đường dẫn vị trí màn hình đang mở, bộ chọn **Chi nhánh** (dành cho vai trò phạm vi toàn công ty để xem tổng hợp *Tất cả chi nhánh* hoặc lọc riêng *Trụ sở chính (HQ)* / *Chi nhánh TP. Hồ Chí Minh*), nút chuyển giao diện (**Chế độ Sáng / Chế độ Tối / Theo hệ thống**), nút chuyển ngôn ngữ (**VI / EN**), biểu tượng chuông **Thông báo** và nút **Đăng xuất**.",
+            "**Khu vực làm việc chính:** Tự động mở rộng hết bề ngang màn hình; các thẻ chỉ số, biểu đồ và bảng danh sách đều có bộ lọc theo tháng/năm, trạng thái và nút **Làm mới**."
+          ],
+          "image": "screenshots/06-tong-quan-dieu-hanh.png",
+          "caption": "Hình 2: Màn hình Tổng quan Hệ thống (góc nhìn Điều hành / Quản trị với đầy đủ 5 nhóm module và chỉ số vận hành)",
+          "expectedResult": "Người dùng điều hướng mượt mà giữa mọi module chỉ bằng 1–2 cú nhấp chuột, nhận cảnh báo tức thời qua chuông **Thông báo** và tùy biến giao diện Sáng/Tối hoặc ngôn ngữ VI/EN theo sở thích."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 3. Module Cổng Thông tin Nhân viên",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò (từ Nhân viên đến Ban Giám đốc)",
+        "scope": "Cá nhân (dữ liệu riêng của người đang đăng nhập)",
+        "menuPath": "Cổng Thông tin Nhân viên → Tổng quan / Hồ sơ / Công việc / Đơn từ / Chấm công / Phiếu lương / Tài sản của tôi"
+      },
+      "description": "**Cổng Thông tin Nhân viên** là không gian làm việc cá nhân bắt buộc dành cho mọi nhân sự trong công ty. Toàn bộ nhu cầu cá nhân — từ tra cứu hồ sơ, tự cập nhật tài khoản ngân hàng nhận lương, chấm công hằng ngày, gửi đơn xin nghỉ phép/OT/công tác đến tải phiếu lương PDF và kiểm tra thiết bị đang sử dụng — đều thực hiện trực tuyến tại đây.",
+      "tables": [
+        {
+          "title": "Bảng 3.1 — Phân vai tương tác trên Module Cổng Thông tin Nhân viên",
+          "headers": ["Vai trò", "Quyền thao tác trong Module", "Giới hạn bảo mật"],
+          "colWidths": [24, 46, 30],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Tất cả 11 Vai trò (Góc nhìn cá nhân)", "Xem hồ sơ công việc, tự sửa SĐT/email cá nhân/địa chỉ/tài khoản ngân hàng; đổi mật khẩu; chấm công Check-in/Check-out; tạo/sửa nháp/gửi/hủy đơn nghỉ phép, OT, công tác; xem & tải PDF phiếu lương đã phát hành; xem công việc & tài sản được giao.", "Tuyệt đối không thấy dữ liệu cá nhân, phiếu lương hoặc giấy tờ tùy thân của đồng nghiệp."],
+            ["Trưởng Bộ phận / Quản lý trực tiếp", "Nhận thông báo và duyệt đơn nghỉ phép, tăng ca (OT), công tác do nhân viên thuộc phòng ban gửi lên thông qua **Hộp thư Phê duyệt**.", "Không thể tự duyệt đơn do chính mình tạo."],
+            ["Phòng Nhân sự & Kế toán Lương (C&B)", "Cập nhật khối thông tin công việc (chức danh, quản lý trực tiếp, hợp đồng, quỹ phép năm), chốt bảng công và phát hành phiếu lương chính thức về cổng nhân viên.", "Phiếu lương ở trạng thái Nháp sẽ không hiển thị cho nhân viên cho tới khi được phát hành."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "3.1. Theo dõi Tổng quan cá nhân đầu ngày",
+          "roles": "Tất cả 11 vai trò",
+          "details": [
+            "Ngay khi đăng nhập vào **Tổng quan Hệ thống**, dải **Cổng Thông tin Nhân viên** hiển thị 4 chỉ số thiết yếu: **Phép năm còn lại**, **Chấm công hôm nay** (giờ vào làm hoặc trạng thái chưa chấm công), **Tài sản đang giữ** và **Thông báo chưa đọc**.",
+            "Bên dưới là các bảng cập nhật nhanh gồm **Hộp thư Phê duyệt** (nếu tài khoản có quyền duyệt), **Bản tin Nội bộ mới nhất** (ưu tiên các tin được ghim từ Ban Giám đốc/Nhân sự) và **Công việc dự án của tôi**."
+          ],
+          "image": "screenshots/02-ess-tong-quan.png",
+          "caption": "Hình 3: Giao diện Tổng quan Hệ thống của Nhân viên với dải Cổng Thông tin Nhân viên và Bản tin nội bộ",
+          "expectedResult": "Nhân viên nắm ngay tình trạng phép năm, chấm công, thông báo công ty và đầu việc ưu tiên chỉ trong 10 giây đầu ngày."
+        },
+        {
+          "title": "3.2. Hồ sơ của tôi — Tự cập nhật thông tin, Đổi mật khẩu & Tra cứu Hợp đồng",
+          "roles": "Tất cả 11 vai trò",
+          "numbered": true,
+          "details": [
+            "Tại thanh menu trái nhóm **Cổng Thông tin Nhân viên**, chọn **Hồ sơ của tôi** (hoặc bấm vào thẻ tên của bạn ở góc dưới bên trái).",
+            "Kiểm tra khối **Thông tin công việc (Chỉ xem)**: mã nhân viên, phòng ban, chức danh, người quản lý trực tiếp, ngày nhận việc và số người phụ thuộc giảm trừ gia cảnh. Nếu phát hiện sai lệch, báo Phòng Nhân sự điều chỉnh.",
+            "Tại khối **Thông tin liên hệ & Ngân hàng nhận lương**, cập nhật **Số điện thoại**, **Email cá nhân**, **Ngân hàng nhận lương**, **Số tài khoản ngân hàng** hoặc **Địa chỉ hiện tại**, sau đó bấm **Cập nhật thông tin**.",
+            "Để đổi mật khẩu, bấm **Đổi mật khẩu** ở góc trên bên phải thẻ hồ sơ → nhập mật khẩu hiện tại, mật khẩu mới (≥ 8 ký tự), nhập lại xác nhận → bấm **Cập nhật mật khẩu**.",
+            "Cuộn xuống dưới để xem **Hợp đồng lao động của tôi**, **Quá trình công tác** và **Tài liệu hồ sơ của tôi** (CCCD, bằng cấp — có nút tải về an toàn)."
+          ],
+          "fieldTable": {
+            "headers": ["Khối thông tin trên Hồ sơ", "Nhân viên tự sửa?", "Lưu ý quan trọng"],
+            "colWidths": [30, 18, 52],
+            "rows": [
+              ["Thông tin công việc & Quản lý trực tiếp", "Chỉ xem", "Ảnh hưởng trực tiếp tới luồng duyệt đơn từ và tính lương; chỉ Phòng Nhân sự được điều chỉnh."],
+              ["Liên hệ & Tài khoản ngân hàng nhận lương", "Được tự sửa", "Mọi thay đổi đều được ghi vào Nhật ký hệ thống. Nên kiểm tra kỹ trước ngày 25 hằng tháng."],
+              ["Hợp đồng lao động & Tài liệu (CCCD)", "Chỉ xem / Tải về", "Chỉ chính chủ và Phòng Nhân sự được xem; các vai trò khác bị chặn truy cập hoàn toàn."]
+            ]
+          },
+          "image": "screenshots/03-ess-ho-so.png",
+          "caption": "Hình 4: Màn hình Hồ sơ của tôi — cập nhật liên hệ, đổi mật khẩu và tra cứu hợp đồng cá nhân",
+          "expectedResult": "Thông tin liên hệ/ngân hàng được lưu thành công ngay lập tức; sau khi đổi mật khẩu, mọi phiên cũ trên thiết bị khác tự động thoát."
+        },
+        {
+          "title": "3.3. Quy trình Đơn từ của tôi (Nghỉ phép, Tăng ca OT, Công tác) & Quỹ phép năm",
+          "roles": "Tất cả 11 vai trò (Người gửi) • Trưởng Bộ phận / Trưởng phòng Nhân sự (Người duyệt)",
+          "processFlow": {
+            "title": "Quy trình Xử lý Đơn Nghỉ phép, Tăng ca (OT) & Công tác",
+            "steps": [
+              { "stage": "1. Tạo nháp", "actor": "Nhân viên", "action": "Chọn loại đơn, thời gian, lý do → **Lưu nháp** hoặc **Gửi duyệt**" },
+              { "stage": "2. Duyệt Cấp 1", "actor": "Quản lý trực tiếp", "action": "Kiểm tra bàn giao & lịch phòng ban → **Phê duyệt**" },
+              { "stage": "3. Duyệt Cấp 2", "actor": "Trưởng phòng NS", "action": "Áp dụng tự động nếu nghỉ dài ngày theo điều kiện luồng duyệt" },
+              { "stage": "4. Hoàn tất", "actor": "Hệ thống", "action": "Tự trừ **Quỹ phép năm** & đồng bộ sang **Bảng công tháng**" }
+            ],
+            "branches": [
+              "**Chỉnh sửa / Xóa / Hủy đơn:** Chỉ thực hiện khi đơn ở trạng thái *Bản nháp* hoặc chưa hoàn tất duyệt.",
+              "**Bị từ chối:** Người duyệt bắt buộc ghi lý do; hệ thống tự động hoàn trả ngày phép tạm giữ và gửi thông báo để nhân viên điều chỉnh."
+            ]
+          },
+          "numbered": true,
+          "details": [
+            "Chọn **Cổng Thông tin Nhân viên** → **Đơn từ của tôi**. Kiểm tra số ngày phép khả dụng tại khung **Quỹ phép cá nhân** theo năm đang chọn.",
+            "Chọn một trong 3 tab: **Đơn nghỉ phép**, **Đơn Tăng ca (OT)** hoặc **Đơn Công tác**, sau đó bấm nút **Tạo đơn nghỉ phép** (hoặc nút tạo tương ứng).",
+            "Điền đầy đủ loại phép, ngày bắt đầu – ngày kết thúc (hoặc khung giờ OT/lịch trình công tác) và lý do, sau đó bấm **Lưu nháp** hoặc **Gửi duyệt**.",
+            "Trên danh sách đơn, dùng các nút **Gửi duyệt**, **Chỉnh sửa**, **Hủy đơn** hoặc **Xóa đơn** đối với phiếu nháp; theo dõi trạng thái từng cấp duyệt trực tiếp trên bảng."
+          ],
+          "fieldTable": {
+            "headers": ["Trạng thái đơn từ", "Ý nghĩa nghiệp vụ", "Thao tác người gửi có thể làm"],
+            "colWidths": [22, 46, 32],
+            "rows": [
+              ["Bản nháp", "Đơn mới lưu tạm trên máy chủ, chưa chuyển cho cấp trên.", "Gửi duyệt, Chỉnh sửa, Hủy đơn hoặc Xóa đơn."],
+              ["Chờ duyệt", "Đang nằm trong Hộp thư Phê duyệt của Quản lý trực tiếp hoặc Phòng Nhân sự.", "Theo dõi lịch sử duyệt; liên hệ người duyệt nếu cần điều chỉnh."],
+              ["Đã duyệt", "Đã hoàn tất mọi cấp duyệt; tự động đồng bộ vào quỹ phép và bảng công.", "Chỉ xem làm căn cứ đối chiếu công cuối tháng."],
+              ["Từ chối / Đã hủy", "Đơn không được chấp thuận hoặc đã hủy bỏ; không tính vào bảng công.", "Xem lý do từ chối và tạo đơn mới nếu cần."]
+            ]
+          },
+          "image": "screenshots/04-ess-don-tu.png",
+          "caption": "Hình 5: Màn hình Đơn từ & Quỹ phép của tôi với 3 nhóm đơn và thao tác gửi duyệt nhanh",
+          "expectedResult": "Đơn sau khi bấm **Gửi duyệt** chuyển ngay vào hộp thư của Quản lý trực tiếp và gửi chuông thông báo tự động."
+        },
+        {
+          "title": "3.4. Chấm công của tôi, Phiếu lương của tôi (PDF), Công việc & Tài sản của tôi",
+          "roles": "Tất cả 11 vai trò",
+          "details": [
+            "**Chấm công của tôi:** Mở **Cổng Thông tin Nhân viên** → **Chấm công của tôi** để bấm **Check-in** đầu ca và **Check-out** cuối ca trực tuyến; tra cứu lịch sử chấm công, số phút đi muộn/về sớm theo từng tháng. Nếu quên chấm công hoặc đi gặp khách hàng, thông báo Phòng Nhân sự bổ sung trước ngày chốt công.",
+            "**Phiếu lương của tôi:** Mở **Cổng Thông tin Nhân viên** → **Phiếu lương của tôi**, chọn năm cần tra cứu. Xem 4 thẻ tổng hợp thu nhập (**Số kỳ lương đã nhận**, **Tổng Thu nhập Gross**, **Tổng Thuế TNCN đã khấu trừ**, **Tổng Thực lĩnh Net**). Bấm **Xem chi tiết** để kiểm tra từng khoản lương/phụ cấp/BHXH/thuế hoặc bấm **Tải PDF** để lưu phiếu lương cá nhân chuẩn khổ A4.",
+            "**Công việc của tôi:** Tổng hợp toàn bộ công việc được giao cho bạn từ tất cả các dự án, kèm hạn hoàn thành và nút mở thẳng vào thẻ việc để cập nhật tiến độ hoặc bấm giờ làm việc.",
+            "**Tài sản của tôi:** Liệt kê toàn bộ laptop, màn hình, thiết bị văn phòng đang bàn giao cho bạn kèm mã tài sản, ngày nhận và tình trạng thiết bị."
+          ],
+          "image": "screenshots/05-ess-phieu-luong.png",
+          "caption": "Hình 6: Màn hình Phiếu lương của tôi — tổng hợp thu nhập theo năm, xem chi tiết và tải tệp PDF chuẩn A4",
+          "expectedResult": "Nhân viên tự kiểm tra được bảng công, phiếu lương và danh mục thiết bị minh bạch mà không cần chờ bộ phận Nhân sự/Kế toán gửi email thủ công."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 4. Module Hộp thư Phê duyệt Tập trung",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Trưởng Bộ phận, Trưởng phòng Nhân sự, Kế toán Thanh toán, Hành chính Văn phòng, IT, PMO, Ban Giám đốc, Quản trị",
+        "scope": "Theo luồng duyệt đa cấp & Phạm vi phòng ban / chi nhánh",
+        "menuPath": "Cổng Thông tin Nhân viên → Hộp thư Phê duyệt"
+      },
+      "description": "**Hộp thư Phê duyệt** là trung tâm ra quyết định thống nhất của toàn hệ thống. Thay vì phải mở từng module riêng lẻ, cấp quản lý và bộ phận chuyên trách xử lý toàn bộ phiếu đang chờ mình (Nghỉ phép/OT/Công tác, Yêu cầu Hỗ trợ IT cần duyệt, Đề xuất Nội bộ, Đề nghị Thanh toán/Tạm ứng và Hồ sơ Khởi tạo Dự án) tại một màn hình duy nhất.",
+      "processFlow": {
+        "title": "Quy trình Vận hành Hệ thống Phê duyệt Tập trung Đa cấp",
+        "steps": [
+          { "stage": "1. Gửi duyệt", "actor": "Người tạo phiếu", "action": "Gửi phiếu từ bất kỳ module nào (HRM, IT, Đề xuất, Thanh toán, Dự án)" },
+          { "stage": "2. Định tuyến", "actor": "Hệ thống", "action": "Tự áp **Luồng phê duyệt** theo loại phiếu, số ngày hoặc hạn mức tiền" },
+          { "stage": "3. Duyệt Cấp 1", "actor": "Quản lý trực tiếp", "action": "Nhận chuông báo → mở **Hộp thư Phê duyệt** → kiểm tra & **Phê duyệt**" },
+          { "stage": "4. Duyệt Cấp 2+", "actor": "Chuyên trách / BGĐ", "action": "Nhân sự / Kế toán / IT / PMO / Ban Giám đốc duyệt các bước tiếp theo" },
+          { "stage": "5. Hoàn tất", "actor": "Hệ thống", "action": "Khóa chỉnh sửa hồ sơ & kích hoạt bước thực thi / giải ngân / tính công" }
+        ],
+        "branches": [
+          "**Chặn tự duyệt tuyệt đối:** Hệ thống tự động khóa quyền duyệt đối với phiếu do chính người đang đăng nhập tạo ra, kể cả với tài khoản quản lý.",
+          "**Từ chối phiếu:** Người duyệt bắt buộc nhập lý do rõ ràng; luồng duyệt dừng ngay tại bước hiện tại và gửi thông báo về người tạo.",
+          "**Yêu cầu bổ sung (riêng module Thanh toán):** Kế toán có thể trả phiếu về trạng thái *Yêu cầu bổ sung* để người tạo đính kèm thêm hóa đơn mà không phải lập phiếu mới từ đầu."
+        ]
+      },
+      "tables": [
+        {
+          "title": "Bảng 4.1 — Thẩm quyền Phê duyệt của từng Vai trò tại Hộp thư Phê duyệt",
+          "headers": ["Vai trò", "Loại phiếu thường tiếp nhận duyệt", "Phạm vi kiểm soát"],
+          "colWidths": [24, 46, 30],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Trưởng Bộ phận", "Đơn nghỉ phép, tăng ca (OT), công tác; Đề xuất nội bộ cấp 1; Đề nghị thanh toán/tạm ứng cấp 1; Yêu cầu IT cấp phần cứng/phần mềm của nhân viên trong phòng.", "Chỉ thấy và duyệt phiếu của **nhân sự thuộc phòng ban mình**."],
+            ["Trưởng phòng Nhân sự", "Đơn nghỉ phép dài ngày (cấp 2), các đề xuất liên quan tuyển dụng/đào tạo/nhân sự.", "Toàn công ty."],
+            ["Kế toán Thanh toán / C&B", "Bước kiểm soát tài chính của **Đề nghị Thanh toán, Tạm ứng, Hoàn ứng**.", "Toàn công ty (trước bước Ban Giám đốc hoặc giải ngân)."],
+            ["Hành chính Văn phòng / IT / PMO", "Đề xuất mua sắm hành chính (Hành chính); Yêu cầu IT cần duyệt kỹ thuật (IT); Hồ sơ khởi tạo/điều chỉnh ngân sách dự án (PMO).", "Theo đúng chi nhánh hoặc chuyên môn phụ trách."],
+            ["Ban Giám đốc", "Phê duyệt cấp cuối cho Đề xuất Nội bộ và Đề nghị Thanh toán vượt hạn mức giá trị cao, cùng các phê duyệt chiến lược.", "Toàn công ty."],
+            ["Nhân viên / Chuyên viên NS", "Không duyệt phiếu người khác; sử dụng tab **Đơn tôi đã gửi** để theo dõi tiến độ các phiếu của chính mình.", "Cá nhân."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "4.1. Thao tác kiểm tra và phê duyệt tại tab Chờ tôi duyệt",
+          "roles": "Các vai trò có quyền phê duyệt",
+          "numbered": true,
+          "details": [
+            "Chọn **Cổng Thông tin Nhân viên** → **Hộp thư Phê duyệt**. Hệ thống mặc định mở tab **Chờ tôi duyệt** kèm tổng số phiếu đang chờ bạn xử lý.",
+            "Xem nhanh mã phiếu, loại nghiệp vụ, người gửi, tiến độ (VD: **Bước 1/2**) và thời gian gửi. Bấm nút **Xem & Xử lý** để mở toàn bộ chi tiết phiếu.",
+            "Kiểm tra nội dung, bảng kê chi tiết, tệp chứng từ đính kèm và lịch sử duyệt các bước trước. Trao đổi thêm ở khung bình luận nếu cần làm rõ thông tin (khi phiếu đang ở trạng thái *Chờ duyệt*).",
+            "Bấm **Phê duyệt** (có thể kèm ghi chú) để chuyển phiếu sang bước tiếp theo; hoặc bấm **Từ chối** và nhập đầy đủ lý do để hoàn trả phiếu."
+          ],
+          "image": "screenshots/07-hop-thu-phe-duyet.png",
+          "caption": "Hình 7: Hộp thư Phê duyệt tập trung — hiển thị rõ từng loại phiếu, tiến độ bước duyệt và nút Xem & Xử lý",
+          "expectedResult": "Quyết định duyệt/từ chối được ghi nhận ngay lập tức kèm dấu thời gian và tên người duyệt, gửi chuông thông báo cho người gửi và tự động chuyển tới cấp duyệt kế tiếp."
+        },
+        {
+          "title": "4.2. Theo dõi tiến độ tại tab Đơn tôi đã gửi",
+          "roles": "Tất cả 11 vai trò",
+          "details": [
+            "Chuyển sang tab **Đơn tôi đã gửi** để kiểm tra toàn bộ phiếu bạn đã trình duyệt từ mọi module.",
+            "Xem chính xác phiếu đang dừng ở bước nào, thuộc vai trò hay người duyệt nào để chủ động phối hợp khi cần gấp."
+          ],
+          "callout": {
+            "type": "warning",
+            "title": "Quy tắc bảo toàn hồ sơ sau khi phê duyệt",
+            "text": "Ngay khi phiếu chuyển sang trạng thái **Đã duyệt** hoặc **Từ chối**, hệ thống sẽ **khóa chức năng bình luận mới và khóa tải thêm tệp đính kèm** để đảm bảo tính minh bạch, không thể chỉnh sửa hồ sơ sau khi cấp trên đã ký duyệt."
+          }
+        }
+      ]
+    },
+    {
+      "heading": "Phần 5. Module Dịch vụ & Đề xuất — Trung tâm Dịch vụ, Phòng họp & Hỗ trợ IT",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò (Sử dụng dịch vụ) • Hành chính Văn phòng, Trưởng phòng Nhân sự, Kỹ thuật viên IT, Quản trị (Vận hành)",
+        "scope": "Cá nhân / Chi nhánh (Phòng họp) / Toàn công ty (Hỗ trợ IT)",
+        "menuPath": "Dịch vụ & Đề xuất → Trung tâm Dịch vụ / Đặt phòng họp / Yêu cầu Hỗ trợ IT"
+      },
+      "description": "Nhóm **Dịch vụ & Đề xuất** là cổng một cửa kết nối nhân viên với các bộ phận vận hành nội bộ. Phần này trình bày chi tiết **Trung tâm Dịch vụ**, **Đặt phòng họp** và **Yêu cầu Hỗ trợ IT**; hai module nghiệp vụ chuyên sâu là **Đề xuất Nội bộ** và **Thanh toán & Ngân sách** được trình bày riêng ở Phần 6 và Phần 7.",
+      "steps": [
+        {
+          "title": "5.1. Trung tâm Dịch vụ Nhân viên — Điểm truy cập một cửa",
+          "roles": "Tất cả 11 vai trò",
+          "details": [
+            "Chọn **Dịch vụ & Đề xuất** → **Trung tâm Dịch vụ**. Màn hình hiển thị các thẻ dịch vụ đang hoạt động đúng theo quyền của tài khoản hiện tại (**Đặt phòng họp**, **Đơn nghỉ phép, OT & Công tác**, **Hộp thư Phê duyệt tập trung**, **Yêu cầu Hỗ trợ IT**, **Đề xuất Nội bộ**, **Thanh toán & Ngân sách**).",
+            "Sử dụng ô tìm kiếm ở đầu trang để lọc nhanh dịch vụ theo từ khóa (VD: *phòng họp*, *IT*, *thanh toán*). Dịch vụ **Đặt xe Công tác** hiện ở mục *Dịch vụ sắp triển khai* và sẽ mở chính thức ở giai đoạn tiếp theo."
+          ],
+          "image": "screenshots/08-trung-tam-dich-vu.png",
+          "caption": "Hình 8: Màn hình Trung tâm Dịch vụ Nhân viên — điểm truy cập nhanh toàn bộ tiện ích nội bộ",
+          "expectedResult": "Người dùng tìm đúng dịch vụ cần thao tác chỉ với một cú nhấp chuột, không cần ghi nhớ vị trí từng menu."
+        },
+        {
+          "title": "5.2. Module Đặt phòng họp — Quy trình Đặt lịch & Điều phối",
+          "roles": "Tất cả 11 vai trò (Đặt phòng) • Hành chính Văn phòng, Trưởng phòng Nhân sự, Quản trị (Quản trị phòng & điều phối)",
+          "processFlow": {
+            "title": "Quy trình Đặt và Điều phối Phòng họp",
+            "steps": [
+              { "stage": "1. Tra cứu trống", "actor": "Người đặt phòng", "action": "Xem **Lịch phòng họp** & tiện ích phòng tại **Danh mục phòng**" },
+              { "stage": "2. Đặt lịch", "actor": "Người đặt phòng", "action": "Bấm **Đặt phòng họp**, chọn phòng, giờ họp, số người → **Lưu**" },
+              { "stage": "3. Kiểm tra trùng", "actor": "Hệ thống", "action": "Tự động kiểm tra chống trùng lịch theo từng phòng & khung giờ" },
+              { "stage": "4. Điều phối / Hủy", "actor": "Người đặt / Hành chính", "action": "Cập nhật tại **Lịch họp của tôi** hoặc Hành chính điều phối khi đột xuất" }
+            ],
+            "branches": [
+              "**Trùng giờ họp:** Hệ thống chặn lưu và thông báo khung giờ đã có người đặt để bạn chọn phòng hoặc khung giờ khác.",
+              "**Quản trị phòng họp:** Chỉ **Hành chính Văn phòng**, **Trưởng phòng Nhân sự** và **Quản trị Hệ thống** có nút **Thêm phòng họp**, chỉnh sửa sức chứa/thiết bị hoặc hủy lịch của người khác khi có lịch ưu tiên từ Ban Giám đốc."
+            ]
+          },
+          "numbered": true,
+          "details": [
+            "Chọn **Dịch vụ & Đề xuất** → **Đặt phòng họp**. Quan sát 3 tab: **Lịch phòng họp** (xem theo danh sách/lịch), **Danh mục phòng** (sức chứa, máy chiếu, TV, thiết bị họp trực tuyến) và **Lịch họp của tôi**.",
+            "Bấm nút **Đặt phòng họp**, chọn phòng theo chi nhánh, ngày họp, giờ bắt đầu – giờ kết thúc, nhập tiêu đề cuộc họp và ghi chú chuẩn bị (VD: cần cáp HDMI, nước uống) rồi bấm **Lưu**.",
+            "Khi hủy họp, vào tab **Lịch họp của tôi** để bấm **Hủy lịch** nhằm trả phòng trống cho đồng nghiệp sử dụng."
+          ],
+          "image": "screenshots/09-dat-phong-hop.png",
+          "caption": "Hình 9: Màn hình Quản lý & Đặt Phòng họp — theo dõi trạng thái phòng và lịch họp theo thời gian thực",
+          "expectedResult": "Cuộc họp mới hiển thị ngay trên **Lịch phòng họp**, trên **Lịch họp của tôi** và trong mục *Lịch phòng họp sắp tới* ở Trang chủ."
+        },
+        {
+          "title": "5.3. Module Yêu cầu Hỗ trợ IT — Quy trình Xử lý 2 Nhánh, SLA & Nghiệm thu",
+          "roles": "Tất cả 11 vai trò (Gửi & nghiệm thu) • Trưởng BP (Duyệt cấp phần cứng/phần mềm) • Kỹ thuật viên IT, Hành chính, Quản trị (Xử lý & Quản trị danh mục)",
+          "processFlow": {
+            "title": "Quy trình Xử lý Yêu cầu Hỗ trợ IT (2 Nhánh Tự động theo Danh mục)",
+            "steps": [
+              { "stage": "1. Gửi yêu cầu", "actor": "Người dùng", "action": "Bấm **Tạo yêu cầu IT**, chọn danh mục, mức độ ưu tiên, mô tả & ảnh lỗi" },
+              { "stage": "2. Phân luồng", "actor": "Hệ thống", "action": "**Nhánh A (Sự cố thường):** Vào thẳng hàng đợi IT\n**Nhánh B (Phần cứng / Phần mềm / Quyền):** Chuyển qua **Phê duyệt**" },
+              { "stage": "3. Tiếp nhận & Xử lý", "actor": "Kỹ thuật viên IT", "action": "Nhận phiếu / Phân công → xử lý theo hạn cam kết (SLA) → trao đổi & đính kèm kết quả" },
+              { "stage": "4. Đã xử lý", "actor": "Kỹ thuật viên IT", "action": "Cập nhật giải pháp & chuyển trạng thái **Đã xử lý**" },
+              { "stage": "5. Nghiệm thu", "actor": "Người gửi", "action": "Kiểm tra kết quả thực tế → xác nhận **Đóng yêu cầu** & chấm điểm hài lòng (1–5★)" }
+            ],
+            "branches": [
+              "**Chờ người gửi (Tạm dừng SLA):** Khi IT cần thêm thông tin hoặc người dùng chưa sẵn sàng kiểm tra máy, IT chuyển sang *Chờ người gửi* để đồng hồ đếm thời hạn SLA tự động tạm dừng.",
+              "**Mở lại phiếu:** Nếu sự cố chưa được khắc phục triệt để sau khi IT báo *Đã xử lý*, người gửi có thể phản hồi để IT tiếp tục xử lý trước khi đóng."
+            ]
+          },
+          "tables": [
+            {
+              "title": "Bảng 5.1 — Phân vai & Vòng đời Trạng thái trong Module Yêu cầu Hỗ trợ IT",
+              "headers": ["Vai trò / Giai đoạn", "Hành động được phép thực hiện", "Giới hạn bảo mật"],
+              "colWidths": [24, 48, 28],
+              "firstColBold": true,
+              "fontSize": 17,
+              "rows": [
+                ["Người gửi (Mọi vai trò)", "Tạo mới yêu cầu IT, đính kèm ảnh chụp lỗi, theo dõi tiến độ xử lý, bình luận trao đổi, xác nhận đóng phiếu và chấm điểm hài lòng (CSAT).", "Chỉ thấy các phiếu do chính mình gửi (không xem phiếu của người khác)."],
+                ["Trưởng Bộ phận", "Duyệt các yêu cầu cấp phần mềm có bản quyền, quyền truy cập hoặc thiết bị mới của nhân sự trong phòng tại **Hộp thư Phê duyệt**.", "Chỉ duyệt yêu cầu phát sinh từ phòng ban của mình."],
+                ["Kỹ thuật viên IT / Hành chính / Quản trị", "Xem toàn bộ danh sách phiếu; nhận xử lý hoặc phân công kỹ thuật viên; cập nhật trạng thái (*Đang xử lý*, *Chờ người gửi*, *Đã xử lý*); theo dõi cảnh báo quá hạn SLA; quản trị danh mục IT & xuất báo cáo Excel/PDF.", "Chỉ vai trò quản lý IT mới nhìn thấy danh sách kỹ thuật viên để phân công."]
+              ]
+            }
+          ],
+          "numbered": true,
+          "details": [
+            "**Gửi yêu cầu mới (Mọi nhân viên):** Vào **Dịch vụ & Đề xuất** → **Yêu cầu Hỗ trợ IT** → bấm **Tạo yêu cầu IT**. Chọn danh mục hỗ trợ, nhập tiêu đề rõ ràng, chọn mức ưu tiên (*Thấp / Trung bình / Cao / Khẩn cấp*), mô tả hiện tượng kèm ảnh chụp màn hình rồi bấm **Gửi yêu cầu**.",
+            "**Tiếp nhận & xử lý (Kỹ thuật viên IT):** Theo dõi 5 thẻ KPI đầu trang (**Tổng số ticket**, **Đang mở / Xử lý**, **Chờ tôi phê duyệt**, **Cảnh báo / Quá hạn SLA**, **Điểm hài lòng CSAT**). Lọc các phiếu sắp quá hạn để ưu tiên xử lý, phân công kỹ thuật viên, cập nhật tiến độ và chuyển sang **Đã xử lý** khi xong.",
+            "**Nghiệm thu & Báo cáo:** Người gửi mở phiếu đã xử lý, xác nhận hài lòng và đóng phiếu. Cấp quản lý IT bấm **Xuất Excel** hoặc mở chi tiết phiếu để in biên bản xử lý PDF."
+          ],
+          "image": "screenshots/10-yeu-cau-it.png",
+          "caption": "Hình 10: Màn hình Yêu cầu Hỗ trợ IT — giám sát tổng số phiếu, cảnh báo thời hạn SLA và điểm hài lòng CSAT",
+          "expectedResult": "Mọi sự cố kỹ thuật và yêu cầu cấp quyền đều có mã theo dõi rõ ràng, cam kết thời gian minh bạch và lưu vết đầy đủ phục vụ đánh giá chất lượng dịch vụ IT."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 6. Module Đề xuất Nội bộ (Tờ trình, Dự toán & Thực thi)",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò (Tạo & gửi) • Trưởng BP, Ban Giám đốc, Trưởng phòng NS, Hành chính, PMO (Duyệt & Quản lý thực thi)",
+        "scope": "Cá nhân (người tạo) / Phòng ban (Trưởng BP) / Toàn công ty (Quản lý & BGĐ)",
+        "menuPath": "Dịch vụ & Đề xuất → Đề xuất Nội bộ"
+      },
+      "description": "**Module Đề xuất Nội bộ** thay thế hoàn toàn tờ trình giấy cho mọi nhu cầu mua sắm thiết bị/văn phòng phẩm, tổ chức sự kiện, đào tạo, hợp tác đối tác hoặc cải tiến quy trình — kèm bảng dự toán chi tiết từng hạng mục và tự động nối tiếp sang bước Thanh toán sau khi được duyệt.",
+      "processFlow": {
+        "title": "Quy trình Vòng đời Đề xuất Nội bộ (Từ Tờ trình đến Thực thi & Liên kết Thanh toán)",
+        "steps": [
+          { "stage": "1. Soạn tờ trình", "actor": "Người đề xuất", "action": "Lập nội dung, bảng dự toán chi tiết, đính kèm báo giá → **Gửi duyệt**" },
+          { "stage": "2. Duyệt Cấp 1", "actor": "Quản lý trực tiếp", "action": "Thẩm định sự cần thiết & tính hợp lý nghiệp vụ của phòng ban" },
+          { "stage": "3. Duyệt Cấp cuối", "actor": "Ban Giám đốc / QL", "action": "Tự động kích hoạt khi tổng dự toán vượt ngưỡng quy định → duyệt ngân sách" },
+          { "stage": "4. Đang thực thi", "actor": "Người phụ trách", "action": "Chuyển trạng thái **Bắt đầu thực thi**, triển khai mua sắm / sự kiện" },
+          { "stage": "5. Hoàn tất", "actor": "Quản lý / Kế toán", "action": "Đánh dấu **Hoàn tất** & liên kết mã đề xuất vào **Đề nghị Thanh toán**" }
+        ],
+        "branches": [
+          "**Bảo vệ ngân sách đã duyệt:** Chỉ vai trò quản lý đề xuất mới được cập nhật mức *Ngân sách đã duyệt*; người tạo không thể tự ý tăng số tiền sau khi tờ trình đã qua phê duyệt.",
+          "**Từ chối hoặc Thu hồi:** Nếu bị từ chối ở bất kỳ cấp nào, người tạo xem lý do trong lịch sử duyệt để điều chỉnh và lập đề xuất phù hợp."
+        ]
+      },
+      "tables": [
+        {
+          "title": "Bảng 6.1 — Phân vai Chi tiết trong Module Đề xuất Nội bộ",
+          "headers": ["Vai trò", "Quyền thao tác chính", "Giới hạn cần lưu ý"],
+          "colWidths": [24, 48, 28],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Nhân viên / Chuyên viên", "Tạo tờ trình nháp, kê bảng dự toán chi tiết, đính kèm báo giá, gửi duyệt, theo dõi trạng thái và xuất tờ trình PDF của phiếu mình tạo.", "Chỉ thấy đề xuất của chính mình; không sửa được tờ trình sau khi đã gửi duyệt; không tự chỉnh ngân sách đã duyệt."],
+            ["Trưởng Bộ phận", "Xem toàn bộ đề xuất thuộc phòng ban; phê duyệt cấp 1; xuất danh sách đề xuất phòng ban ra Excel.", "Chỉ duyệt đề xuất của phòng ban mình phụ trách."],
+            ["Trưởng phòng Nhân sự / Hành chính / PMO / Ban Giám đốc", "Xem và quản trị đề xuất toàn phạm vi; phê duyệt theo hạn mức; quản trị danh mục đề xuất; cập nhật tiến độ thực thi (**Đang thực thi** → **Hoàn tất**) và ngân sách được duyệt.", "Ngân sách gắn với quỹ chỉ được trừ chính thức sau khi hoàn tất quy trình duyệt."],
+            ["Kế toán Thanh toán / C&B", "Tra cứu đề xuất đã được duyệt để đối chiếu khi nhân viên lập **Đề nghị Thanh toán** liên kết.", "Đảm bảo số tiền đề nghị thanh toán không vượt dự toán đã duyệt."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "6.1. Tạo mới Tờ trình Đề xuất, lập Dự toán & Gửi duyệt",
+          "roles": "Tất cả 11 vai trò",
+          "numbered": true,
+          "details": [
+            "Chọn **Dịch vụ & Đề xuất** → **Đề xuất Nội bộ**, bấm nút **Tạo đề xuất mới** ở góc trên bên phải.",
+            "Chọn **Danh mục đề xuất** (Mua sắm thiết bị, Văn phòng phẩm, Tổ chức sự kiện, Đào tạo, Cải tiến quy trình...), nhập **Tiêu đề**, **Nội dung giải trình**, chọn **Quỹ ngân sách** liên kết (nếu có) và kê chi tiết từng hạng mục dự toán (tên hạng mục, số lượng, đơn giá — hệ thống tự động cộng tổng).",
+            "Đính kèm tệp báo giá nhà cung cấp hoặc kế hoạch chi tiết (PDF, ảnh, Excel ≤ 10MB/tệp).",
+            "Bấm **Lưu nháp** nếu cần rà soát lại, hoặc bấm **Gửi duyệt** để chuyển vào **Hệ thống Phê duyệt Tập trung**."
+          ],
+          "fieldTable": {
+            "headers": ["Trường thông tin", "Bắt buộc", "Hướng dẫn nhập & Ví dụ"],
+            "colWidths": [24, 14, 62],
+            "rows": [
+              ["Tiêu đề đề xuất", "Có (*)", "Ghi súc tích mục đích và thời điểm. VD: *Đề xuất mua 05 màn hình 27 inch cho phòng Kỹ thuật Quý 4/2026*."],
+              ["Danh mục đề xuất", "Có (*)", "Chọn đúng danh mục để hệ thống tự áp quy trình phê duyệt và bộ phận thực thi tương ứng."],
+              ["Bảng hạng mục dự toán", "Có (nếu có chi phí)", "Kê rõ từng dòng hàng hóa/dịch vụ, đơn vị tính, số lượng và đơn giá để Ban Giám đốc dễ thẩm định."],
+              ["Tệp đính kèm (Báo giá)", "Khuyến nghị", "Nên đính kèm ít nhất 1–3 báo giá so sánh đối với đề xuất mua sắm giá trị lớn."]
+            ]
+          },
+          "image": "screenshots/11-de-xuat-noi-bo.png",
+          "caption": "Hình 11: Màn hình Quản lý Đề xuất Nội bộ — theo dõi tổng số đề xuất, trạng thái duyệt và tổng ngân sách đã duyệt",
+          "expectedResult": "Đề xuất được cấp mã tự động (VD: `PROP-2026-...`), hiển thị đúng tiến độ từng cấp duyệt; sau khi duyệt xong có thể mở chi tiết để bấm **Xuất PDF** (tờ trình có đầy đủ khung chữ ký) hoặc **Xuất Excel** danh sách tổng hợp."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 7. Module Thanh toán & Quản lý Ngân sách",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò (Lập đề nghị) • Trưởng BP (Duyệt chuyên môn) • Kế toán Thanh toán, C&B, Ban Giám đốc, Quản trị (Kiểm soát, Giải ngân & Quản trị Quỹ)",
+        "scope": "Cá nhân / Phòng ban (Trưởng BP) / Toàn công ty (Kế toán & BGĐ)",
+        "menuPath": "Dịch vụ & Đề xuất → Thanh toán & Ngân sách"
+      },
+      "description": "**Module Thanh toán & Ngân sách** quản lý khép kín toàn bộ dòng tiền chi tiêu nội bộ gồm 3 loại chứng từ chính (**Thanh toán nhà cung cấp**, **Tạm ứng** và **Hoàn ứng / Quyết toán tạm ứng**), tích hợp kiểm soát hạn mức thời gian thực với **Quỹ Ngân sách** (hỗ trợ giữ chỗ ngân sách ngay khi trình duyệt và trừ thực chi khi giải ngân).",
+      "processFlows": [
+        {
+          "title": "Quy trình A — Thanh toán Nhà cung cấp & Hoàn ứng Chi phí",
+          "steps": [
+            { "stage": "1. Lập phiếu", "actor": "Người đề nghị", "action": "Chọn loại phiếu, gắn Đề xuất/Dự án/Ngân sách, tải hóa đơn → **Gửi duyệt**" },
+            { "stage": "2. Duyệt Cấp 1", "actor": "Trưởng Bộ phận", "action": "Xác nhận khoản chi đúng mục đích nghiệp vụ của phòng ban" },
+            { "stage": "3. Kiểm soát TC", "actor": "Kế toán Thanh toán", "action": "Đối chiếu hóa đơn GTGT, hợp đồng, hạn mức quỹ → **Phê duyệt** (hoặc **Yêu cầu bổ sung**)" },
+            { "stage": "4. Duyệt Cấp cuối", "actor": "Ban Giám đốc", "action": "Duyệt các khoản chi vượt hạn mức theo quy chế tài chính" },
+            { "stage": "5. Giải ngân", "actor": "Kế toán Thanh toán", "action": "Chuyển khoản, nhập mã giao dịch, tải **Ủy nhiệm chi (UNC)** → **Đã giải ngân**" }
+          ],
+          "branches": [
+            "**Yêu cầu bổ sung chứng từ:** Khi thiếu hóa đơn đỏ hoặc sai số tài khoản, Kế toán bấm **Yêu cầu bổ sung** kèm ghi chú; người tạo bổ sung trực tiếp trên phiếu đó và bấm gửi lại mà không bị mất mã phiếu.",
+            "**Kiểm soát quỹ tự động (Chặn cứng):** Nếu quỹ ngân sách bật chế độ *Chặn cứng* và số dư khả dụng không đủ, hệ thống tự động cảnh báo và ngăn vượt ngân sách."
+          ]
+        },
+        {
+          "title": "Quy trình B — Tạm ứng & Quyết toán Hoàn ứng",
+          "steps": [
+            { "stage": "1. Đề nghị Tạm ứng", "actor": "Nhân viên", "action": "Lập phiếu **Tạm ứng** (công tác phí, mua sắm) kèm hạn hoàn ứng dự kiến" },
+            { "stage": "2. Duyệt & Chi tiền", "actor": "Quản lý → Kế toán", "action": "Phê duyệt và giải ngân; phiếu hiện tại mục **Tạm ứng chưa quyết toán**" },
+            { "stage": "3. Lập Quyết toán", "actor": "Nhân viên", "action": "Sau công tác/mua hàng, lập phiếu **Hoàn ứng / Quyết toán** gắn mã tạm ứng cũ & đính kèm toàn bộ hóa đơn thực tế" },
+            { "stage": "4. Tất toán công nợ", "actor": "Kế toán Thanh toán", "action": "Đối trừ chênh lệch (chi thêm phần thiếu hoặc xác nhận nhân viên hoàn quỹ thừa) → đóng công nợ tạm ứng" }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Bảng 7.1 — Phân vai & Bảo mật dữ liệu trong Module Thanh toán & Ngân sách",
+          "headers": ["Vai trò", "Tab Đề nghị Thanh toán & Tạm ứng", "Tab Quản lý Ngân sách"],
+          "colWidths": [22, 42, 36],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Nhân viên / Chuyên viên / IT / PMO", "Tạo, sửa nháp, gửi duyệt, bổ sung chứng từ khi Kế toán yêu cầu, theo dõi tiến độ và in PDF phiếu của chính mình. Khi chọn dự án/đề xuất liên kết, chỉ thấy những mục mình có quyền truy cập.", "Không xem được số dư quỹ ngân sách (ẩn số tiền quỹ để bảo mật tài chính nội bộ)."],
+            ["Trưởng Bộ phận", "Xem và duyệt cấp 1 toàn bộ phiếu thanh toán/tạm ứng của nhân sự trong phòng ban; xuất danh sách Excel phạm vi phòng.", "Chỉ xem được số dư và biến động của các quỹ ngân sách thuộc **phòng ban mình phụ trách**."],
+            ["Kế toán Thanh toán / Kế toán Lương (C&B)", "Kiểm soát toàn bộ phiếu toàn công ty; **Yêu cầu bổ sung**; phê duyệt tài chính; ghi nhận giải ngân, tải **Ủy nhiệm chi (UNC)**; xác nhận hoàn quỹ; quản trị **Danh mục khoản chi**; xuất bảng kê Excel.", "Toàn quyền: **+ Tạo Quỹ Ngân sách**, chỉnh sửa, tăng/giảm hạn mức, **Điều chuyển Ngân sách** giữa các quỹ, tạm khóa/đóng quỹ và **Xuất Excel Ngân sách**."],
+            ["Ban Giám đốc / Quản trị Hệ thống", "Xem tổng thể dòng chi toàn công ty; phê duyệt cấp cuối khoản chi giá trị cao; xuất báo cáo tổng hợp.", "Toàn quyền giám sát và quản trị các quỹ ngân sách toàn công ty."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "7.1. Lập Đề nghị Thanh toán, Tạm ứng hoặc Hoàn ứng",
+          "roles": "Tất cả 11 vai trò",
+          "numbered": true,
+          "details": [
+            "Chọn **Dịch vụ & Đề xuất** → **Thanh toán & Ngân sách**. Tại tab mặc định **Đề nghị Thanh toán & Tạm ứng**, bấm nút **Tạo đề nghị thanh toán**.",
+            "Chọn **Loại đề nghị** (*Thanh toán nhà cung cấp*, *Tạm ứng* hoặc *Hoàn ứng / Quyết toán*), chọn **Danh mục khoản chi**, chọn **Đề xuất đã duyệt** / **Dự án** / **Quỹ ngân sách** liên kết (nếu có).",
+            "Kê chi tiết từng dòng chi phí (nội dung, số tiền trước thuế, thuế suất VAT — hệ thống tự cộng tổng tiền thanh toán), nhập chính xác thông tin tài khoản thụ hưởng và ngày đến hạn thanh toán.",
+            "Đính kèm hóa đơn GTGT, phiếu thu, hợp đồng hoặc biên bản nghiệm thu rõ nét rồi bấm **Lưu nháp** hoặc **Gửi duyệt**."
+          ],
+          "fieldTable": {
+            "headers": ["Trạng thái phiếu Thanh toán", "Ý nghĩa nghiệp vụ", "Bên đang giữ trách nhiệm xử lý"],
+            "colWidths": [24, 48, 28],
+            "rows": [
+              ["Bản nháp", "Phiếu đang soạn, chưa gửi duyệt và chưa giữ chỗ ngân sách.", "Người tạo phiếu."],
+              ["Chờ duyệt", "Đang chạy qua các bước phê duyệt; quỹ ngân sách liên kết tạm ghi nhận khoản **Đang giữ chỗ**.", "Trưởng BP → Kế toán → BGĐ."],
+              ["Yêu cầu bổ sung", "Kế toán trả lại do thiếu hóa đơn/chứng từ hoặc sai thông tin ngân hàng.", "Người tạo phiếu (sửa & gửi lại)."],
+              ["Chờ giải ngân", "Đã hoàn tất mọi cấp phê duyệt, sẵn sàng chuyển khoản chi trả.", "Kế toán Thanh toán / C&B."],
+              ["Đã giải ngân", "Tiền đã chuyển thành công kèm mã giao dịch & Ủy nhiệm chi; tự động chuyển từ *Giữ chỗ* sang **Đã thực chi** trên quỹ ngân sách.", "Hoàn tất (lưu trữ đối soát)."],
+              ["Từ chối / Đã hủy", "Phiếu không được duyệt; hệ thống tự động giải phóng khoản giữ chỗ ngân sách.", "Kết thúc."]
+            ]
+          },
+          "image": "screenshots/12-thanh-toan-ngan-sach.png",
+          "caption": "Hình 12: Màn hình Đề nghị Thanh toán & Tạm ứng với 5 thẻ cảnh báo tiến độ, chế độ xem Bảng / Thẻ và nút Xuất Excel",
+          "expectedResult": "Phiếu thanh toán được cấp mã chuẩn, theo dõi tự động hạn thanh toán, cảnh báo quá hạn và xuất được **Phiếu Đề nghị Thanh toán PDF** có đủ khung chữ ký."
+        },
+        {
+          "title": "7.2. Quản lý Ngân sách — Thiết lập Quỹ, Giữ chỗ, Điều chuyển & Kiểm soát Hạn mức",
+          "roles": "Kế toán Thanh toán, Kế toán Lương (C&B), Ban Giám đốc, Quản trị (Quản trị toàn quyền) • Trưởng Bộ phận (Xem quỹ phòng ban)",
+          "numbered": true,
+          "details": [
+            "Chuyển sang tab **Quản lý Ngân sách** ngay trên màn hình **Thanh toán & Ngân sách**.",
+            "Quan sát 5 thẻ tổng quan đầu trang: **Tổng Hạn mức Cấp**, **Đang giữ chỗ** (từ các đề xuất/thanh toán đang chờ duyệt & chờ chi), **Đã thực chi**, **Khả dụng còn lại** và **Cảnh báo / Vượt mức**.",
+            "**Tạo quỹ mới:** Bấm **+ Tạo Quỹ Ngân sách**, đặt mã quỹ (VD: `BUD-2026-TECH-001`), tên quỹ, năm tài chính, phòng ban/chi nhánh áp dụng, tổng hạn mức cấp, ngưỡng cảnh báo (%) và chọn chế độ kiểm soát (*Cảnh báo mềm* hoặc **Chặn cứng** không cho chi vượt mức).",
+            "**Điều chỉnh & Điều chuyển:** Mở chi tiết từng quỹ để xem **Sổ cái biến động ngân sách** (liệt kê mọi phiếu đề xuất và thanh toán đã gắn với quỹ), tăng/giảm hạn mức, tạm khóa quỹ, hoặc bấm nút **Điều chuyển Ngân sách** để chuyển phần dư từ quỹ này sang quỹ khác có lưu vết đầy đủ. Bấm **Xuất Excel Ngân sách** để lấy báo cáo tổng hợp."
+          ],
+          "image": "screenshots/22-quan-ly-ngan-sach.png",
+          "caption": "Hình 13: Tab Quản lý Ngân sách — theo dõi Hạn mức cấp, Đang giữ chỗ, Đã thực chi, Khả dụng còn lại và cơ chế Chặn cứng",
+          "expectedResult": "Ban Giám đốc và Phòng Tài chính kiểm soát tức thời sức khỏe ngân sách từng phòng ban/dự án theo thời gian thực, ngăn ngừa chi vượt định mức ngay từ khâu trình duyệt."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 8. Module Quản lý Dự án",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Nhân viên (Thành viên dự án), Trưởng ban Quản lý Dự án (PMO), Quản trị Hệ thống",
+        "scope": "Dự án công khai / Chi nhánh / Được mời (Nhân viên) • Toàn bộ danh mục dự án (PMO & Quản trị)",
+        "menuPath": "Quản lý Dự án → Tổng quan / Danh mục Dự án / Phân bổ Nguồn lực / Chấm giờ & Bảng công Dự án / Thư viện Mẫu Dự án"
+      },
+      "description": "**Module Quản lý Dự án** cung cấp không gian cộng tác toàn diện cho các dự án nội bộ và dự án khách hàng — hỗ trợ đầy đủ các phương pháp triển khai (*Kanban*, *Agile Scrum*, *Waterfall*, *Hybrid*), bảng kéo thả Kanban, biểu đồ tiến độ Gantt, quản trị rủi ro, ngân sách dự án, bảng chấm giờ công và bản đồ tải nguồn lực.",
+      "processFlow": {
+        "title": "Quy trình Vòng đời Dự án (Từ Khởi tạo đến Bàn giao)",
+        "steps": [
+          { "stage": "1. Khởi tạo", "actor": "PMO / Quản trị", "action": "Tạo dự án (từ đầu hoặc Mẫu chuẩn), gán Quản lý dự án & mức bảo mật" },
+          { "stage": "2. Phê duyệt", "actor": "PMO / Ban Giám đốc", "action": "Gửi duyệt Hồ sơ Dự án qua **Hộp thư Phê duyệt** (nếu cần)" },
+          { "stage": "3. Lập kế hoạch", "actor": "Quản lý dự án (PM)", "action": "Mời thành viên, dựng cột Kanban, lập Backlog/Sprint & cột mốc Gantt" },
+          { "stage": "4. Thực thi", "actor": "Thành viên dự án", "action": "Kéo thả thẻ việc trên Kanban, bình luận, đính kèm tệp & bấm chấm giờ" },
+          { "stage": "5. Giám sát & Đóng", "actor": "PM / PMO", "action": "Duyệt bảng công giờ, kiểm soát Nguồn lực – Rủi ro – Ngân sách & nghiệm thu đóng dự án" }
+        ],
+        "branches": [
+          "**Dự án riêng tư (Chỉ thành viên được mời):** Tuyệt đối ẩn khỏi những nhân viên không có tên trong tab **Thành viên** của dự án đó.",
+          "**Phân cấp quyền trong dự án:** Người chỉ có quyền *Xem* (dự án công khai/chi nhánh nhưng không phải thành viên đóng góp) chỉ xem được thông tin; hệ thống tự khóa quyền tạo/sửa công việc, bình luận và chấm giờ công."
+        ]
+      },
+      "tables": [
+        {
+          "title": "Bảng 8.1 — Phân vai & Cấp quyền trong Module Quản lý Dự án",
+          "headers": ["Vai trò / Cấp thành viên", "Quyền thao tác chi tiết", "Giới hạn bảo mật"],
+          "colWidths": [24, 48, 28],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Trưởng ban Quản lý Dự án (PMO) & Quản trị Hệ thống", "Xem và quản trị toàn bộ danh mục dự án; tạo dự án mới; phê duyệt hồ sơ dự án & điều chỉnh ngân sách; chuyển giao PM; xem **Phân bổ Nguồn lực**; duyệt **Chấm giờ & Bảng công Dự án**; quản trị **Thư viện Mẫu Dự án** & luật tự động hóa; xuất báo cáo.", "Toàn công ty."],
+            ["Quản lý Dự án (PM trong dự án)", "Quản lý danh sách thành viên, cột Kanban, nhãn dán, Sprint/Backlog, cột mốc Gantt, rủi ro (RAID), ngân sách dự án và duyệt bảng giờ công của thành viên trong dự án mình quản lý.", "Giới hạn trong các dự án được gán quyền quản lý."],
+            ["Thành viên đóng góp (Nhân viên được mời)", "Tạo công việc/việc con, kéo thả trạng thái trên **Kanban Board**, cập nhật tiến độ, bình luận, đính kèm tài liệu và bấm giờ / khai báo giờ công làm việc.", "Chỉ thao tác trên dự án mình là thành viên đóng góp."],
+            ["Người chỉ xem (Không phải thành viên)", "Xem tổng quan và danh sách công việc của các dự án mở chế độ công khai hoặc cùng chi nhánh.", "Bị chặn chỉnh sửa thẻ việc, bình luận và chấm giờ công."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "8.1. Tổng quan Dự án & Danh mục Dự án",
+          "roles": "Nhân viên (Dự án được cấp quyền) • PMO & Quản trị (Toàn bộ danh mục)",
+          "numbered": true,
+          "details": [
+            "Chọn **Quản lý Dự án** → **Danh mục Dự án** (hoặc **Tổng quan Dự án** để xem biểu đồ sức khỏe danh mục).",
+            "Theo dõi 4 thẻ KPI: **Tổng dự án**, **Đang triển khai**, **Cảnh báo rủi ro / Trễ** và **Đã hoàn thành**. Dùng bộ lọc tìm theo trạng thái, sức khỏe (Xanh/Vàng/Đỏ) hoặc phương pháp triển khai (*Kanban / Agile Scrum / Waterfall / Hybrid*).",
+            "**Tạo dự án mới (PMO & Quản trị):** Bấm **Tạo dự án mới**, nhập mã dự án, tên dự án, chọn mẫu dựng sẵn (nếu có), chọn Quản lý dự án, phạm vi hiển thị và thời gian dự kiến rồi bấm **Lưu**."
+          ],
+          "image": "screenshots/13-danh-muc-du-an.png",
+          "caption": "Hình 14: Màn hình Danh mục Dự án & Công việc — giám sát tiến độ, sức khỏe và bộ lọc theo phương pháp triển khai",
+          "expectedResult": "Mọi dự án hiển thị trực quan phần trăm hoàn thành, cảnh báo trễ hạn và lối tắt mở thẳng vào bảng công việc."
+        },
+        {
+          "title": "8.2. Vận hành Chi tiết Dự án — Kanban Board, Sprint, Gantt, Ngân sách & Rủi ro",
+          "roles": "Thành viên dự án • Quản lý dự án (PM) • PMO & Quản trị",
+          "details": [
+            "Nhấp vào một dự án từ danh mục để mở không gian chi tiết gồm đầy đủ các tab chuyên sâu: **Kanban Board**, **Danh sách**, **Backlog & Sprints**, **Gantt & CPM**, **Lịch biểu**, **Ngân sách**, **Rủi ro (RAID)**, **Tổng quan**, **Thành viên**, **Cột & Nhãn** và **Tự động & Mẫu**.",
+            "**Làm việc trên Kanban Board:** Thành viên kéo thả thẻ công việc qua các cột (*Backlog* → *Cần làm* → *Đang thực hiện* → *Chờ duyệt / Review* → *Hoàn thành*), chia làn theo người thực hiện hoặc mức ưu tiên (Swimlane), nhấp mở thẻ để cập nhật danh sách kiểm tra (checklist), đính kèm tệp và bình luận trao đổi.",
+            "**Gantt, Ngân sách & Rủi ro (PM / PMO):** Theo dõi đường găng tiến độ trên **Gantt & CPM** (có thể gửi yêu cầu nghiệm thu cột mốc sang **Hộp thư Phê duyệt**), theo dõi chi phí tại tab **Ngân sách** và ghi nhận phương án phòng ngừa tại **Rủi ro (RAID)**."
+          ],
+          "image": "screenshots/21-chi-tiet-du-an-kanban.png",
+          "caption": "Hình 15: Không gian Chi tiết Dự án (ERP-2026) — bảng Kanban kéo thả kèm đầy đủ thanh tab Sprint, Gantt, Ngân sách và Rủi ro",
+          "expectedResult": "Toàn đội ngũ dự án cập nhật tiến độ đồng bộ theo thời gian thực; mọi công việc được giao tự động xuất hiện trong **Công việc của tôi** của từng thành viên."
+        },
+        {
+          "title": "8.3. Chấm giờ & Bảng công Dự án, Phân bổ Nguồn lực & Thư viện Mẫu Dự án",
+          "roles": "Thành viên dự án (Chấm giờ) • PMO & Quản trị (Duyệt bảng giờ, xem Nguồn lực & quản lý Mẫu)",
+          "details": [
+            "**Chấm giờ & Bảng công Dự án:** Mở **Quản lý Dự án** → **Chấm giờ & Bảng công Dự án** (hoặc bật đồng hồ bấm giờ ngay trên thẻ công việc) để ghi nhận giờ làm việc thực tế hằng ngày. Quản lý dự án / PMO rà soát và bấm duyệt bảng giờ công của thành viên theo tuần/tháng.",
+            "**Phân bổ Nguồn lực (PMO & Quản trị):** Hiển thị bản đồ nhiệt mức độ sử dụng quỹ thời gian của từng nhân sự (tự động trừ cuối tuần, ngày lễ và ngày nghỉ phép đã duyệt) giúp phát hiện ngay người đang quá tải để điều phối lại công việc.",
+            "**Thư viện Mẫu Dự án (PMO & Quản trị):** Thiết lập sẵn cấu trúc cột Kanban, bộ công việc mẫu và các quy tắc tự động hóa (VD: tự chuyển trạng thái khi hoàn tất checklist) để khởi tạo nhanh các dự án mới chuẩn mực."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Phần 9. Module Hành chính Nhân sự (HRM)",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Trưởng phòng Nhân sự, Chuyên viên Nhân sự, Kế toán Lương (C&B), Hành chính Văn phòng, Trưởng Bộ phận, Ban Giám đốc, Quản trị",
+        "scope": "Toàn công ty (Trưởng phòng NS, C&B, BGĐ) • Chi nhánh (Chuyên viên NS, Hành chính) • Phòng ban (Trưởng BP)",
+        "menuPath": "Hành chính Nhân sự → Cơ cấu tổ chức / Nhân viên / Hợp đồng / Đơn từ / Chấm công / Tính lương / Tài sản / Thông báo"
+      },
+      "description": "**Module Hành chính Nhân sự (HRM)** quản lý trọn vẹn vòng đời nhân sự từ lúc tiếp nhận hồ sơ, ký kết hợp đồng, sắp xếp ca làm & chấm công, chạy bảng lương – thuế – bảo hiểm cho tới quản lý kho tài sản thiết bị và truyền thông nội bộ.",
+      "processFlows": [
+        {
+          "title": "Quy trình A — Tiếp nhận Nhân sự mới, Hợp đồng & Nghỉ việc",
+          "steps": [
+            { "stage": "1. Tạo hồ sơ 360°", "actor": "Nhân sự (HR)", "action": "Thêm hồ sơ nhân viên, gán phòng ban, quản lý trực tiếp & tự cấp tài khoản" },
+            { "stage": "2. Ký Hợp đồng", "actor": "Nhân sự (HR)", "action": "Lập Hợp đồng thử việc / chính thức & cập nhật mức lương cơ bản" },
+            { "stage": "3. Bàn giao thiết bị", "actor": "Hành chính / IT", "action": "Cấp phát laptop/thiết bị tại **Kho tài sản** & in Biên bản bàn giao PDF" },
+            { "stage": "4. Biến động công tác", "actor": "Nhân sự (HR)", "action": "Ghi nhận bổ nhiệm, tăng lương, điều chuyển trong **Quá trình công tác**" },
+            { "stage": "5. Nghỉ việc", "actor": "Nhân sự & Hành chính", "action": "Thu hồi tài sản, chuyển trạng thái *Đã nghỉ việc* → **tự động khóa tài khoản**" }
+          ]
+        },
+        {
+          "title": "Quy trình B — Chu kỳ Chấm công, Chốt công & Tính lương Hằng tháng",
+          "steps": [
+            { "stage": "1. Phân ca & Chấm công", "actor": "Nhân viên & HR", "action": "Chấm công hằng ngày / Import bảng chấm công từ Excel + đơn phép đã duyệt" },
+            { "stage": "2. Tổng hợp & Chốt công", "actor": "Trưởng phòng NS", "action": "Kiểm tra **Bảng công tháng**, xử lý ngoại lệ → bấm **Chốt bảng công**" },
+            { "stage": "3. Chạy tính lương", "actor": "Kế toán Lương (C&B)", "action": "Tạo kỳ lương, chạy tính Gross/BHXH/Thuế TNCN/Net, nhập thưởng – khấu trừ" },
+            { "stage": "4. Phê duyệt lương", "actor": "BGĐ / Kế toán Lương", "action": "Kiểm tra quỹ lương tổng & bấm **Phê duyệt kỳ lương**" },
+            { "stage": "5. Chi trả & Phát hành", "actor": "Kế toán Lương / BGĐ", "action": "Chuyển lương & bấm **Xác nhận chi trả** → tự gửi **Phiếu lương PDF** về từng NV" }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Bảng 9.1 — Phân vai Chi tiết trên 8 Chức năng của Module Hành chính Nhân sự",
+          "headers": ["Vai trò", "Phạm vi", "Chức năng được thao tác chính"],
+          "colWidths": [22, 14, 64],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            ["Trưởng phòng Nhân sự", "Toàn công ty", "Quản trị **Cơ cấu tổ chức** (phòng ban, chức danh), **Hồ sơ Nhân viên** (thêm/sửa/xóa mềm/xuất Excel), **Hợp đồng lao động**, **Quỹ phép năm**, **Ca làm & Ngày lễ**, **Chốt/Mở khóa bảng công tháng**, **Thông báo nội bộ**; xem đối chiếu **Tính lương** & **Kho tài sản**."],
+            ["Chuyên viên Nhân sự", "Chi nhánh (HQ / HCM)", "Thêm/cập nhật **Hồ sơ Nhân viên**, **Hợp đồng**, **Quá trình công tác**, **Ca làm – Chấm công – Import Excel** và **Thông báo nội bộ** trong **đúng chi nhánh phụ trách**. Không điều chuyển sang chi nhánh khác, không chốt bảng công, không vào Tính lương."],
+            ["Kế toán Lương (C&B)", "Toàn công ty", "Xem đối chiếu Hồ sơ, Hợp đồng, Đơn từ, Bảng công tháng (xuất Excel); toàn quyền **Tính lương & Phiếu lương** (cấu hình BH & Thuế, tạo kỳ lương, chạy lương, chỉnh thưởng/khấu trừ, duyệt & xác nhận chi trả, xuất bảng lương Excel & phiếu lương PDF)."],
+            ["Hành chính Văn phòng", "Chi nhánh (HQ / HCM)", "Toàn quyền **Kho tài sản & Thiết bị** (thêm mới, cấp phát cho nhân sự cùng chi nhánh, in Biên bản bàn giao PDF, thu hồi, bảo trì, xuất Excel) và **Thông báo nội bộ** tại chi nhánh phụ trách."],
+            ["Kỹ thuật viên IT", "Toàn công ty", "Đồng quản trị **Kho tài sản & Thiết bị** (cấp phát, thu hồi, bảo trì thiết bị công nghệ toàn công ty) và xem cơ cấu tổ chức."],
+            ["Trưởng Bộ phận", "Phòng ban", "Xem danh sách nhân sự, bảng chấm công, đơn từ và tài sản đang cấp phát trong phạm vi phòng ban của mình."],
+            ["Ban Giám đốc", "Toàn công ty", "Xem tổng thể nhân sự – hợp đồng – chấm công – tài sản; **Phê duyệt & Xác nhận chi trả kỳ lương**; xuất báo cáo lương và đăng **Thông báo nội bộ** toàn công ty."]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "9.1. Cơ cấu Tổ chức (Sơ đồ Tổ chức 5 chế độ, Phòng ban & Chức danh)",
+          "roles": "Tất cả vai trò (Xem) • Trưởng phòng Nhân sự & Quản trị (Quản trị)",
+          "details": [
+            "Chọn **Hành chính Nhân sự** → **Cơ cấu tổ chức**. Chuyển đổi linh hoạt giữa **5 chế độ hiển thị**: **Sơ đồ dọc**, **Sơ đồ ngang**, **Lưới thẻ**, **Cột phân cấp** và **Danh sách cây**.",
+            "**Trưởng phòng Nhân sự & Quản trị:** Bấm **Thêm phòng ban** hoặc **Thêm chức danh** để xây dựng sơ đồ bộ máy và gán **Trưởng phòng** cho từng đơn vị (trực tiếp quyết định người duyệt cấp 1 cho nhân viên phòng đó).",
+            "**Bảo vệ thông tin cá nhân:** Nhân viên thông thường xem được sơ đồ tổ chức nhưng số điện thoại cá nhân của đồng nghiệp được tự động che để bảo đảm riêng tư."
+          ],
+          "image": "screenshots/14-hrm-co-cau-to-chuc.png",
+          "caption": "Hình 16: Màn hình Cơ cấu Tổ chức — sơ đồ tổ chức trực quan với 5 chế độ hiển thị và thống kê chi nhánh",
+          "expectedResult": "Mọi nhân viên nắm rõ cơ cấu báo cáo; mọi cập nhật Trưởng bộ phận có hiệu lực ngay trên luồng phê duyệt."
+        },
+        {
+          "title": "9.2. Hồ sơ Nhân viên 360° & Hợp đồng Lao động",
+          "roles": "Trưởng phòng Nhân sự (Toàn công ty) • Chuyên viên Nhân sự (Chi nhánh) • Trưởng BP / C&B / BGĐ (Chỉ xem)",
+          "numbered": true,
+          "details": [
+            "Chọn **Hành chính Nhân sự** → **Hồ sơ Nhân viên**. Tìm nhanh theo tên, mã NV, phòng ban hoặc chức danh; bấm **Xuất Excel (.xlsx)** để xuất danh sách chuẩn theo bộ lọc đang chọn.",
+            "**Thêm mới hồ sơ:** Bấm **Thêm nhân viên**, nhập đầy đủ thông tin cá nhân, chi nhánh, phòng ban, chức danh, Quản lý trực tiếp, lương cơ bản và chọn tùy chọn tự động cấp tài khoản đăng nhập.",
+            "**Hồ sơ chi tiết & Hợp đồng:** Nhấp vào một nhân viên để tải giấy tờ tùy thân (CCCD, bằng cấp — chỉ nhân sự và chính chủ được xem/tải), ghi nhận **Quá trình công tác** hoặc chuyển sang mục **Hợp đồng lao động** để lập hợp đồng và theo dõi cảnh báo hợp đồng sắp hết hạn trong 30 ngày."
+          ],
+          "image": "screenshots/15-hrm-ho-so-nhan-vien.png",
+          "caption": "Hình 17: Màn hình Hồ sơ Nhân viên 360° — quản lý tập trung toàn bộ hồ sơ nhân sự và tài khoản liên kết",
+          "expectedResult": "Hồ sơ nhân sự mới đồng bộ tức thì sang Cơ cấu tổ chức, Quỹ phép, Chấm công và Kỳ tính lương."
+        },
+        {
+          "title": "9.3. Nghỉ phép & Đơn từ — Chấm công, Ca làm & Chốt Bảng công Tháng",
+          "roles": "Trưởng phòng Nhân sự (Toàn quyền & Chốt công) • Chuyên viên Nhân sự (Chi nhánh) • Kế toán Lương & Trưởng BP (Tra cứu)",
+          "numbered": true,
+          "details": [
+            "**Nghỉ phép & Đơn từ:** Theo dõi đơn nghỉ phép, OT, công tác theo phạm vi; **Trưởng phòng Nhân sự** cấu hình loại phép và khởi tạo/điều chỉnh quỹ phép năm cho toàn công ty.",
+            "**Chấm công & Ca làm:** Gồm 5 tab: **Nhật ký chấm công**, **Bảng công tháng**, **Ca làm việc**, **Phân ca nhân viên** và **Lịch ngày lễ VN**.",
+            "**Nhập công & Hiệu chỉnh:** Dùng **Import Excel** để nạp dữ liệu từ máy chấm công vân tay/khuôn mặt theo mẫu có sẵn, hoặc **Chấm công tay** khi bổ sung trường hợp đi công tác/quên chấm công có xác nhận.",
+            "**Chốt bảng công tháng (Trưởng phòng Nhân sự & Quản trị):** Rà soát kỹ tab **Bảng công tháng** vào cuối tháng rồi bấm **Chốt bảng công** để khóa dữ liệu bàn giao cho Kế toán Lương."
+          ],
+          "image": "screenshots/16-hrm-cham-cong.png",
+          "caption": "Hình 18: Màn hình Quản trị Chấm công, Ca làm & Ngày lễ với chức năng Import Excel và tổng hợp bảng công tháng",
+          "expectedResult": "Ngày công chuẩn, ngày công thực tế, giờ tăng ca và số lần đi muộn được tổng hợp tự động không sai sót thủ công."
+        },
+        {
+          "title": "9.4. Tính lương, Cấu hình Bảo hiểm/Thuế & Phát hành Phiếu lương",
+          "roles": "Kế toán Lương (C&B) • Ban Giám đốc (Phê duyệt & Chi trả) • Trưởng phòng Nhân sự (Chỉ xem đối chiếu)",
+          "numbered": true,
+          "details": [
+            "Chọn **Hành chính Nhân sự** → **Tính lương & Phiếu lương**. Kiểm tra tab **Cấu hình BH & Thuế** (tỷ lệ BHXH/BHYT/BHTN, mức giảm trừ bản thân & người phụ thuộc, biểu thuế TNCN lũy tiến) trước kỳ tính lương.",
+            "Tại tab **Kỳ lương & Bảng tính**, bấm **Tạo kỳ lương**, chọn tháng/năm và chi nhánh, sau đó bấm chạy tính lương tự động từ hợp đồng và bảng công đã chốt.",
+            "Mở chi tiết kỳ lương để rà soát từng nhân viên (**Lương Gross**, **Bảo hiểm NLĐ**, **Thuế TNCN**, **Thực lĩnh Net**), bổ sung khoản thưởng KPI, phụ cấp hoặc khấu trừ (nếu có).",
+            "**Duyệt & Phát hành:** **Kế toán Lương** hoặc **Ban Giám đốc** bấm **Phê duyệt kỳ lương**; sau khi chuyển khoản ngân hàng xong, bấm **Xác nhận chi trả** để phát hành phiếu lương PDF tự động về **Phiếu lương của tôi** của từng nhân viên, đồng thời xuất bảng lương tổng Excel lưu trữ."
+          ],
+          "image": "screenshots/17-hrm-tinh-luong.png",
+          "caption": "Hình 19: Màn hình Tính lương & Phiếu lương — quản trị kỳ lương, thuế/bảo hiểm và tổng quỹ thực lĩnh",
+          "expectedResult": "Toàn bộ quy trình tính lương minh bạch, chính xác theo luật Việt Nam; nhân viên nhận phiếu lương bảo mật tức thì khi kỳ lương được xác nhận chi trả."
+        },
+        {
+          "title": "9.5. Kho Tài sản & Thiết bị — Thông báo Nội bộ",
+          "roles": "Hành chính Văn phòng (Chi nhánh) • Kỹ thuật viên IT (Toàn công ty) • Trưởng phòng Nhân sự & BGĐ",
+          "numbered": true,
+          "details": [
+            "**Kho tài sản & Thiết bị:** Chọn **Hành chính Nhân sự** → **Kho tài sản & Thiết bị**. Theo dõi 5 thẻ tổng quan (**Tổng tài sản & giá trị**, **Sẵn sàng**, **Đang cấp phát**, **Đang bảo trì**, **Đã thanh lý**).",
+            "Bấm **Thêm tài sản** để nhập thiết bị mới; bấm **Cấp phát** trên thiết bị *Sẵn sàng* để bàn giao cho nhân viên (Hành chính chi nhánh chỉ bàn giao cho nhân sự cùng chi nhánh), sau đó bấm in **Biên bản bàn giao PDF** để hai bên ký xác nhận. Khi thu hồi hoặc sửa chữa, cập nhật trạng thái **Thu hồi** / **Bảo trì** và dùng **Xuất Excel** khi kiểm kê định kỳ.",
+            "**Thông báo nội bộ:** Chọn **Hành chính Nhân sự** → **Thông báo nội bộ** để soạn thảo chính sách, thông báo lịch nghỉ lễ hoặc sự kiện công ty, chọn phạm vi gửi (toàn công ty hoặc chi nhánh), bật tùy chọn **Ghim** tin quan trọng rồi bấm **Xuất bản**."
+          ],
+          "image": "screenshots/18-hrm-kho-tai-san.png",
+          "caption": "Hình 20: Màn hình Kho Tài sản & Cấp phát Thiết bị — quản lý vòng đời tài sản và biên bản bàn giao",
+          "expectedResult": "Tài sản sau khi cấp phát hiển thị ngay tại **Tài sản của tôi** của người nhận; bản tin xuất bản xuất hiện ngay trên **Tổng quan Hệ thống** kèm thông báo chuông."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 10. Module Quản trị Hệ thống",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Quản trị Hệ thống (Toàn quyền) • Trưởng phòng Nhân sự (Cấu hình Luồng phê duyệt) • Ban Giám đốc (Tra cứu chỉ xem)",
+        "scope": "Toàn hệ thống",
+        "menuPath": "Quản trị Hệ thống → Chi nhánh / Quyền & Phân quyền hệ thống / Luồng phê duyệt / Nhật ký hệ thống"
+      },
+      "description": "**Module Quản trị Hệ thống** là trung tâm cấu hình nền tảng giúp mở rộng cơ cấu đa chi nhánh, quản trị vòng đời tài khoản, điều chỉnh **Quyền và Phân quyền hệ thống**, thiết kế **Luồng phê duyệt** đa cấp linh hoạt và tra cứu **Nhật ký hệ thống**.",
+      "processFlow": {
+        "title": "Quy trình Thiết lập & Vận hành Quản trị Hệ thống",
+        "steps": [
+          { "stage": "1. Chi nhánh", "actor": "Quản trị Hệ thống", "action": "Khai báo Trụ sở chính & các Chi nhánh hoạt động" },
+          { "stage": "2. Tài khoản & Vai trò", "actor": "Quản trị Hệ thống", "action": "Tạo tài khoản, gán 1 hoặc nhiều vai trò kèm phạm vi chi nhánh" },
+          { "stage": "3. Phân quyền hệ thống", "actor": "Quản trị Hệ thống", "action": "Bật/tắt quyền chi tiết theo từng module cho 11 vai trò" },
+          { "stage": "4. Luồng phê duyệt", "actor": "Quản trị / Trưởng phòng NS", "action": "Thiết lập chuỗi cấp duyệt & ngưỡng ngày/tiền cho từng loại phiếu" },
+          { "stage": "5. Giám sát Nhật ký", "actor": "Quản trị / BGĐ", "action": "Rà soát **Nhật ký hệ thống** định kỳ đảm bảo an toàn dữ liệu" }
+        ]
+      },
+      "steps": [
+        {
+          "title": "10.1. Quản lý Chi nhánh & Quyền và Phân quyền hệ thống",
+          "roles": "Quản trị Hệ thống (Toàn quyền) • Ban Giám đốc (Chỉ xem)",
+          "numbered": true,
+          "details": [
+            "**Chi nhánh:** Chọn **Quản trị Hệ thống** → **Chi nhánh** để tạo văn phòng/chi nhánh mới (mã chi nhánh, tên tiếng Việt/Anh, địa chỉ, đánh dấu Trụ sở chính) hoặc ngừng kích hoạt chi nhánh không còn dùng.",
+            "**Quản lý Tài khoản:** Chọn **Quản trị Hệ thống** → **Quyền & Phân quyền hệ thống** tại tab **Tài khoản**. Bấm **Tạo tài khoản**, nhập email, họ tên, mật khẩu ban đầu, gán **Vai trò** và chọn **Phạm vi chi nhánh** (*Toàn công ty* hoặc chi nhánh cụ thể). Khi cần thu hồi quyền truy cập ngay lập tức, bấm nút **Khóa** ở cuối dòng tài khoản.",
+            "**Thiết lập Quyền truy cập:** Chuyển sang tab **Vai trò & Phân quyền hệ thống (11)**, chọn một vai trò ở cột bên trái để xem danh sách quyền được nhóm gọn gàng theo từng **Module** (Core, HRM, Projects, Proposals, IT Requests, Payments), tích chọn hoặc bỏ chọn từng quyền rồi bấm **Lưu**."
+          ],
+          "image": "screenshots/19-quan-tri-phan-quyen.png",
+          "caption": "Hình 21: Màn hình Quyền & Phân quyền hệ thống — quản trị tài khoản theo chi nhánh và thiết lập quyền chi tiết cho 11 vai trò",
+          "expectedResult": "Mọi thay đổi về tài khoản, khóa truy cập hoặc phân quyền có hiệu lực tức thời, đảm bảo đúng nguyên tắc phân tách trách nhiệm trong doanh nghiệp."
+        },
+        {
+          "title": "10.2. Cấu hình Luồng Phê duyệt Đa cấp & Tra cứu Nhật ký Hệ thống",
+          "roles": "Quản trị Hệ thống & Trưởng phòng Nhân sự (Cấu hình luồng) • Ban Giám đốc (Tra cứu nhật ký)",
+          "numbered": true,
+          "details": [
+            "**Luồng phê duyệt:** Chọn **Quản trị Hệ thống** → **Luồng phê duyệt**. Lọc theo từng **Module** (*HRM*, *Proposals*, *IT Requests*, *Payments*, *Projects*, *CRM*, *Core*) để rà soát các chuỗi phê duyệt đang hoạt động.",
+            "Bấm **Thêm luồng duyệt** (hoặc biểu tượng chỉnh sửa trên luồng có sẵn), chọn Module, loại phiếu, phạm vi chi nhánh, điều kiện kích hoạt (số ngày nghỉ tối thiểu hoặc hạn mức số tiền tối thiểu), sau đó sắp xếp thứ tự từng bước duyệt (**Quản lý trực tiếp**, **Theo Vai trò** hoặc **Người dùng chỉ định**) rồi bấm **Lưu**.",
+            "**Nhật ký hệ thống:** Chọn **Quản trị Hệ thống** → **Nhật ký hệ thống**, lọc theo từng **Module** để kiểm tra toàn bộ lịch sử thao tác quan trọng (thời gian, người thực hiện, hành động, đối tượng bị tác động và địa chỉ truy cập)."
+          ],
+          "image": "screenshots/20-quan-tri-luong-duyet.png",
+          "caption": "Hình 22: Màn hình Cấu hình Luồng Phê duyệt Đa cấp — quản lý linh hoạt chuỗi cấp duyệt cho toàn bộ các module",
+          "expectedResult": "Doanh nghiệp dễ dàng thay đổi quy trình duyệt khi mở rộng quy mô hoặc điều chỉnh hạn mức tài chính mà không cần can thiệp kỹ thuật; mọi thao tác nhạy cảm đều được lưu vết minh bạch."
+        }
+      ]
+    },
+    {
+      "heading": "Phần 11. Cẩm nang Tác nghiệp Chi tiết theo Từng Vai trò (11 Role Playbooks)",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tra cứu tác nghiệp hằng ngày / tuần / tháng cho đủ 11 vai trò",
+        "scope": "Checklist hành động thực tế & Giới hạn cần ghi nhớ",
+        "menuPath": "Tổng hợp xuyên suốt toàn bộ hệ thống"
+      },
+      "description": "Phần này đóng vai trò như **tờ hướng dẫn bỏ túi** cho từng chức danh. Mỗi nhân sự chỉ cần đọc đúng bảng của vai trò mình để nắm trọn vẹn nhịp làm việc chuẩn trên Operon Hub.",
+      "steps": [
+        {
+          "title": "11.1. Nhóm Nhân viên & Trưởng Bộ phận",
+          "roles": "1. Nhân viên  •  2. Trưởng Bộ phận",
+          "fieldTable": {
+            "headers": ["Vai trò", "Nhịp công việc chuẩn trên Operon Hub", "Ranh giới & Điều cần nhớ"],
+            "colWidths": [18, 52, 30],
+            "rows": [
+              [
+                "1. Nhân viên",
+                "• **Đầu & cuối ngày:** Check-in / Check-out tại **Chấm công của tôi**; cập nhật trạng thái việc tại **Công việc của tôi** và bấm chấm giờ trên thẻ việc dự án.\n• **Khi phát sinh nhu cầu:** Đặt phòng họp; tạo đơn nghỉ phép / OT / công tác; gửi **Yêu cầu Hỗ trợ IT** (và nghiệm thu đóng phiếu sau khi IT xong); lập **Đề xuất Nội bộ**; lập **Đề nghị Thanh toán / Tạm ứng** và lập **Hoàn ứng / Quyết toán** đúng hạn.\n• **Cuối tháng:** Đối chiếu ngày công, xem & tải PDF tại **Phiếu lương của tôi**; kiểm tra số tài khoản ngân hàng khi thay đổi.",
+                "Chỉ thấy dữ liệu cá nhân và dự án mình được tham gia; không thấy bảng lương đồng nghiệp, CCCD người khác hay số dư quỹ ngân sách."
+              ],
+              [
+                "2. Trưởng Bộ phận",
+                "• **Hằng ngày:** Kiểm tra chuông thông báo & mở **Hộp thư Phê duyệt** duyệt/từ chối kịp thời đơn nghỉ phép, OT, công tác, đề xuất, yêu cầu IT và đề nghị thanh toán cấp 1 của nhân viên trong phòng.\n• **Hằng tuần:** Theo dõi tình hình đi làm/đi muộn tại **Chấm công & Ca làm**, kiểm tra đơn từ và tài sản đang cấp phát của phòng ban.\n• **Trước khi duyệt chi:** Vào tab **Quản lý Ngân sách** kiểm tra số dư khả dụng của quỹ phòng ban mình phụ trách.",
+                "Phạm vi giới hạn đúng **Phòng ban** phụ trách; không duyệt được phiếu phòng khác và không thể tự duyệt phiếu của chính mình."
+              ]
+            ]
+          }
+        },
+        {
+          "title": "11.2. Nhóm Nhân sự & Tiền lương (HR & C&B)",
+          "roles": "3. Chuyên viên Nhân sự  •  4. Trưởng phòng Nhân sự  •  5. Kế toán Lương (C&B)",
+          "fieldTable": {
+            "headers": ["Vai trò", "Nhịp công việc chuẩn trên Operon Hub", "Ranh giới & Điều cần nhớ"],
+            "colWidths": [18, 52, 30],
+            "rows": [
+              [
+                "3. Chuyên viên Nhân sự",
+                "• **Hằng ngày:** Tạo hồ sơ nhân viên mới, tải giấy tờ tùy thân, lập hợp đồng lao động, cập nhật quá trình công tác và đăng thông báo nội bộ cho chi nhánh phụ trách.\n• **Hằng tuần / Cuối tháng:** Quản lý ca làm, phân ca, **Import Excel** bảng chấm công, bổ sung chấm công tay cho trường hợp hợp lệ, kiểm tra cảnh báo hợp đồng sắp hết hạn và xuất báo cáo Excel.",
+                "Khóa phạm vi đúng **Chi nhánh phụ trách** (HQ hoặc HCM); không sửa được dữ liệu hay điều chuyển nhân sự sang chi nhánh khác; không chạy hoặc duyệt lương."
+              ],
+              [
+                "4. Trưởng phòng Nhân sự",
+                "• **Hằng ngày:** Duyệt đơn từ/đề xuất nhân sự tại **Hộp thư Phê duyệt**; quản trị **Cơ cấu tổ chức** (phòng ban, chức danh, trưởng bộ phận) và điều phối phòng họp toàn công ty.\n• **Cuối tháng:** Kiểm tra tổng hợp **Bảng công tháng** tất cả chi nhánh → bấm **Chốt bảng công** bàn giao Kế toán Lương; xem đối chiếu bảng lương.\n• **Định kỳ:** Khởi tạo/điều chỉnh quỹ phép năm; tinh chỉnh **Luồng phê duyệt** khi quy trình thay đổi.",
+                "Phạm vi **Toàn công ty** trên module HRM; có quyền đối chiếu bảng lương nhưng quyền duyệt & chi trả lương thuộc Kế toán Lương / Ban Giám đốc."
+              ],
+              [
+                "5. Kế toán Lương (C&B)",
+                "• **Đầu kỳ:** Rà soát **Cấu hình BH & Thuế**, đối chiếu hợp đồng mới, biến động lương và bảng công tháng đã chốt.\n• **Kỳ tính lương:** Tạo kỳ lương mới, chạy tính lương tự động, cập nhật thưởng/phụ cấp/khấu trừ, trình duyệt và bấm **Xác nhận chi trả** để phát hành phiếu lương PDF về từng nhân viên.\n• **Phối hợp tài chính:** Xuất bảng lương tổng Excel/PDF và hỗ trợ vận hành Thanh toán & Quản lý Ngân sách.",
+                "Phạm vi **Toàn công ty** về Công – Lương; tuyệt đối rà soát kỹ trước khi bấm xác nhận chi trả để tránh sai lệch phiếu lương nhân viên."
+              ]
+            ]
+          }
+        },
+        {
+          "title": "11.3. Nhóm Kế toán Thanh toán, Hành chính Văn phòng & Kỹ thuật viên IT",
+          "roles": "6. Kế toán Thanh toán  •  7. Hành chính Văn phòng  •  8. Kỹ thuật viên IT (Helpdesk)",
+          "fieldTable": {
+            "headers": ["Vai trò", "Nhịp công việc chuẩn trên Operon Hub", "Ranh giới & Điều cần nhớ"],
+            "colWidths": [18, 52, 30],
+            "rows": [
+              [
+                "6. Kế toán Thanh toán",
+                "• **Hằng ngày:** Kiểm tra chứng từ hóa đơn trên các phiếu **Thanh toán & Tạm ứng**; bấm **Yêu cầu bổ sung** nếu thiếu hồ sơ; phê duyệt tài chính; chuyển khoản giải ngân, nhập mã giao dịch và tải **Ủy nhiệm chi (UNC)**.\n• **Hằng tuần / Tháng:** Đôn đốc các khoản **Tạm ứng chưa quyết toán**, quản trị quỹ tại **Quản lý Ngân sách** (tạo quỹ, điều chỉnh hạn mức, điều chuyển quỹ), cập nhật Danh mục khoản chi và xuất bảng kê Excel.",
+                "Phạm vi **Toàn công ty** cho Thanh toán & Ngân sách; duy nhất nhóm Kế toán được tải Ủy nhiệm chi và xác nhận giải ngân."
+              ],
+              [
+                "7. Hành chính Văn phòng",
+                "• **Hằng ngày:** Điều phối **Đặt phòng họp**, xử lý/thực thi đề xuất mua sắm hành chính, cấp phát/thu hồi thiết bị tại **Kho tài sản & Thiết bị** và in Biên bản bàn giao PDF.\n• **Định kỳ:** Theo dõi bảo trì thiết bị, xuất báo cáo kiểm kê tài sản Excel và soạn – ghim **Thông báo nội bộ** của chi nhánh.",
+                "Phạm vi khóa theo **Chi nhánh phụ trách**; chỉ bàn giao tài sản thuộc kho chi nhánh mình cho nhân sự cùng chi nhánh."
+              ],
+              [
+                "8. Kỹ thuật viên IT (Helpdesk)",
+                "• **Hằng ngày:** Giám sát danh sách **Yêu cầu Hỗ trợ IT**, nhận phiếu hoặc phân công xử lý, theo dõi cảnh báo quá hạn SLA, tạm dừng SLA khi chờ người gửi phản hồi và hoàn tất phiếu.\n• **Định kỳ:** Quản trị danh mục dịch vụ IT & thời hạn SLA, theo dõi điểm hài lòng CSAT, xuất báo cáo Excel/PDF và quản lý thiết bị công nghệ trong **Kho tài sản & Thiết bị**.",
+                "Phạm vi **Toàn công ty** cho Hỗ trợ IT & Kho thiết bị; đồng thời sử dụng đầy đủ Cổng Thông tin Nhân viên cá nhân."
+              ]
+            ]
+          }
+        },
+        {
+          "title": "11.4. Nhóm Quản lý Dự án (PMO), Ban Giám đốc & Quản trị Hệ thống",
+          "roles": "9. Trưởng ban Quản lý Dự án (PMO)  •  10. Ban Giám đốc  •  11. Quản trị Hệ thống",
+          "fieldTable": {
+            "headers": ["Vai trò", "Nhịp công việc chuẩn trên Operon Hub", "Ranh giới & Điều cần nhớ"],
+            "colWidths": [18, 52, 30],
+            "rows": [
+              [
+                "9. Trưởng ban Quản lý Dự án (PMO)",
+                "• **Hằng ngày:** Giám sát tiến độ và đèn sức khỏe (Xanh/Vàng/Đỏ) trên **Tổng quan Dự án** & **Danh mục Dự án**; duyệt khởi tạo dự án mới và điều phối Quản lý dự án.\n• **Hằng tuần:** Xem **Phân bổ Nguồn lực** cân bằng tải nhân sự, duyệt **Chấm giờ & Bảng công Dự án**, rà soát rủi ro (RAID) và ngân sách dự án.\n• **Định kỳ:** Chuẩn hóa **Thư viện Mẫu Dự án** và xuất báo cáo danh mục gửi Ban Giám đốc.",
+                "Toàn quyền module **Quản lý Dự án** toàn công ty; duyệt các hồ sơ dự án/đề xuất được gán trong luồng."
+              ],
+              [
+                "10. Ban Giám đốc",
+                "• **Hằng ngày:** Theo dõi toàn cảnh chỉ số vận hành đa chi nhánh trên **Tổng quan Hệ thống**; duyệt cấp cuối các đề xuất và khoản chi giá trị cao tại **Hộp thư Phê duyệt**.\n• **Hằng tháng:** Phê duyệt kỳ lương tại **Tính lương & Phiếu lương**, kiểm soát tổng hạn mức trên **Quản lý Ngân sách** và phát hành **Thông báo nội bộ** toàn công ty.\n• **Khi cần:** Tra cứu **Nhật ký hệ thống** và tải các báo cáo quản trị Excel/PDF.",
+                "Phạm vi **Toàn công ty**; có quyền giám sát toàn diện mà không bị làm phiền bởi thao tác nhập liệu chi tiết."
+              ],
+              [
+                "11. Quản trị Hệ thống",
+                "• **Khi có nhân sự mới / nghỉ việc:** Tạo tài khoản, gán vai trò & chi nhánh; bấm **Khóa** ngay tài khoản nhân sự nghỉ việc.\n• **Khi thay đổi quy trình / tổ chức:** Khai báo **Chi nhánh** mới, cập nhật **Quyền & Phân quyền hệ thống** và tinh chỉnh **Luồng phê duyệt** đa cấp.\n• **Định kỳ:** Kiểm tra **Nhật ký hệ thống** và hỗ trợ kỹ thuật cho toàn bộ người dùng.",
+                "Toàn quyền cấu hình toàn hệ thống; giới hạn cấp cho nhân sự chủ chốt và luôn đăng xuất sau khi thao tác trên máy dùng chung."
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "heading": "Phần 12. Câu hỏi Thường gặp (FAQ) & Thông tin Hỗ trợ Kỹ thuật",
+      "pageBreakBefore": true,
+      "roleMeta": {
+        "roles": "Tất cả 11 vai trò",
+        "scope": "Tự xử lý tình huống phổ biến & Liên hệ hỗ trợ",
+        "menuPath": "Tra cứu nhanh khi gặp vướng mắc"
+      },
+      "description": "Tổng hợp các câu hỏi thực tế phổ biến nhất từ người dùng cuối cùng hướng dẫn xử lý nhanh và đầu mối liên hệ chính thức.",
+      "tables": [
+        {
+          "title": "Bảng 12.1 — Câu hỏi Thường gặp (FAQ) & Cách tự xử lý",
+          "headers": ["Tình huống / Thông báo hiển thị", "Nguyên nhân thường gặp", "Cách tự xử lý nhanh"],
+          "colWidths": [29, 33, 38],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            [
+              "Không thấy một module hoặc menu trên thanh điều hướng bên trái",
+              "Tài khoản hiện tại chưa được cấp vai trò có quyền truy cập module đó.",
+              "Đối chiếu **Bảng 1.1** để xem vai trò tương ứng; nếu cần bổ sung quyền cho công việc, gửi **Yêu cầu Hỗ trợ IT** kèm xác nhận của Trưởng bộ phận."
+            ],
+            [
+              "Mở phiếu nhưng không thấy nút Phê duyệt",
+              "Bạn là người tạo phiếu (không được tự duyệt), phiếu chưa đến cấp duyệt của bạn, hoặc phiếu thuộc phòng ban/chi nhánh ngoài phạm vi.",
+              "Kiểm tra mục **Lịch sử duyệt** trên phiếu để biết ai đang giữ bước hiện tại. Nếu sai tên Quản lý trực tiếp, liên hệ Phòng Nhân sự chỉnh trên hồ sơ nhân viên."
+            ],
+            [
+              "Đã gửi phiếu Thanh toán nhưng Kế toán báo thiếu hóa đơn",
+              "Kế toán đã bấm **Yêu cầu bổ sung** trên phiếu để chờ bạn cập nhật chứng từ.",
+              "Mở lại đúng mã phiếu thanh toán đó, xem ghi chú của Kế toán, tải bổ sung tệp hóa đơn/chứng từ rồi bấm gửi lại — không cần tạo phiếu mới."
+            ],
+            [
+              "Chưa thấy Phiếu lương tháng mới tại Phiếu lương của tôi",
+              "Kỳ lương tháng này đang ở trạng thái Nháp hoặc Chờ duyệt, chưa được xác nhận chi trả chính thức.",
+              "Chờ thông báo phát hành phiếu lương từ **Kế toán Lương (C&B)**; ngay khi phát hành, phiếu lương sẽ tự động hiển thị kèm nút **Tải PDF**."
+            ],
+            [
+              "Không nhìn thấy một dự án đang chạy hoặc không bình luận được trong dự án",
+              "Dự án đang đặt chế độ *Chỉ thành viên được mời*, hoặc bạn mới chỉ có quyền Xem mà chưa được thêm làm Thành viên đóng góp.",
+              "Liên hệ **Quản lý dự án (PM)** hoặc **PMO** thêm bạn vào tab **Thành viên** với vai trò Thành viên đóng góp."
+            ],
+            [
+              "Báo lỗi khi tải tệp đính kèm lên hệ thống",
+              "Tệp vượt dung lượng tối đa (**10MB/tệp**) hoặc định dạng tệp không nằm trong danh sách cho phép (PDF, PNG, JPG, XLSX, DOCX).",
+              "Nén nhỏ tệp ảnh/PDF xuống dưới 10MB hoặc lưu lại dưới dạng PDF/PNG rồi tải lại."
+            ],
+            [
+              "Hệ thống báo phiên làm việc không hợp lệ hoặc tải trang chậm",
+              "Bạn vừa đổi mật khẩu trên thiết bị khác, hết thời gian chờ bảo mật, hoặc đường truyền nội bộ tạm gián đoạn.",
+              "Bấm **Làm mới** hoặc **Đăng xuất** rồi đăng nhập lại. Nếu vẫn không truy cập được sau 1–2 phút, liên hệ **IT Helpdesk**."
+            ]
+          ]
+        },
+        {
+          "title": "Bảng 12.2 — Đầu mối Hỗ trợ Kỹ thuật & Nghiệp vụ",
+          "headers": ["Bộ phận tiếp nhận", "Nội dung hỗ trợ", "Kênh liên hệ & Thời gian phục vụ"],
+          "colWidths": [25, 41, 34],
+          "firstColBold": true,
+          "fontSize": 17,
+          "rows": [
+            [
+              "IT Helpdesk (Kỹ thuật viên IT)",
+              "Sự cố đăng nhập, quên mật khẩu, lỗi hiển thị, phân quyền truy cập, thiết bị & phần mềm làm việc.",
+              "• Tạo phiếu trực tiếp tại **Dịch vụ & Đề xuất → Yêu cầu Hỗ trợ IT**\n• Email: **it.helpdesk@operonhub.local**\n• Giờ làm việc: Thứ 2 – Thứ 6 (08:00 – 17:30)"
+            ],
+            [
+              "Phòng Nhân sự & C&B",
+              "Sai thông tin hồ sơ công việc, quản lý trực tiếp, hợp đồng, quỹ phép năm, bảng công tháng và phiếu lương.",
+              "• Email Nhân sự: **hr@operonhub.local**\n• Email Kế toán Lương: **payroll@operonhub.local**"
+            ],
+            [
+              "Phòng Tài chính – Kế toán",
+              "Kiểm soát hóa đơn, tiến độ giải ngân, quyết toán tạm ứng và điều chỉnh hạn mức quỹ ngân sách.",
+              "• Email Tài chính: **finance@operonhub.local**\n• Trao đổi trực tiếp trên khung bình luận của mã phiếu thanh toán."
+            ]
+          ]
+        }
+      ],
+      "callout": {
+        "type": "tip",
+        "title": "3 thông tin nên gửi kèm khi báo lỗi để được hỗ trợ ngay trong 1 lượt",
+        "text": "1. **Ảnh chụp toàn màn hình** vị trí hiển thị thông báo hoặc lỗi.\n2. **Mã phiếu / tên màn hình** bạn đang thao tác.\n3. **Mô tả ngắn 1–2 dòng** các bước bạn vừa bấm trước khi gặp tình huống đó."
+      }
+    }
+  ]
+}

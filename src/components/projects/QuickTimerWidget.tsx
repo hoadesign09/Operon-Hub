@@ -1,10 +1,50 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { IconAlertTriangle, IconPlayerStop, IconStopwatch } from '@tabler/icons-react';
+import { createTtlCache } from '@/lib/portable/ttl-cache';
 import type { TimeLogItemView } from '@/modules/projects/timelogs.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const ACTIVE_TIMER_POLL_MS = 60_000;
+const IDLE_TIMER_POLL_MS = 180_000;
+const INITIAL_MOUNT_DEDUPE_MS = 3_000;
+
+interface TimerApiResponse {
+  success?: boolean;
+  data?: TimeLogItemView | null;
+}
+
+const timerMountCache = createTtlCache<string, TimerApiResponse | null>({
+  ttlMs: INITIAL_MOUNT_DEDUPE_MS,
+  maxEntries: 2,
+});
+
+async function fetchActiveTimerPayload(
+  forceFresh: boolean,
+  signal?: AbortSignal,
+): Promise<TimerApiResponse | null> {
+  if (!forceFresh) {
+    return timerMountCache.getOrLoad('active', async () => {
+      const res = await fetch('/api/v1/pm/timelogs/timer', { cache: 'no-store' });
+      if (!res.ok) return null;
+      return (await res.json().catch(() => null)) as TimerApiResponse | null;
+    });
+  }
+
+  timerMountCache.delete('active');
+  const res = await fetch('/api/v1/pm/timelogs/timer', {
+    cache: 'no-store',
+    signal,
+  });
+  if (!res.ok) return null;
+  const json = (await res.json().catch(() => null)) as TimerApiResponse | null;
+  if (json?.success) {
+    timerMountCache.set('active', json);
+  }
+  return json;
+}
 
 function formatElapsed(startedAtIso: string | null, nowMs: number): string {
   if (!startedAtIso) return '00:00';
@@ -22,44 +62,103 @@ export function QuickTimerWidget() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [stopping, setStopping] = useState(false);
 
+  const inFlightControllerRef = useRef<AbortController | null>(null);
+  const lastFetchedAtRef = useRef<number>(0);
+
   useEffect(() => {
-    let mounted = true;
-    async function loadTimer() {
+    let active = true;
+
+    async function syncTimer(forceFresh: boolean) {
+      let controller: AbortController | null = null;
+      if (forceFresh) {
+        inFlightControllerRef.current?.abort();
+        controller = new AbortController();
+        inFlightControllerRef.current = controller;
+      }
+
       try {
-        const res = await fetch('/api/v1/pm/timelogs/timer');
-        if (!res.ok) return;
-        const json = (await res.json().catch(() => null)) as {
-          success?: boolean;
-          data?: TimeLogItemView | null;
-        } | null;
-        if (mounted && json?.success) {
+        const json = await fetchActiveTimerPayload(forceFresh, controller?.signal);
+        lastFetchedAtRef.current = Date.now();
+        if (active && !controller?.signal.aborted && json?.success) {
+          setActiveTimer(json.data ?? null);
+        }
+      } catch {
+        // Non-blocking widget (ignore abort / transient network error)
+      } finally {
+        if (controller && inFlightControllerRef.current === controller) {
+          inFlightControllerRef.current = null;
+        }
+      }
+    }
+
+    void syncTimer(false);
+
+    const onRefresh = () => {
+      void syncTimer(true);
+    };
+    window.addEventListener('operon-timer-updated', onRefresh);
+
+    return () => {
+      active = false;
+      window.removeEventListener('operon-timer-updated', onRefresh);
+      inFlightControllerRef.current?.abort();
+      inFlightControllerRef.current = null;
+    };
+  }, []);
+
+  const hasActiveTimer = activeTimer !== null;
+
+  useEffect(() => {
+    let active = true;
+    const pollMs = hasActiveTimer ? ACTIVE_TIMER_POLL_MS : IDLE_TIMER_POLL_MS;
+
+    async function pollTimer() {
+      inFlightControllerRef.current?.abort();
+      const controller = new AbortController();
+      inFlightControllerRef.current = controller;
+      try {
+        const json = await fetchActiveTimerPayload(true, controller.signal);
+        lastFetchedAtRef.current = Date.now();
+        if (active && !controller.signal.aborted && json?.success) {
           setActiveTimer(json.data ?? null);
         }
       } catch {
         // Non-blocking widget
+      } finally {
+        if (inFlightControllerRef.current === controller) {
+          inFlightControllerRef.current = null;
+        }
       }
     }
 
-    void loadTimer();
-    const onRefresh = () => {
-      void loadTimer();
-    };
-    window.addEventListener('operon-timer-updated', onRefresh);
     const poll = window.setInterval(() => {
-      void loadTimer();
-    }, 60000);
-    return () => {
-      mounted = false;
-      window.removeEventListener('operon-timer-updated', onRefresh);
-      window.clearInterval(poll);
+      if (document.visibilityState === 'visible') {
+        void pollTimer();
+      }
+    }, pollMs);
+
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAtRef.current >= pollMs
+      ) {
+        void pollTimer();
+      }
     };
-  }, []);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [hasActiveTimer]);
 
   useEffect(() => {
-    if (!activeTimer) return;
+    if (!hasActiveTimer) return;
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [activeTimer]);
+  }, [hasActiveTimer]);
 
   if (!activeTimer) {
     return null;

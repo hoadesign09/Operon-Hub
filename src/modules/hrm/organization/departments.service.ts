@@ -168,41 +168,42 @@ export async function listDepartments(
     baseQuery = baseQuery.where('d.is_active', '=', 0);
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('d.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('d.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'd.id',
+        'd.branch_id',
+        'b.code as branch_code',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.parent_id',
+        'p.name as parent_name',
+        'p.name_en as parent_name_en',
+        'd.code',
+        'd.name',
+        'd.name_en',
+        'd.description',
+        'd.manager_employee_id',
+        'mgr.full_name as manager_name',
+        'mgr.employee_code as manager_code',
+        'mgr.work_email as manager_email',
+        'mgr_pos.name as manager_position',
+        'mgr_pos.name_en as manager_position_en',
+        'd.sort_order',
+        'd.is_active',
+        'd.created_at',
+      ])
+      .orderBy('d.branch_id', 'asc')
+      .orderBy('d.sort_order', 'asc')
+      .orderBy('d.name', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'd.id',
-      'd.branch_id',
-      'b.code as branch_code',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.parent_id',
-      'p.name as parent_name',
-      'p.name_en as parent_name_en',
-      'd.code',
-      'd.name',
-      'd.name_en',
-      'd.description',
-      'd.manager_employee_id',
-      'mgr.full_name as manager_name',
-      'mgr.employee_code as manager_code',
-      'mgr.work_email as manager_email',
-      'mgr_pos.name as manager_position',
-      'mgr_pos.name_en as manager_position_en',
-      'd.sort_order',
-      'd.is_active',
-      'd.created_at',
-    ])
-    .orderBy('d.branch_id', 'asc')
-    .orderBy('d.sort_order', 'asc')
-    .orderBy('d.name', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const deptIds = rows.map((row) => Number(row.id));
   const countByDept = new Map<number, number>();

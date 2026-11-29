@@ -16,6 +16,7 @@ import {
 } from '@/lib/portable/pagination';
 import { createApprovalRequest } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import {
@@ -142,6 +143,74 @@ function toIsoDateOnly(val: Date | string | null | undefined): string | null {
 
 function toIsoDateTime(val: Date | string): string {
   return val instanceof Date ? val.toISOString() : new Date(val).toISOString();
+}
+
+const PROJECT_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'name',
+  'description',
+  'branch_id',
+  'department_id',
+  'owner_employee_id',
+  'manager_employee_id',
+  'methodology',
+  'visibility',
+  'priority',
+  'status',
+  'health_status',
+  'start_date',
+  'target_end_date',
+  'actual_end_date',
+  'baseline_start_date',
+  'baseline_end_date',
+  'planned_budget',
+  'actual_cost',
+  'progress_percent',
+  'task_seq_counter',
+  'approval_request_id',
+  'color_hex',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+const PROJECT_MEMBER_SNAPSHOT_COLUMNS = [
+  'id',
+  'project_id',
+  'employee_id',
+  'project_role',
+  'allocation_percent',
+  'hourly_cost_rate',
+  'joined_at',
+  'left_at',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadProjectSnapshot(
+  executor: DbExecutor,
+  projectId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('projects')
+    .select([...PROJECT_SNAPSHOT_COLUMNS])
+    .where('id', '=', projectId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
+}
+
+async function loadProjectMemberSnapshot(
+  executor: DbExecutor,
+  memberId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('project_members')
+    .select([...PROJECT_MEMBER_SNAPSHOT_COLUMNS])
+    .where('id', '=', memberId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
 }
 
 export async function listProjects(
@@ -772,13 +841,19 @@ export async function createProject(
     });
   }
 
+  const afterSnapshot = await loadProjectSnapshot(db, projectId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_CREATE',
+    actionType: 'CREATE',
     entityType: 'projects',
     entityId: String(projectId),
-    newValues: { code: normalizedCode, name: input.name, methodology: input.methodology },
+    entityCode: normalizedCode,
+    entityLabel: input.name.trim(),
+    oldValues: null,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -813,6 +888,8 @@ export async function updateProject(
     );
   }
 
+  const beforeSnapshot = await loadProjectSnapshot(db, access.project.id);
+
   await db
     .updateTable('projects')
     .set({
@@ -841,18 +918,19 @@ export async function updateProject(
     .where('id', '=', access.project.id)
     .execute();
 
+  const afterSnapshot = await loadProjectSnapshot(db, access.project.id);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_UPDATE',
+    actionType: 'UPDATE',
     entityType: 'projects',
     entityId: String(access.project.id),
-    oldValues: {
-      name: current.name,
-      healthStatus: current.health_status,
-      visibility: current.visibility,
-    },
-    newValues: input as Record<string, unknown>,
+    entityCode: access.project.code,
+    entityLabel: typeof afterSnapshot?.name === 'string' ? afterSnapshot.name : current.name,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -900,6 +978,8 @@ export async function transitionProjectStatus(
     approvalRequestId = approval.approvalRequestId;
   }
 
+  const beforeSnapshot = await loadProjectSnapshot(db, access.project.id);
+
   await db
     .updateTable('projects')
     .set({
@@ -911,14 +991,25 @@ export async function transitionProjectStatus(
     .where('id', '=', access.project.id)
     .execute();
 
+  const afterSnapshot = await loadProjectSnapshot(db, access.project.id);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_STATUS_TRANSITION',
+    actionType:
+      input.targetStatus === 'CANCELLED'
+        ? 'CANCEL'
+        : input.targetStatus === 'ARCHIVED'
+          ? 'DELETE'
+          : 'STATUS_CHANGE',
     entityType: 'projects',
     entityId: String(access.project.id),
-    oldValues: { status: access.project.status },
-    newValues: { status: input.targetStatus, reason: input.reason ?? null },
+    entityCode: access.project.code,
+    entityLabel: access.project.name,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason: input.reason?.trim() || null,
     ipAddress,
   });
 
@@ -956,7 +1047,12 @@ export async function addProjectMember(
     throw new AppError('MEMBER_ALREADY_IN_PROJECT', 'Nhân viên này đã là thành viên của dự án.', 409);
   }
 
+  let beforeSnapshot: Record<string, unknown> | null = null;
+  let memberRowId: number;
+
   if (existing) {
+    memberRowId = Number(existing.id);
+    beforeSnapshot = await loadProjectMemberSnapshot(db, memberRowId);
     await db
       .updateTable('project_members')
       .set({
@@ -968,10 +1064,10 @@ export async function addProjectMember(
         deleted_at: null,
         updated_by: auth.userId,
       })
-      .where('id', '=', Number(existing.id))
+      .where('id', '=', memberRowId)
       .execute();
   } else {
-    await db
+    const inserted = await db
       .insertInto('project_members')
       .values({
         project_id: access.project.id,
@@ -983,8 +1079,11 @@ export async function addProjectMember(
         created_by: auth.userId,
         updated_by: auth.userId,
       })
-      .execute();
+      .executeTakeFirstOrThrow();
+    memberRowId = Number(inserted.insertId);
   }
+
+  const afterSnapshot = await loadProjectMemberSnapshot(db, memberRowId);
 
   if (employee.user_id && Number(employee.user_id) !== auth.userId) {
     await createNotification({
@@ -1001,9 +1100,13 @@ export async function addProjectMember(
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_MEMBER_ADD',
+    actionType: 'CREATE',
     entityType: 'project_members',
     entityId: `${access.project.id}:${input.employeeId}`,
-    newValues: { employeeId: input.employeeId, projectRole: input.projectRole },
+    entityCode: access.project.code,
+    entityLabel: `${access.project.name} — ${employee.full_name}`,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1057,6 +1160,8 @@ export async function updateProjectMember(
     }
   }
 
+  const beforeSnapshot = await loadProjectMemberSnapshot(db, memberId);
+
   await db
     .updateTable('project_members')
     .set({
@@ -1072,14 +1177,19 @@ export async function updateProjectMember(
     .where('id', '=', memberId)
     .execute();
 
+  const afterSnapshot = await loadProjectMemberSnapshot(db, memberId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_MEMBER_UPDATE',
+    actionType: 'UPDATE',
     entityType: 'project_members',
     entityId: String(memberId),
-    oldValues: { projectRole: member.project_role },
-    newValues: input as Record<string, unknown>,
+    entityCode: access.project.code,
+    entityLabel: access.project.name,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1128,6 +1238,7 @@ export async function removeProjectMember(
     }
   }
 
+  const beforeSnapshot = await loadProjectMemberSnapshot(db, memberId);
   const now = new Date();
   await db
     .updateTable('project_members')
@@ -1139,13 +1250,19 @@ export async function removeProjectMember(
     .where('id', '=', memberId)
     .execute();
 
+  const afterSnapshot = await loadProjectMemberSnapshot(db, memberId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'PROJECT_MEMBER_REMOVE',
+    actionType: 'DELETE',
     entityType: 'project_members',
     entityId: String(memberId),
-    oldValues: { employeeId: Number(member.employee_id), projectRole: member.project_role },
+    entityCode: access.project.code,
+    entityLabel: access.project.name,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 

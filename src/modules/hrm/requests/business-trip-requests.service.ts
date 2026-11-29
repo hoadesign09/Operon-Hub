@@ -20,6 +20,7 @@ import {
 } from '@/modules/approvals/approvals.service';
 import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
   isEmployeeWithinScope,
@@ -68,6 +69,68 @@ const STATUS_LABELS: Record<LeaveRequestStatus, string> = {
 
 function toIsoDate(value: Date | string): string {
   return value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : String(value).slice(0, 10);
+}
+
+async function fetchBusinessTripSnapshot(
+  id: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('business_trip_requests as bt')
+    .leftJoin('employees as e', 'e.id', 'bt.employee_id')
+    .select([
+      'bt.id',
+      'bt.request_code',
+      'bt.employee_id',
+      'e.full_name as employee_name',
+      'bt.destination',
+      'bt.start_date',
+      'bt.end_date',
+      'bt.total_days',
+      'bt.purpose',
+      'bt.estimated_cost',
+      'bt.status',
+      'bt.approval_request_id',
+      'bt.created_by',
+      'bt.updated_by',
+      'bt.deleted_at',
+    ])
+    .where('bt.id', '=', id)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const entityLabel = row.employee_name
+    ? `${row.request_code} — ${row.employee_name} (${row.destination})`
+    : `${row.request_code} — ${row.destination}`;
+
+  return {
+    entityCode: row.request_code,
+    entityLabel,
+    snapshot: {
+      id: Number(row.id),
+      request_code: row.request_code,
+      employee_id: Number(row.employee_id),
+      destination: row.destination,
+      start_date: toIsoDate(row.start_date),
+      end_date: toIsoDate(row.end_date),
+      total_days: Number(row.total_days),
+      purpose: row.purpose,
+      estimated_cost: Number(row.estimated_cost),
+      status: row.status,
+      approval_request_id:
+        row.approval_request_id !== null ? Number(row.approval_request_id) : null,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 async function resolveCurrentEmployee(userId: number) {
@@ -347,38 +410,39 @@ export async function listBusinessTripRequests(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('bt.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('bt.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'bt.id',
+        'bt.request_code',
+        'bt.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'bt.destination',
+        'bt.start_date',
+        'bt.end_date',
+        'bt.total_days',
+        'bt.purpose',
+        'bt.estimated_cost',
+        'bt.status',
+        'bt.approval_request_id',
+        'bt.created_at',
+      ])
+      .orderBy('bt.start_date', 'desc')
+      .orderBy('bt.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'bt.id',
-      'bt.request_code',
-      'bt.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'bt.destination',
-      'bt.start_date',
-      'bt.end_date',
-      'bt.total_days',
-      'bt.purpose',
-      'bt.estimated_cost',
-      'bt.status',
-      'bt.approval_request_id',
-      'bt.created_at',
-    ])
-    .orderBy('bt.start_date', 'desc')
-    .orderBy('bt.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: BusinessTripRequestItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -509,6 +573,23 @@ export async function createBusinessTripRequest(
       createdApprovalId = submitRes.approvalRequestId;
     }
 
+    const after = await fetchBusinessTripSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: input.submitNow ? 'BUSINESS_TRIP_SUBMIT' : 'BUSINESS_TRIP_CREATE',
+      actionType: 'CREATE',
+      entityType: 'business_trip_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? finalCode,
+      entityLabel: after?.entityLabel ?? finalCode,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      changeReason: input.purpose.trim(),
+      ipAddress,
+      trx,
+    });
+
     return { createdId: id, approvalRequestId: createdApprovalId };
   });
 
@@ -520,22 +601,6 @@ export async function createBusinessTripRequest(
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn công tác vừa tạo.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: input.submitNow ? 'BUSINESS_TRIP_SUBMIT' : 'BUSINESS_TRIP_CREATE',
-    entityType: 'business_trip_requests',
-    entityId: createdId,
-    newValues: {
-      requestCode: created.requestCode,
-      destination: created.destination,
-      totalDays: created.totalDays,
-      estimatedCost: created.estimatedCost,
-      status: created.status,
-    },
-    ipAddress,
-  });
 
   return created;
 }
@@ -591,6 +656,8 @@ export async function updateBusinessTripRequest(
       : Number(existing.estimated_cost);
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchBusinessTripSnapshot(id, trx);
+
     await checkTripOverlapInTrx(trx, Number(existing.employee_id), nextStartDate, nextEndDate, id);
 
     await trx
@@ -607,26 +674,28 @@ export async function updateBusinessTripRequest(
       })
       .where('id', '=', id)
       .execute();
+
+    const after = await fetchBusinessTripSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'BUSINESS_TRIP_UPDATE',
+      actionType: 'UPDATE',
+      entityType: 'business_trip_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? before?.entityCode ?? null,
+      entityLabel: after?.entityLabel ?? before?.entityLabel ?? null,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const updated = await fetchTripByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn công tác sau cập nhật.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'BUSINESS_TRIP_UPDATE',
-    entityType: 'business_trip_requests',
-    entityId: id,
-    newValues: {
-      destination: updated.destination,
-      totalDays: updated.totalDays,
-      estimatedCost: updated.estimatedCost,
-    },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -676,7 +745,8 @@ export async function submitBusinessTripRequest(
       throw new AppError('INVALID_TRIP_STATUS', 'Chỉ có thể gửi duyệt đơn ở trạng thái Nháp.', 409);
     }
 
-    return submitTripInTrx(trx, {
+    const before = await fetchBusinessTripSnapshot(id, trx);
+    const submitRes = await submitTripInTrx(trx, {
       id: Number(row.id),
       requestCode: row.request_code,
       employeeId: Number(row.employee_id),
@@ -691,6 +761,24 @@ export async function submitBusinessTripRequest(
       purpose: row.purpose,
       requesterUserId: auth.userId,
     });
+
+    const after = await fetchBusinessTripSnapshot(id, trx);
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'BUSINESS_TRIP_SUBMIT',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'business_trip_requests',
+      entityId: id,
+      entityCode: after?.entityCode ?? row.request_code,
+      entityLabel: after?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return submitRes;
   });
 
   await notifyApprovalRequestCreated(approvalRequestId);
@@ -699,16 +787,6 @@ export async function submitBusinessTripRequest(
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn công tác sau khi gửi.', 500);
   }
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'BUSINESS_TRIP_SUBMIT',
-    entityType: 'business_trip_requests',
-    entityId: id,
-    newValues: { status: updated.status, approvalRequestId },
-    ipAddress,
-  });
 
   return updated;
 }
@@ -737,6 +815,8 @@ export async function cancelBusinessTripRequest(
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn công tác này.', 403);
   }
 
+  const before = await fetchBusinessTripSnapshot(id, db);
+
   if (row.status === 'DRAFT') {
     await db
       .updateTable('business_trip_requests')
@@ -759,6 +839,7 @@ export async function cancelBusinessTripRequest(
     );
   }
 
+  const after = await fetchBusinessTripSnapshot(id, db);
   const updated = await fetchTripByIdInternal(id);
   if (!updated) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại đơn công tác sau khi hủy.', 500);
@@ -768,9 +849,14 @@ export async function cancelBusinessTripRequest(
     userId: auth.userId,
     moduleCode: 'hrm',
     action: 'BUSINESS_TRIP_CANCEL',
+    actionType: 'CANCEL',
     entityType: 'business_trip_requests',
     entityId: id,
-    newValues: { status: updated.status, comment: comment?.trim() || null },
+    entityCode: after?.entityCode ?? before?.entityCode ?? updated.requestCode,
+    entityLabel: after?.entityLabel ?? before?.entityLabel ?? updated.requestCode,
+    oldValues: before?.snapshot ?? null,
+    newValues: after?.snapshot ?? null,
+    changeReason: comment?.trim() || null,
     ipAddress,
   });
 
@@ -808,20 +894,31 @@ export async function softDeleteBusinessTripRequest(
     );
   }
 
-  await db
-    .updateTable('business_trip_requests')
-    .set({ deleted_at: new Date(), updated_by: auth.userId })
-    .where('id', '=', id)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchBusinessTripSnapshot(id, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'BUSINESS_TRIP_DELETE',
-    entityType: 'business_trip_requests',
-    entityId: id,
-    oldValues: { requestCode: row.request_code, status: row.status },
-    ipAddress,
+    await trx
+      .updateTable('business_trip_requests')
+      .set({ deleted_at: new Date(), updated_by: auth.userId })
+      .where('id', '=', id)
+      .execute();
+
+    const after = await fetchBusinessTripSnapshot(id, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'BUSINESS_TRIP_DELETE',
+      actionType: 'DELETE',
+      entityType: 'business_trip_requests',
+      entityId: id,
+      entityCode: before?.entityCode ?? row.request_code,
+      entityLabel: before?.entityLabel ?? row.request_code,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return { id, deleted: true };

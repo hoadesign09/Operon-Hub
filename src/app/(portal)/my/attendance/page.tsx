@@ -92,14 +92,34 @@ const SOURCE_LABEL_MAP: Record<string, { vi: string; en: string }> = {
   MANUAL: { vi: 'HR chỉnh tay', en: 'HR Manual' },
 };
 
-function getCurrentVnTimeString(): string {
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(new Date());
+const VN_TIME_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+function LiveVnClock() {
+  const [clockText, setClockText] = useState('--:--:--');
+
+  useEffect(() => {
+    const updateClock = () => {
+      setClockText(VN_TIME_FORMATTER.format(new Date()));
+    };
+    const initTimer = window.setTimeout(updateClock, 0);
+    const timer = window.setInterval(updateClock, 1000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <div className="font-mono text-4xl font-bold tracking-tight text-slate-900">
+      {clockText}
+    </div>
+  );
 }
 
 export default function MyAttendancePage() {
@@ -119,20 +139,12 @@ export default function MyAttendancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [clockText, setClockText] = useState('--:--:--');
   const [actionNote, setActionNote] = useState('');
   const [isActing, setIsActing] = useState(false);
   const [actionBanner, setActionBanner] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setClockText(getCurrentVnTimeString());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -266,7 +278,7 @@ export default function MyAttendancePage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            {tr('Chấm công của tôi (ESS)', 'My Attendance (ESS)')}
+            {tr('Chấm công của tôi', 'My Attendance')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {tr(
@@ -278,6 +290,8 @@ export default function MyAttendancePage() {
 
         <div className="flex items-center gap-2">
           <select
+            id="my-attendance-month"
+            name="month"
             value={month}
             onChange={(e) => triggerReload(year, Number(e.target.value))}
             aria-label={tr('Chọn tháng', 'Select month')}
@@ -290,6 +304,8 @@ export default function MyAttendancePage() {
             ))}
           </select>
           <select
+            id="my-attendance-year"
+            name="year"
             value={year}
             onChange={(e) => triggerReload(Number(e.target.value), month)}
             aria-label={tr('Chọn năm', 'Select year')}
@@ -366,9 +382,7 @@ export default function MyAttendancePage() {
                   )}
                 </div>
 
-                <div className="font-mono text-4xl font-bold tracking-tight text-slate-900">
-                  {clockText}
-                </div>
+                <LiveVnClock />
 
                 <div className="text-sm text-slate-600">
                   <span className="font-semibold text-slate-800">
@@ -420,10 +434,13 @@ export default function MyAttendancePage() {
                 </div>
 
                 <input
+                  id="my-attendance-note"
+                  name="note"
                   type="text"
                   value={actionNote}
                   disabled={isActing}
                   onChange={(e) => setActionNote(e.target.value)}
+                  aria-label={tr('Ghi chú chấm công', 'Attendance note')}
                   placeholder={tr(
                     'Ghi chú chấm công (tùy chọn, VD: Làm việc tại văn phòng)...',
                     'Attendance note (optional, e.g. Working from office)...',

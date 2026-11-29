@@ -5,6 +5,7 @@ import {
   type PaginationMeta,
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import { invalidateAuthContextCache } from '@/modules/auth/auth.service';
 import type { CreateBranchInput, UpdateBranchInput } from '@/modules/branches/branches.schema';
 import { AppError } from '@/shared/api-response';
 
@@ -77,30 +78,31 @@ export async function listBranches(query: {
     baseQuery = baseQuery.where('is_active', '=', 0);
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'id',
+        'code',
+        'name',
+        'name_en',
+        'tax_code',
+        'address',
+        'phone',
+        'is_headquarters',
+        'is_active',
+        'created_at',
+        'updated_at',
+      ])
+      .orderBy('is_headquarters', 'desc')
+      .orderBy('name', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'id',
-      'code',
-      'name',
-      'name_en',
-      'tax_code',
-      'address',
-      'phone',
-      'is_headquarters',
-      'is_active',
-      'created_at',
-      'updated_at',
-    ])
-    .orderBy('is_headquarters', 'desc')
-    .orderBy('name', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   return {
     items: rows.map(mapBranchRow),
@@ -152,6 +154,8 @@ export async function createBranch(
 
     return Number(result.insertId);
   });
+
+  invalidateAuthContextCache();
 
   const row = await db
     .selectFrom('branches')
@@ -266,6 +270,8 @@ export async function updateBranch(
       .execute();
   });
 
+  invalidateAuthContextCache();
+
   const updated = await db
     .selectFrom('branches')
     .select([
@@ -330,6 +336,8 @@ export async function softDeleteBranch(
     .set({ deleted_at: new Date(), is_active: 0, updated_by: actorId })
     .where('id', '=', branchId)
     .execute();
+
+  invalidateAuthContextCache();
 
   await recordAuditLog({
     userId: actorId,

@@ -9,6 +9,7 @@ import {
 import { rankAfter, rankBetween } from '@/lib/portable/fractional-rank';
 import { wouldCreateCycle } from '@/lib/portable/tree-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import { recordTaskActivity } from '@/modules/projects/collaboration.service';
@@ -151,6 +152,50 @@ function toIsoDateTime(val: Date | string | null | undefined): string | null {
     return null;
   }
   return val instanceof Date ? val.toISOString() : new Date(val).toISOString();
+}
+
+const TASK_SNAPSHOT_COLUMNS = [
+  'id',
+  'project_id',
+  'parent_task_id',
+  'column_id',
+  'sprint_id',
+  'milestone_id',
+  'task_key',
+  'title',
+  'description',
+  'task_type',
+  'priority',
+  'status_category',
+  'reporter_employee_id',
+  'start_date',
+  'due_date',
+  'baseline_start_date',
+  'baseline_due_date',
+  'completed_at',
+  'estimated_hours',
+  'actual_hours',
+  'story_points',
+  'progress_percent',
+  'sort_rank',
+  'is_blocked',
+  'blocked_reason',
+  'version',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadTaskSnapshot(
+  executor: DbExecutor,
+  taskId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('tasks')
+    .select([...TASK_SNAPSHOT_COLUMNS])
+    .where('id', '=', taskId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
 }
 
 /**
@@ -1092,6 +1137,8 @@ export async function createTask(
     return tid;
   });
 
+  const afterSnapshot = await loadTaskSnapshot(db, createdTaskId);
+
   await Promise.all([
     recordTaskActivity({
       projectId: access.project.id,
@@ -1105,9 +1152,13 @@ export async function createTask(
       userId: auth.userId,
       moduleCode: 'projects',
       action: 'TASK_CREATE',
+      actionType: 'CREATE',
       entityType: 'tasks',
       entityId: String(createdTaskId),
-      newValues: { projectId: access.project.id, title: input.title },
+      entityCode: typeof afterSnapshot?.task_key === 'string' ? afterSnapshot.task_key : null,
+      entityLabel: input.title.trim(),
+      oldValues: null,
+      newValues: afterSnapshot,
       ipAddress,
     }),
   ]);
@@ -1244,6 +1295,8 @@ export async function updateTask(
     }
   }
 
+  const beforeSnapshot = await loadTaskSnapshot(db, taskId);
+
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable('tasks')
@@ -1357,14 +1410,28 @@ export async function updateTask(
     });
   }
 
+  const afterSnapshot = await loadTaskSnapshot(db, taskId);
+  const isColumnChanged =
+    input.columnId !== undefined && input.columnId !== Number(current.column_id);
+
   await recalculateProjectProgress(access.project.id);
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: 'projects',
     action: 'TASK_UPDATE',
+    actionType: isColumnChanged ? 'STATUS_CHANGE' : 'UPDATE',
     entityType: 'tasks',
     entityId: String(taskId),
-    newValues: { fields: Object.keys(input) },
+    entityCode:
+      typeof afterSnapshot?.task_key === 'string'
+        ? afterSnapshot.task_key
+        : typeof beforeSnapshot?.task_key === 'string'
+          ? beforeSnapshot.task_key
+          : null,
+    entityLabel: typeof afterSnapshot?.title === 'string' ? afterSnapshot.title : current.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason: input.blockedReason?.trim() || null,
     ipAddress,
   });
 
@@ -1427,6 +1494,7 @@ export async function moveTask(
   }
 
   const isDone = targetCol.status_category === 'DONE' || Number(targetCol.is_done_column) === 1;
+  const beforeSnapshot = await loadTaskSnapshot(db, taskId);
 
   await db
     .updateTable('tasks')
@@ -1443,6 +1511,32 @@ export async function moveTask(
     })
     .where('id', '=', taskId)
     .execute();
+
+  const afterSnapshot = await loadTaskSnapshot(db, taskId);
+  const isColumnChanged = Number(current.column_id) !== input.targetColumnId;
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: 'projects',
+    action: isColumnChanged ? 'TASK_STATUS_CHANGE' : 'TASK_MOVE',
+    actionType: isColumnChanged ? 'STATUS_CHANGE' : 'UPDATE',
+    entityType: 'tasks',
+    entityId: String(taskId),
+    entityCode:
+      typeof afterSnapshot?.task_key === 'string'
+        ? afterSnapshot.task_key
+        : typeof beforeSnapshot?.task_key === 'string'
+          ? beforeSnapshot.task_key
+          : null,
+    entityLabel:
+      typeof afterSnapshot?.title === 'string'
+        ? afterSnapshot.title
+        : typeof beforeSnapshot?.title === 'string'
+          ? beforeSnapshot.title
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+  });
 
   const colCountRow = await db
     .selectFrom('tasks')
@@ -1536,11 +1630,15 @@ export async function archiveTask(
     );
   }
 
+  const beforeSnapshot = await loadTaskSnapshot(db, taskId);
+
   await db
     .updateTable('tasks')
     .set({ deleted_at: new Date(), updated_by: auth.userId })
     .where('id', '=', taskId)
     .execute();
+
+  const afterSnapshot = await loadTaskSnapshot(db, taskId);
 
   await Promise.all([
     recordTaskActivity({
@@ -1555,9 +1653,13 @@ export async function archiveTask(
       userId: auth.userId,
       moduleCode: 'projects',
       action: 'TASK_ARCHIVE',
+      actionType: 'DELETE',
       entityType: 'tasks',
       entityId: String(taskId),
-      oldValues: { taskKey: current.task_key, title: current.title },
+      entityCode: current.task_key,
+      entityLabel: current.title,
+      oldValues: beforeSnapshot,
+      newValues: afterSnapshot,
       ipAddress,
     }),
   ]);

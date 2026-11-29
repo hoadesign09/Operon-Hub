@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -12,6 +13,7 @@ import {
   IconDownload,
   IconEdit,
   IconFileTypePdf,
+  IconHistory,
   IconLock,
   IconMessageCircle,
   IconPaperclip,
@@ -41,6 +43,14 @@ import { SkeletonDetailPage } from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
 
 interface ProposalDetailResponse extends EditableProposalData {
   proposalCode: string;
@@ -197,6 +207,7 @@ export default function ProposalDetailPage() {
   const [reloadTick, setReloadTick] = useState(0);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
   const [approvalComment, setApprovalComment] = useState('');
   const [actionError, setActionError] = useState('');
   const [isActing, setIsActing] = useState(false);
@@ -548,6 +559,14 @@ export default function ProposalDetailPage() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsVersionHistoryOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <IconHistory size={15} className="text-blue-600" />
+            <span>{tr('Lịch sử phiên bản', 'Version History')}</span>
+          </button>
           {canExport && (
             <button
               type="button"
@@ -1098,7 +1117,7 @@ export default function ProposalDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              {tr('Luồng Phê duyệt (Core Approval Engine)', 'Approval Workflow')}
+              {tr('Luồng Phê duyệt Đa cấp', 'Approval Workflow')}
             </h2>
             {detail.approval && (
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
@@ -1326,6 +1345,16 @@ export default function ProposalDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="proposals"
+          entityId={detail.id}
+          title={tr(`Lịch sử phiên bản — ${detail.proposalCode}`, `Version History — ${detail.proposalCode}`)}
+        />
       )}
     </div>
   );

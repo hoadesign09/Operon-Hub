@@ -6,6 +6,8 @@ import {
   type PaginationMeta,
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
+import { invalidateAuthContextCache } from '@/modules/auth/auth.service';
 import type { CreateUserInput, UpdateUserInput } from '@/modules/users/users.schema';
 import { AppError } from '@/shared/api-response';
 
@@ -27,6 +29,67 @@ export interface UserItem {
   lastLoginAt: string | null;
   createdAt: string;
   assignments: UserRoleAssignmentView[];
+}
+
+async function fetchUserSnapshot(
+  userId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  // Tuyệt đối KHÔNG chọn `password_hash` vào snapshot kiểm toán
+  const row = await executor
+    .selectFrom('users')
+    .select([
+      'id',
+      'email',
+      'full_name',
+      'avatar_url',
+      'status',
+      'last_login_at',
+      'created_by',
+      'updated_by',
+      'deleted_at',
+    ])
+    .where('id', '=', userId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const roleRows = await executor
+    .selectFrom('user_roles as ur')
+    .innerJoin('roles as r', 'r.id', 'ur.role_id')
+    .select(['ur.role_id', 'r.code as role_code', 'ur.branch_id'])
+    .where('ur.user_id', '=', userId)
+    .where('r.deleted_at', 'is', null)
+    .orderBy('ur.role_id', 'asc')
+    .orderBy('ur.branch_id', 'asc')
+    .execute();
+
+  return {
+    entityCode: row.email,
+    entityLabel: row.full_name,
+    snapshot: {
+      id: Number(row.id),
+      email: row.email,
+      full_name: row.full_name,
+      avatar_url: row.avatar_url,
+      status: row.status,
+      last_login_at: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
+      assignments: roleRows.map((r) => ({
+        role_id: Number(r.role_id),
+        role_code: r.role_code,
+        branch_id: r.branch_id !== null ? Number(r.branch_id) : null,
+      })),
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 async function fetchAssignmentsByUserIds(
@@ -99,17 +162,18 @@ export async function listUsers(query: {
     baseQuery = baseQuery.where('status', '=', query.status);
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('id').as('total'))
-    .executeTakeFirst();
+  const [countRow, userRows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select(['id', 'email', 'full_name', 'status', 'last_login_at', 'created_at'])
+      .orderBy('created_at', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const userRows = await baseQuery
-    .select(['id', 'email', 'full_name', 'status', 'last_login_at', 'created_at'])
-    .orderBy('created_at', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const userIds = userRows.map((u) => Number(u.id));
   const assignmentsMap = await fetchAssignmentsByUserIds(userIds);
@@ -216,8 +280,26 @@ export async function createUser(
         .execute();
     }
 
+    const after = await fetchUserSnapshot(userId, trx);
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'USER_CREATE',
+      actionType: 'CREATE',
+      entityType: 'users',
+      entityId: userId,
+      entityCode: after?.entityCode ?? input.email,
+      entityLabel: after?.entityLabel ?? input.fullName,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
     return userId;
   });
+
+  invalidateAuthContextCache(createdId);
 
   const userRow = await db
     .selectFrom('users')
@@ -235,21 +317,6 @@ export async function createUser(
     createdAt: new Date(userRow.created_at).toISOString(),
     assignments: assignmentsMap.get(createdId) ?? [],
   };
-
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'USER_CREATE',
-    entityType: 'users',
-    entityId: createdId,
-    newValues: {
-      email: createdUser.email,
-      fullName: createdUser.fullName,
-      status: createdUser.status,
-      roles: createdUser.assignments.map((a) => a.roleCode),
-    },
-    ipAddress,
-  });
 
   return createdUser;
 }
@@ -286,6 +353,8 @@ export async function updateUser(
   }
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchUserSnapshot(userId, trx);
+
     await trx
       .updateTable('users')
       .set({
@@ -318,7 +387,31 @@ export async function updateUser(
         .where('revoked_at', 'is', null)
         .execute();
     }
+
+    const after = await fetchUserSnapshot(userId, trx);
+    const isStatusOnlyChange =
+      input.status !== undefined &&
+      input.status !== existing.status &&
+      input.fullName === undefined &&
+      input.assignments === undefined;
+
+    await recordAuditLog({
+      userId: actorId,
+      moduleCode: 'core',
+      action: 'USER_UPDATE',
+      actionType: isStatusOnlyChange ? 'STATUS_CHANGE' : 'UPDATE',
+      entityType: 'users',
+      entityId: userId,
+      entityCode: after?.entityCode ?? existing.email,
+      entityLabel: after?.entityLabel ?? input.fullName ?? existing.full_name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
+
+  invalidateAuthContextCache(userId);
 
   const updatedRow = await db
     .selectFrom('users')
@@ -336,17 +429,6 @@ export async function updateUser(
     createdAt: new Date(updatedRow.created_at).toISOString(),
     assignments: assignmentsMap.get(userId) ?? [],
   };
-
-  await recordAuditLog({
-    userId: actorId,
-    moduleCode: 'core',
-    action: 'USER_UPDATE',
-    entityType: 'users',
-    entityId: userId,
-    oldValues: { fullName: existing.full_name, status: existing.status },
-    newValues: { fullName: updatedUser.fullName, status: updatedUser.status },
-    ipAddress,
-  });
 
   return updatedUser;
 }

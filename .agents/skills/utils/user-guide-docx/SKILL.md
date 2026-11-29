@@ -48,15 +48,16 @@ Trừ khi người dùng chỉ yêu cầu viết cho 1 chức năng nhỏ lẻ, 
 - Tạo thư mục `docs/user-guide/<slug-tai-lieu>/screenshots/` nếu chưa tồn tại.
 - Xác nhận ứng dụng đang chạy ở Local (`localhost`) và dùng dữ liệu mẫu sạch của DB `_dev`.
 
-### Bước 2: Mở Chrome & Chụp ảnh tuần tự (Playwright MCP)
-- Mở trình duyệt với khung hình chuẩn (`1366x768`), điều hướng tới URL ứng dụng bằng `browser_navigate`.
+### Bước 2: Mở Chrome & Chụp ảnh tuần tự (Playwright MCP hoặc `browser` subagent)
+- Ưu tiên sử dụng Playwright MCP (`browser_navigate`, `browser_take_screenshot`, `browser_close`) nếu đã cấu hình trong workspace; nếu không có Playwright MCP, ủy quyền cho subagent `browser` tích hợp sẵn của Antigravity để thao tác Chrome và chụp màn hình.
+- Mở trình duyệt với khung hình chuẩn (`1366x768`), điều hướng tới URL ứng dụng.
 - Trước khi chụp mỗi ảnh:
   - Đợi tải xong hoàn toàn (không còn spinner loading, không còn khung skeleton).
   - Đóng các popup thông báo/toast thừa nếu không liên quan đến bước đang hướng dẫn.
   - Điền sẵn dữ liệu mẫu đẹp vào form trước khi chụp màn hình form nhập liệu.
-- Gọi `browser_take_screenshot` lưu dạng `.png` vào thư mục `screenshots/` theo quy ước đánh số thứ tự:
+- Lưu ảnh chụp dạng `.png` vào thư mục `screenshots/` theo quy ước đánh số thứ tự:
   `01-dang-nhap.png`, `02-tong-quan.png`, `03-danh-sach.png`, `04-tao-moi.png`, `05-phe-duyet.png`, `06-xuat-bao-cao.png`.
-- Chụp xong toàn bộ luồng thì đóng trình duyệt (`browser_close`).
+- Chụp xong toàn bộ luồng thì đóng phiên trình duyệt (nếu dùng Playwright MCP).
 
 ### Bước 3: Soạn file JSON có cấu trúc (`content.json`)
 Lưu tại `docs/user-guide/<slug-tai-lieu>/content.json` theo đúng schema định dạng sẵn dưới đây:
@@ -133,3 +134,12 @@ Lưu tại `docs/user-guide/<slug-tai-lieu>/content.json` theo đúng schema đ�
     }
   ]
 }
+```
+
+### Bước 4: Xuất file Word (.docx) & Xác minh đầu ra
+- Chạy script có sẵn của dự án để sinh file Word chuẩn doanh nghiệp:
+  ```bash
+  node .agents/scripts/build-docx.js --input docs/user-guide/<slug-tai-lieu>/content.json --output docs/user-guide/<slug-tai-lieu>/HDSD-<slug-tai-lieu>.docx
+  ```
+- Xác minh kết quả đầu ra hiển thị `[DONE] Đã xuất file Word định dạng chuẩn: ... (đã chèn N ảnh)` với `N` khớp số ảnh đã chụp (không thiếu ảnh, không lỗi parse JSON).
+- Gửi lại đường dẫn tệp `.docx` vừa xuất cho người dùng kèm tóm tắt số phần và số ảnh minh họa đã chèn.

@@ -325,11 +325,15 @@ export async function exportPaymentsExcel(
   auth: AuthContext,
   query: ListPaymentsQuery,
 ): Promise<{ filename: string; buffer: Buffer }> {
-  const { items } = await listPayments(auth, {
-    ...query,
-    page: 1,
-    limit: 5000,
-  });
+  const { items } = await listPayments(
+    auth,
+    {
+      ...query,
+      page: 1,
+      limit: 5000,
+    },
+    { maxLimit: 5000 },
+  );
 
   const rows = items.map((item, idx) => ({
     stt: idx + 1,

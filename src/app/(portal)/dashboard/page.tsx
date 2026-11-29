@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   IconAlertTriangle,
@@ -21,11 +22,14 @@ import {
   IconSpeakerphone,
   IconUsers,
 } from '@tabler/icons-react';
-import { HrmDashboardCharts } from '@/components/hrm/HrmDashboardCharts';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { DashboardMyTasksWidget } from '@/components/projects/DashboardMyTasksWidget';
 import { SystemStatusCard } from '@/components/system/SystemStatusCard';
-import { SkeletonDashboard } from '@/components/ui/Skeleton';
+import {
+  Skeleton,
+  SkeletonDashboard,
+  SkeletonDashboardCharts,
+} from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import type { DashboardSummaryData } from '@/modules/hrm/dashboard/dashboard.service';
@@ -35,6 +39,14 @@ import {
   formatPeriodLabel,
   type TranslationKey,
 } from '@/shared/i18n/translator';
+
+const HrmDashboardCharts = dynamic(
+  () => import('@/components/hrm/HrmDashboardCharts').then((m) => m.HrmDashboardCharts),
+  {
+    ssr: false,
+    loading: () => <SkeletonDashboardCharts count={4} />,
+  },
+);
 
 const ATTENDANCE_SELF_STYLES: Record<
   'NOT_CHECKED_IN' | 'CHECKED_IN' | 'CHECKED_OUT',
@@ -110,13 +122,20 @@ export default function DashboardPage() {
           throw new Error(json?.error?.message ?? 'LOAD_ERROR');
         }
 
-        setData(json.data);
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        const nextData = json.data;
+        startTransition(() => {
+          setData(nextData);
+          setIsLoading(false);
+        });
       } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
         setErrorMessage(err instanceof Error ? err.message : 'NETWORK_ERROR');
-      } finally {
         setIsLoading(false);
       }
     })();
@@ -150,6 +169,10 @@ export default function DashboardPage() {
 
   const periodLabel = formatPeriodLabel(locale, selectedMonth, selectedYear);
   const yearOptions = [initialPeriod.year - 1, initialPeriod.year, initialPeriod.year + 1];
+  const expectedChartCount =
+    (hasPermission('hrm.employees.read') ? 2 : 0) +
+    (hasPermission('hrm.attendance.read') ? 1 : 0) +
+    (hasPermission('hrm.payroll.read') ? 1 : 0);
   const resolvedError =
     errorMessage === 'LOAD_ERROR'
       ? t('dashboard.loadError')
@@ -182,6 +205,8 @@ export default function DashboardPage() {
           {canReadDashboard && (
             <div className="flex flex-wrap items-center gap-2">
               <select
+                id="dashboard-month"
+                name="month"
                 aria-label={t('dashboard.selectMonth')}
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
@@ -195,6 +220,8 @@ export default function DashboardPage() {
               </select>
 
               <select
+                id="dashboard-year"
+                name="year"
                 aria-label={t('dashboard.selectYear')}
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
@@ -220,7 +247,7 @@ export default function DashboardPage() {
         </div>
 
         {/* ESS Quick Strip embedded inside Command Hero when employee profile is linked */}
-        {data?.selfService && (
+        {data?.selfService ? (
           <div className="relative z-10 mt-5 border-t border-white/10 pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs text-slate-300">
@@ -320,7 +347,32 @@ export default function DashboardPage() {
               </Link>
             </div>
           </div>
-        )}
+        ) : (isLoading || (!data && !resolvedError)) && canReadDashboard ? (
+          <div
+            aria-hidden="true"
+            className="relative z-10 mt-5 border-t border-white/10 pt-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <Skeleton tone="dark" className="h-4 w-72 max-w-full" />
+              <Skeleton tone="dark" className="h-6 w-40" rounded="full" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((slot) => (
+                <div
+                  key={slot}
+                  className="rounded-xl border border-white/10 bg-white/8 p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <Skeleton tone="dark" className="h-3 w-24" />
+                    <Skeleton tone="dark" className="h-4 w-4" rounded="xs" />
+                  </div>
+                  <Skeleton tone="dark" className="mt-2 h-6 w-20" />
+                  <Skeleton tone="dark" className="mt-1.5 h-3 w-28" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Main Dashboard States */}
@@ -328,8 +380,8 @@ export default function DashboardPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
           {t('dashboard.noPermission')}
         </div>
-      ) : isLoading ? (
-        <SkeletonDashboard />
+      ) : isLoading || (!data && !resolvedError) ? (
+        <SkeletonDashboard chartCount={expectedChartCount} />
       ) : resolvedError ? (
         <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-xs">
           <p className="text-sm font-medium text-rose-700">{resolvedError}</p>
@@ -554,11 +606,17 @@ export default function DashboardPage() {
           </div>
 
           {/* Interactive Recharts Section */}
-          <HrmDashboardCharts
-            visibility={data.visibility}
-            charts={data.charts}
-            periodLabel={periodLabel}
-          />
+          {(data.visibility.canViewWorkforce ||
+            data.visibility.canViewAttendance ||
+            data.visibility.canViewPayroll) && (
+            <div className="min-h-[340px]">
+              <HrmDashboardCharts
+                visibility={data.visibility}
+                charts={data.charts}
+                periodLabel={periodLabel}
+              />
+            </div>
+          )}
 
           {/* 3 Bento Action Widgets */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

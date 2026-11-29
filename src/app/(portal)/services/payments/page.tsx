@@ -171,13 +171,17 @@ export default function PaymentsListPage() {
 
     const sumParams = new URLSearchParams();
     if (selectedBranchId) sumParams.set('branchId', String(selectedBranchId));
+    const sumQuery = sumParams.toString();
+    const summaryUrl = sumQuery
+      ? `/api/v1/payments/summary?${sumQuery}`
+      : '/api/v1/payments/summary';
 
     Promise.all([
       fetch(`/api/v1/payments?${params.toString()}`, {
         cache: 'no-store',
         signal: controller.signal,
       }),
-      fetch(`/api/v1/payments/summary?${sumParams.toString()}`, {
+      fetch(summaryUrl, {
         cache: 'no-store',
         signal: controller.signal,
       }),
@@ -595,9 +599,12 @@ export default function PaymentsListPage() {
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
             />
             <input
+              id="payments-search"
+              name="search"
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
+              aria-label={tr('Tìm kiếm phiếu thanh toán', 'Search payment requests')}
               placeholder={tr(
                 'Tìm mã phiếu, tiêu đề, thụ hưởng, số hóa đơn VAT...',
                 'Search code, title, beneficiary, VAT invoice...',
@@ -607,11 +614,14 @@ export default function PaymentsListPage() {
           </div>
 
           <select
+            id="payments-type"
+            name="paymentType"
             value={paymentType}
             onChange={(e) => {
               setPaymentType(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo loại chứng từ', 'Filter by voucher type')}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
           >
             <option value="">{tr('Tất cả loại chứng từ', 'All Voucher Types')}</option>
@@ -622,11 +632,14 @@ export default function PaymentsListPage() {
           </select>
 
           <select
+            id="payments-category"
+            name="categoryId"
             value={categoryId}
             onChange={(e) => {
               setCategoryId(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo danh mục', 'Filter by category')}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
           >
             <option value="">{tr('Tất cả danh mục', 'All Categories')}</option>
@@ -638,11 +651,14 @@ export default function PaymentsListPage() {
           </select>
 
           <select
+            id="payments-status"
+            name="status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
+            aria-label={tr('Lọc theo trạng thái', 'Filter by status')}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
           >
             <option value="">{tr('Tất cả trạng thái', 'All Statuses')}</option>
@@ -658,6 +674,8 @@ export default function PaymentsListPage() {
 
           <div className="flex items-center gap-1.5">
             <select
+              id="payments-budget"
+              name="budgetId"
               value={budgetIdFilter}
               onChange={(e) => {
                 setBudgetIdFilter(e.target.value);

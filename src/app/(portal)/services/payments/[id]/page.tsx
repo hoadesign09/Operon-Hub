@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -45,6 +46,14 @@ import { SkeletonDetailPage } from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
 
 const APPROVAL_ACTION_LABELS: Record<
   'SUBMIT' | 'APPROVE' | 'REJECT' | 'CANCEL',
@@ -102,6 +111,7 @@ export default function PaymentDetailPage() {
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
   const [isDisburseOpen, setIsDisburseOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
 
   // Comments & Attachments
   const [commentText, setCommentText] = useState('');
@@ -578,6 +588,14 @@ export default function PaymentDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsVersionHistoryOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  <IconHistory size={15} />
+                  <span>{tr('Lịch sử phiên bản', 'Version History')}</span>
+                </button>
                 {detail.actions.canEdit && (
                   <button
                     type="button"
@@ -1330,7 +1348,7 @@ export default function PaymentDetailPage() {
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                {tr('Luồng Phê duyệt Đa cấp (Core Approval Engine)', 'Multi-Level Approval Workflow')}
+                {tr('Luồng Phê duyệt Đa cấp', 'Multi-Level Approval Workflow')}
               </h2>
               <p className="text-xs text-slate-500">
                 {detail.approval
@@ -1513,6 +1531,16 @@ export default function PaymentDetailPage() {
         onCancel={() => setIsDeleteConfirmOpen(false)}
         onConfirm={() => void handleDelete()}
       />
+
+      {isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="payment_requests"
+          entityId={detail.id}
+          title={tr(`Lịch sử phiên bản — ${detail.code}`, `Version History — ${detail.code}`)}
+        />
+      )}
     </div>
   );
 }

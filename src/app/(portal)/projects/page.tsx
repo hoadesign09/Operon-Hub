@@ -33,6 +33,7 @@ import type { ProjectHealthStatus, ProjectMethodology, ProjectStatus } from '@/c
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
 import type { ProjectListItem } from '@/modules/projects/projects.service';
+import { fetchCachedJson } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface ProjectsResponse {
@@ -132,19 +133,20 @@ export default function ProjectsPortfolioPage() {
 
   useEffect(() => {
     if (!canCreate) return;
-    const controller = new AbortController();
+    let active = true;
     void (async () => {
       try {
-        const [deptRes, empRes] = await Promise.all([
-          fetch('/api/v1/hrm/org/departments?limit=200', { signal: controller.signal }),
-          fetch('/api/v1/hrm/employees?limit=200', { signal: controller.signal }),
+        const [deptJson, empJson] = await Promise.all([
+          fetchCachedJson<{
+            data?: { items?: SimpleDepartmentOption[] } | SimpleDepartmentOption[];
+          }>('/api/v1/hrm/org/departments?limit=200').catch(() => null),
+          fetchCachedJson<{
+            data?:
+              | { items?: Array<{ id: number; fullName: string; employeeCode: string }> }
+              | Array<{ id: number; fullName: string; employeeCode: string }>;
+          }>('/api/v1/hrm/employees?limit=200').catch(() => null),
         ]);
-        const deptJson = (await deptRes.json().catch(() => null)) as {
-          data?: { items?: SimpleDepartmentOption[] } | SimpleDepartmentOption[];
-        } | null;
-        const empJson = (await empRes.json().catch(() => null)) as {
-          data?: { items?: Array<{ id: number; fullName: string; employeeCode: string }> } | Array<{ id: number; fullName: string; employeeCode: string }>;
-        } | null;
+        if (!active) return;
 
         const deptList = Array.isArray(deptJson?.data)
           ? deptJson.data
@@ -159,7 +161,9 @@ export default function ProjectsPortfolioPage() {
         // Non-blocking reference fetch
       }
     })();
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [canCreate]);
 
   return (

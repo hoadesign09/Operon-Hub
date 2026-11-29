@@ -372,7 +372,7 @@ export default function ItRequestsPage() {
               <span>{tr('CNTT & Trung tâm Hỗ trợ IT', 'IT Service Desk & Helpdesk')}</span>
             </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">
-              {tr('Yêu cầu Hỗ trợ IT (IT Request)', 'IT Helpdesk Requests')}
+              {tr('Yêu cầu Hỗ trợ IT', 'IT Helpdesk Requests')}
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-slate-300">
               {tr(

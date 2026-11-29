@@ -91,6 +91,7 @@ export function withErrorHandler<TArgs extends unknown[]>(
         return fail('VALIDATION_ERROR', 'Dữ liệu đầu vào không hợp lệ.', 400, details);
       }
 
+      console.error('[API_500]', error);
       return fail(
         'INTERNAL_SERVER_ERROR',
         'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.',

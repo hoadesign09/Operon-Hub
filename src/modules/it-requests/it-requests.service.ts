@@ -26,6 +26,7 @@ import {
   type ApprovalRequestItem,
 } from '@/modules/approvals/approvals.service';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
   IT_REQUEST_ACCESS_SOFTWARE_TYPE,
@@ -233,6 +234,85 @@ function toIsoOrNull(value: Date | string | null | undefined): string | null {
 
 function resolveItWorkflowRequestType(kind: ItRequestKind): string {
   return kind === 'HARDWARE_PROVISION' ? IT_REQUEST_HARDWARE_TYPE : IT_REQUEST_ACCESS_SOFTWARE_TYPE;
+}
+
+const IT_CATEGORY_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'name',
+  'name_en',
+  'description',
+  'request_kind',
+  'requires_approval',
+  'default_priority',
+  'sla_response_hours',
+  'sla_resolution_hours',
+  'color',
+  'sort_order',
+  'is_active',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+const IT_REQUEST_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'category_id',
+  'request_kind',
+  'title',
+  'description',
+  'priority',
+  'status',
+  'requester_user_id',
+  'requester_employee_id',
+  'branch_id',
+  'department_id',
+  'asset_id',
+  'assigned_to_user_id',
+  'estimated_cost',
+  'location_detail',
+  'contact_phone',
+  'approval_request_id',
+  'sla_response_due_at',
+  'sla_resolution_due_at',
+  'first_responded_at',
+  'sla_paused_at',
+  'sla_paused_minutes',
+  'submitted_at',
+  'resolved_at',
+  'closed_at',
+  'resolution_summary',
+  'rejection_reason',
+  'satisfaction_rating',
+  'satisfaction_feedback',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadItCategorySnapshot(
+  executor: DbExecutor,
+  categoryId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('it_request_categories')
+    .select([...IT_CATEGORY_SNAPSHOT_COLUMNS])
+    .where('id', '=', categoryId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
+}
+
+async function loadItRequestSnapshot(
+  executor: DbExecutor,
+  ticketId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('it_requests')
+    .select([...IT_REQUEST_SNAPSHOT_COLUMNS])
+    .where('id', '=', ticketId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
 }
 
 export function computeTicketSlaView(row: {
@@ -448,17 +528,23 @@ export async function createItCategory(
     })
     .executeTakeFirstOrThrow();
 
+  const createdCategoryId = Number(inserted.insertId);
+  const afterSnapshot = await loadItCategorySnapshot(db, createdCategoryId);
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: IT_REQUEST_MODULE_CODE,
     action: 'CREATE_CATEGORY',
+    actionType: 'CREATE',
     entityType: 'it_request_categories',
-    entityId: Number(inserted.insertId),
-    newValues: input,
+    entityId: createdCategoryId,
+    entityCode: input.code,
+    entityLabel: input.name,
+    oldValues: null,
+    newValues: afterSnapshot ?? input,
   });
 
   const all = await listItCategories(true);
-  const created = all.find((c) => c.id === Number(inserted.insertId));
+  const created = all.find((c) => c.id === createdCategoryId);
   if (!created) {
     throw new AppError('CATEGORY_NOT_FOUND', 'Không thể đọc danh mục vừa tạo.', 500);
   }
@@ -492,6 +578,8 @@ export async function updateItCategory(
     );
   }
 
+  const beforeSnapshot = await loadItCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('it_request_categories')
     .set({
@@ -515,13 +603,29 @@ export async function updateItCategory(
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadItCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: IT_REQUEST_MODULE_CODE,
     action: 'UPDATE_CATEGORY',
+    actionType: 'UPDATE',
     entityType: 'it_request_categories',
     entityId: categoryId,
-    newValues: input,
+    entityCode:
+      typeof afterSnapshot?.code === 'string'
+        ? afterSnapshot.code
+        : typeof beforeSnapshot?.code === 'string'
+          ? beforeSnapshot.code
+          : null,
+    entityLabel:
+      typeof afterSnapshot?.name === 'string'
+        ? afterSnapshot.name
+        : typeof beforeSnapshot?.name === 'string'
+          ? beforeSnapshot.name
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
   });
 
   const all = await listItCategories(true);
@@ -561,6 +665,8 @@ export async function deleteItCategory(auth: AuthContext, categoryId: number): P
     );
   }
 
+  const beforeSnapshot = await loadItCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('it_request_categories')
     .set({
@@ -571,12 +677,19 @@ export async function deleteItCategory(auth: AuthContext, categoryId: number): P
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadItCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: IT_REQUEST_MODULE_CODE,
     action: 'DELETE_CATEGORY',
+    actionType: 'DELETE',
     entityType: 'it_request_categories',
     entityId: categoryId,
+    entityCode: existing.code,
+    entityLabel: typeof beforeSnapshot?.name === 'string' ? beforeSnapshot.name : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
   });
 }
 
@@ -1314,13 +1427,19 @@ export async function createItRequest(
       .execute();
   });
 
+  const afterSnapshot = await loadItRequestSnapshot(db, createdId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: IT_REQUEST_MODULE_CODE,
     action: 'CREATE_IT_REQUEST',
+    actionType: 'CREATE',
     entityType: IT_REQUEST_ENTITY_TYPE,
     entityId: createdId,
-    newValues: { code, title: input.title, submitImmediately: input.submitImmediately },
+    entityCode: code,
+    entityLabel: input.title,
+    oldValues: null,
+    newValues: afterSnapshot,
   });
 
   if (input.submitImmediately) {
@@ -1368,6 +1487,8 @@ export async function updateItRequest(
     nextKind = cat.request_kind;
   }
 
+  const beforeSnapshot = await loadItRequestSnapshot(db, ticketId);
+
   await db
     .updateTable('it_requests')
     .set({
@@ -1397,6 +1518,26 @@ export async function updateItRequest(
     })
     .execute();
 
+  const afterSnapshot = await loadItRequestSnapshot(db, ticketId);
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: IT_REQUEST_MODULE_CODE,
+    action: 'UPDATE_IT_REQUEST',
+    actionType: 'UPDATE',
+    entityType: IT_REQUEST_ENTITY_TYPE,
+    entityId: ticketId,
+    entityCode: existing.code,
+    entityLabel:
+      typeof afterSnapshot?.title === 'string'
+        ? afterSnapshot.title
+        : typeof beforeSnapshot?.title === 'string'
+          ? beforeSnapshot.title
+          : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+  });
+
   return getItRequestDetail(auth, ticketId);
 }
 
@@ -1415,18 +1556,27 @@ export async function deleteItRequest(auth: AuthContext, ticketId: number): Prom
   }
 
   const db = getDb();
+  const beforeSnapshot = await loadItRequestSnapshot(db, ticketId);
+
   await db
     .updateTable('it_requests')
     .set({ deleted_at: new Date(), updated_by: auth.userId })
     .where('id', '=', ticketId)
     .execute();
 
+  const afterSnapshot = await loadItRequestSnapshot(db, ticketId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: IT_REQUEST_MODULE_CODE,
     action: 'DELETE_IT_REQUEST',
+    actionType: 'DELETE',
     entityType: IT_REQUEST_ENTITY_TYPE,
     entityId: ticketId,
+    entityCode: existing.code,
+    entityLabel: typeof beforeSnapshot?.title === 'string' ? beforeSnapshot.title : null,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
   });
 }
 
@@ -1466,12 +1616,16 @@ export async function submitItRequest(
 
   const now = new Date();
   const requiresApproval = Number(ticket.requires_approval) === 1;
+  let beforeSnapshot: Record<string, unknown> | null = null;
+  let afterSnapshot: Record<string, unknown> | null = null;
 
   if (requiresApproval) {
     const empCtx = await getUserEmployeeContext(Number(ticket.requester_user_id));
     const requestType = resolveItWorkflowRequestType(ticket.request_kind);
 
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadItRequestSnapshot(trx, ticketId);
+
       const approval = await createApprovalRequest(
         {
           moduleCode: IT_REQUEST_MODULE_CODE,
@@ -1515,6 +1669,8 @@ export async function submitItRequest(
           }),
         })
         .execute();
+
+      afterSnapshot = await loadItRequestSnapshot(trx, ticketId);
     });
   } else {
     const deadlines = calculateSlaDeadlines(
@@ -1525,6 +1681,8 @@ export async function submitItRequest(
     );
 
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadItRequestSnapshot(trx, ticketId);
+
       await trx
         .updateTable('it_requests')
         .set({
@@ -1550,6 +1708,8 @@ export async function submitItRequest(
           }),
         })
         .execute();
+
+      afterSnapshot = await loadItRequestSnapshot(trx, ticketId);
     });
 
     await notifyItSupportTeam({
@@ -1560,6 +1720,19 @@ export async function submitItRequest(
       linkUrl: `/services/it-requests/${ticketId}`,
     });
   }
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: IT_REQUEST_MODULE_CODE,
+    action: 'SUBMIT_IT_REQUEST',
+    actionType: 'STATUS_CHANGE',
+    entityType: IT_REQUEST_ENTITY_TYPE,
+    entityId: ticketId,
+    entityCode: ticket.code,
+    entityLabel: ticket.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+  });
 
   return getItRequestDetail(auth, ticketId);
 }
@@ -1612,7 +1785,9 @@ export async function assignItRequest(
     input.assignedToUserId !== null &&
     currentRow.status === 'OPEN';
 
-  await db.transaction().execute(async (trx) => {
+  const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
+    const before = await loadItRequestSnapshot(trx, ticketId);
+
     await trx
       .updateTable('it_requests')
       .set({
@@ -1642,6 +1817,23 @@ export async function assignItRequest(
         }),
       })
       .execute();
+
+    const after = await loadItRequestSnapshot(trx, ticketId);
+    return { beforeSnapshot: before, afterSnapshot: after };
+  });
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: IT_REQUEST_MODULE_CODE,
+    action: 'ASSIGN_IT_REQUEST',
+    actionType: shouldStart ? 'STATUS_CHANGE' : 'UPDATE',
+    entityType: IT_REQUEST_ENTITY_TYPE,
+    entityId: ticketId,
+    entityCode: existing.code,
+    entityLabel: currentRow.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason: input.note?.trim() || null,
   });
 
   if (input.assignedToUserId && input.assignedToUserId !== auth.userId) {
@@ -1769,7 +1961,9 @@ export async function transitionItRequestStatus(
     CANCEL: input.note ? `Hủy yêu cầu IT: ${input.note}` : 'Hủy yêu cầu IT',
   };
 
-  await db.transaction().execute(async (trx) => {
+  const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
+    const before = await loadItRequestSnapshot(trx, ticketId);
+
     await trx
       .updateTable('it_requests')
       .set({
@@ -1889,6 +2083,27 @@ export async function transitionItRequestStatus(
         }),
       })
       .execute();
+
+    const after = await loadItRequestSnapshot(trx, ticketId);
+    return { beforeSnapshot: before, afterSnapshot: after };
+  });
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: IT_REQUEST_MODULE_CODE,
+    action: `IT_REQUEST_${input.action}`,
+    actionType: input.action === 'CANCEL' ? 'CANCEL' : 'STATUS_CHANGE',
+    entityType: IT_REQUEST_ENTITY_TYPE,
+    entityId: ticketId,
+    entityCode: row.code,
+    entityLabel: row.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
+    changeReason:
+      input.note?.trim() ||
+      input.resolutionSummary?.trim() ||
+      input.satisfactionFeedback?.trim() ||
+      null,
   });
 
   // Notifications

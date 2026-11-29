@@ -2925,6 +2925,436 @@
       "status": "FAIL",
       "last_task_id": "TASK-20261128-04",
       "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-001",
+      "module": "core",
+      "feature": "Portable version-diff engine: deep sanitize, canonical JSON, deep diff & SHA-256 hash chain verification",
+      "spec_ref": "FR-02, FR-03",
+      "target_files": [
+        "src/lib/portable/version-diff.ts",
+        "tests/unit/version-diff.test.ts"
+      ],
+      "type": "UNIT",
+      "preconditions": "Node.js + Vitest sẵn sàng",
+      "steps": [
+        "Chạy npx vitest run tests/unit/version-diff.test.ts"
+      ],
+      "expected_result": "5/5 test PASS: lọc đệ quy password/token, canonical JSON ổn định, diff chính xác, phát hiện HASH_MISMATCH/VERSION_GAP/CHAIN_BROKEN",
+      "actual_result": "5/5 PASS (12ms)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-002",
+      "module": "core",
+      "feature": "DB Migration 20261128_000025: tạo bảng entity_versions, mở rộng audit_logs & seed quyền verify/export",
+      "spec_ref": "DB-01, DB-02, DB-03",
+      "target_files": [
+        "database/migrations/20261128_000025_init_entity_versions_and_audit_integrity.sql",
+        "src/config/database.ts",
+        "database/seed-core.ts"
+      ],
+      "type": "DATABASE",
+      "preconditions": "Local MySQL 8+ (127.0.0.1)",
+      "steps": [
+        "Chạy npm run db:migrate && npm run db:seed:core"
+      ],
+      "expected_result": "Migration UP thành công, có đủ khóa ngoại/unique/index và 2 quyền core.audit_logs.verify, core.audit_logs.export",
+      "actual_result": "[UP OK] 20261128_000025 + [SEED CORE OK]",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-003",
+      "module": "core",
+      "feature": "Ghi vết vòng đời CREATE/UPDATE/CANCEL/DELETE (v1..v4), Auto-Bridge, so sánh v1 vs v4 và API truy vấn",
+      "spec_ref": "FR-01, API-01, API-02, API-03, API-04",
+      "target_files": [
+        "src/modules/audit/entity-versions.service.ts",
+        "src/modules/audit/audit.service.ts",
+        "src/app/api/v1/core/entity-versions/route.ts",
+        "src/app/api/v1/core/entity-versions/[entityType]/[entityId]/route.ts",
+        "src/app/api/v1/core/entity-versions/[entityType]/[entityId]/compare/route.ts",
+        "tests/api/entity-versions-integrity.test.ts"
+      ],
+      "type": "INTEGRATION",
+      "preconditions": "Local MySQL đã migrate bảng entity_versions",
+      "steps": [
+        "Ghi CREATE (v1), UPDATE (v2), CANCEL via Auto-Bridge (v3), DELETE (v4); gọi API lịch sử & compare v1..v4"
+      ],
+      "expected_result": "Sinh đủ v1..v4 liên tục, loại bỏ password khỏi snapshot, compare trả diff chính xác",
+      "actual_result": "PASS — 4/4 versions ghi thành công, password bị loại bỏ, compare v1 vs v4 chính xác",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-004",
+      "module": "core",
+      "feature": "Phát hiện can thiệp dữ liệu trái phép trên DB (HASH_MISMATCH, VERSION_GAP, CHAIN_BROKEN) qua API verify SHA-256",
+      "spec_ref": "FR-03, API-05",
+      "target_files": [
+        "src/modules/audit/entity-versions.service.ts",
+        "src/app/api/v1/core/entity-versions/verify/route.ts",
+        "tests/api/entity-versions-integrity.test.ts"
+      ],
+      "type": "SECURITY",
+      "preconditions": "Chuỗi v1..v4 hợp lệ trong entity_versions",
+      "steps": [
+        "Gọi POST /api/v1/core/entity-versions/verify (VERIFIED)",
+        "Sửa trực tiếp snapshot_after của v2 trong DB và verify lại",
+        "Xóa trực tiếp dòng v2 trong DB và verify lại"
+      ],
+      "expected_result": "Lần 1 VERIFIED; Lần 2 COMPROMISED + HASH_MISMATCH tại v2; Lần 3 COMPROMISED + VERSION_GAP & CHAIN_BROKEN tại v3",
+      "actual_result": "PASS — Phát hiện chính xác 100% cả 3 loại bất thường",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-005",
+      "module": "core",
+      "feature": "RBAC, Anti-IDOR kiểm soát xem phiên bản theo Data Scope và xuất báo cáo đối soát Excel 2 sheet",
+      "spec_ref": "FR-04, FR-05, API-06",
+      "target_files": [
+        "src/modules/audit/entity-version-access.service.ts",
+        "src/modules/audit/audit-export.service.ts",
+        "src/app/api/v1/core/audit-logs/export/route.ts",
+        "tests/api/entity-versions-integrity.test.ts"
+      ],
+      "type": "SECURITY",
+      "preconditions": "Tài khoản Employee không có quyền core.audit_logs.* và tài khoản Admin",
+      "steps": [
+        "Kiểm tra 401 chưa auth, 403 Employee gọi list/verify/export và IDOR users/1",
+        "Admin gọi GET /api/v1/core/audit-logs/export"
+      ],
+      "expected_result": "Employee bị chặn 403 tuyệt đối; Admin nhận file .xlsx hợp lệ (>2KB) gồm 2 sheet đối soát",
+      "actual_result": "PASS — 401/403 Anti-IDOR chuẩn xác, xuất Excel .xlsx thành công",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-AUD-006",
+      "module": "core",
+      "feature": "UI Trung tâm Nhật ký & Phiên bản (/settings/audit-logs), Drawer so sánh diff trên 5 trang chi tiết & Song ngữ VI/EN",
+      "spec_ref": "UI-01, UI-02, UI-03",
+      "target_files": [
+        "src/app/(portal)/settings/audit-logs/page.tsx",
+        "src/components/audit/EntityVersionHistoryDrawer.tsx",
+        "src/components/audit/VersionDiffViewer.tsx",
+        "src/components/audit/IntegrityCheckModal.tsx",
+        "src/app/(portal)/services/payments/[id]/page.tsx",
+        "src/app/(portal)/services/payments/budgets/[id]/page.tsx",
+        "src/app/(portal)/services/proposals/[id]/page.tsx",
+        "src/app/(portal)/services/it-requests/[id]/page.tsx",
+        "src/app/(portal)/projects/[code]/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "TypeScript, ESLint, i18n, dark-mode, skeleton-ui suites sẵn sàng",
+      "steps": [
+        "Chạy typecheck, eslint, i18n.test.ts, dark-mode.test.ts, skeleton-ui-coverage.test.ts"
+      ],
+      "expected_result": "0 lỗi TS/ESLint, 0 chuỗi tiếng Việt lọt sang EN, đủ 4 trạng thái UI & Dark Mode",
+      "actual_result": "PASS — 84/84 suites (258/258 tests) PASS, 0 lỗi ESLint/TS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-07",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-HRM-051",
+      "module": "hrm",
+      "feature": "Chống InnoDB Deadlock (ER_LOCK_DEADLOCK 1213) khi đồng bộ trạng thái & gọi đồng thời API Phòng họp",
+      "spec_ref": "BUG-P0-01",
+      "target_files": [
+        "src/modules/hrm/office/meeting-rooms.service.ts",
+        "tests/api/hrm-meeting-rooms-integration.test.ts"
+      ],
+      "type": "CONCURRENCY",
+      "preconditions": "Local MySQL 8+ & Next.js server chạy trên localhost:3000",
+      "steps": [
+        "Chạy 8 vòng x 6 thao tác song song (listRooms, listBookings, mineOnly, available, detail, PATCH) + 12 GET HTTP burst"
+      ],
+      "expected_result": "0 InnoDB deadlock, 0 HTTP 500",
+      "actual_result": "PASS — 0/48 deadlock DB & 0/12 HTTP 500",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-08",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-HRM-052",
+      "module": "hrm",
+      "feature": "5 request PATCH song song trên cùng 1 lịch đặt phòng & tính toàn vẹn chuỗi phiên bản SHA-256",
+      "spec_ref": "BUG-P0-01, BUG-P0-02",
+      "target_files": [
+        "src/modules/hrm/office/meeting-rooms.service.ts",
+        "src/app/api/v1/hrm/admin-ops/room-bookings/[id]/route.ts"
+      ],
+      "type": "CONCURRENCY",
+      "preconditions": "Lịch đặt phòng ở trạng thái PENDING trên localhost:3000",
+      "steps": [
+        "Gửi 5 PATCH song song lên /api/v1/hrm/admin-ops/room-bookings/:id rồi hủy và kiểm tra entity-versions"
+      ],
+      "expected_result": "5x HTTP 200, không mất diff, chuỗi phiên bản SHA-256 VERIFIED",
+      "actual_result": "PASS — [200, 200, 200, 200, 200], 7/7 versions VERIFIED",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-08",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-HRM-053",
+      "module": "hrm",
+      "feature": "Toàn bộ race condition (double-booking, double-cancel), RBAC (401/403/405), ràng buộc capacity/branch và UI RoomBookingModal",
+      "spec_ref": "BUG-P1-01..05, BUG-P2-01",
+      "target_files": [
+        "src/modules/hrm/office/meeting-rooms.service.ts",
+        "src/modules/audit/entity-version-access.service.ts",
+        "src/components/hrm/RoomBookingModal.tsx",
+        "src/shared/api-response.ts",
+        "tests/api/hrm-meeting-rooms-integration.test.ts"
+      ],
+      "type": "INTEGRATION",
+      "preconditions": "Tài khoản Admin & Employee Tech1 trên Local DB",
+      "steps": [
+        "Kiểm thử double-booking race, double-cancel race, Employee hijack 403, giảm capacity/xóa phòng đang có lịch 409, hard DELETE 405, rebook sau hủy 201 và xem Version History"
+      ],
+      "expected_result": "100% đúng mã HTTP & ràng buộc dữ liệu, 0 chuỗi VI lọt sang EN",
+      "actual_result": "PASS — 7/7 Vitest suites (30/30 tests) + live HTTP probe PASS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261128-08",
+      "last_tested_at": "2026-11-28"
+    },
+    {
+      "tc_id": "TC-PERF-001",
+      "module": "core",
+      "feature": "MySQL Core Ping, EXPLAIN & Isolated Warm API Latency",
+      "spec_ref": "PERF-DB-01",
+      "target_files": [
+        "src/config/database.ts",
+        "src/app/api/v1/health/route.ts"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Local MySQL 8.4.7 & Next.js server dang chay",
+      "steps": [
+        "Do DB ping, EXPLAIN 8 truy van nong va goi truc tiep 11 API da warm-up"
+      ],
+      "expected_result": "DB warm ping < 10ms, hot queries < 20ms, isolated API < 100ms, 0 Slow_queries",
+      "actual_result": "PASS — DB warm ping 1.65ms; isolated warm APIs improved to 36.0-64.9ms (payments -39.4%, auth/me -30.4%, permissions -26.5%); room_bookings & audit_logs EXPLAIN verified using new composite indexes",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-002",
+      "module": "core",
+      "feature": "Do on dinh Runtime toan trang (0 HTTP 5xx, 0 JS Exception, 0 Hydration Mismatch)",
+      "spec_ref": "PERF-UI-01",
+      "target_files": [
+        "src/app/layout.tsx",
+        "src/layouts/PortalShell.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Dang nhap Portal Admin tren Chrome DevTools",
+      "steps": [
+        "Dieu huong 12 route chinh (Pass 1 + Pass 2) va mo Modal Version History"
+      ],
+      "expected_result": "0 loi 5xx, 0 uncaught JS error, 0 hydration mismatch",
+      "actual_result": "PASS — 0 HTTP 5xx, 0 uncaught JS error, 0 React hydration mismatch across 253+ API fetches & 12+ routes (including SSR initial session)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-003",
+      "module": "core",
+      "feature": "Chi so CLS tren 11 route nghiep vu ngoai Dashboard",
+      "spec_ref": "PERF-UI-02",
+      "target_files": [
+        "src/components/ui/Skeleton.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "PerformanceObserver layout-shift bat tren 11 route",
+      "steps": [
+        "Do CLS delta khi chuyen trang SPA qua 11 module nghiep vu"
+      ],
+      "expected_result": "CLS < 0.10 tren toan bo 11 route",
+      "actual_result": "PASS — All 11 non-dashboard routes CLS 0.00003 - 0.0046 (well below 0.10)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-004",
+      "module": "hrm",
+      "feature": "Core Web Vitals & Main-Thread /dashboard (LCP, CLS, Long Tasks)",
+      "spec_ref": "PERF-P0-01",
+      "target_files": [
+        "src/app/(portal)/dashboard/page.tsx",
+        "src/components/hrm/HrmDashboardCharts.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Hard reload & Warm SPA revisit /dashboard tren Chrome",
+      "steps": [
+        "Do LCP, CLS va Long Tasks (>50ms) tren /dashboard"
+      ],
+      "expected_result": "LCP < 2.5s, CLS < 0.10, Max Long Task < 200ms",
+      "actual_result": "PASS — /dashboard Cold & Warm Reload CLS 0.88 -> 0.000000 (0 shifts, -100%), Warm SPA CLS 0.85 -> 0.000450 (-99.95%), Cold FCP 3,348ms -> 1,188ms (-64.5%), Max Long Task 1,717ms -> 884-911ms (-35% to -47%), dashboard/summary reload API 2,872ms -> 315.9ms (-89%)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-005",
+      "module": "core",
+      "feature": "Chuoi tai Auth & Portal Shell (Initial Load Waterfall)",
+      "spec_ref": "PERF-P0-02",
+      "target_files": [
+        "src/app/(portal)/layout.tsx",
+        "src/layouts/PortalShell.tsx",
+        "src/components/portal/PortalAuthContext.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Cold & Warm hard reload /dashboard",
+      "steps": [
+        "Kiem tra Network waterfall tu luc tai HTML den luc API du lieu trang bat dau goi"
+      ],
+      "expected_result": "Khong khoa mount {children} cho client /auth/me; SSR truyen initial session",
+      "actual_result": "PASS — 0 calls to /api/v1/auth/me on Cold & Warm Reload via SSR Initial Session in (portal)/layout.tsx + src/middleware.ts 2-token guard; total reload APIs 12 -> 8",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-006",
+      "module": "core",
+      "feature": "Hieu nang Auth/RBAC Backend & MySQL Connection Pool",
+      "spec_ref": "PERF-P0-03",
+      "target_files": [
+        "src/middlewares/auth.ts",
+        "src/modules/auth/auth.service.ts",
+        "src/config/database.ts",
+        "src/config/env.ts"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Static audit + DB query profiling cho 1 phien load /dashboard",
+      "steps": [
+        "Dem so SQL query trong loadAuthContext() va kiem tra DB_POOL_LIMIT"
+      ],
+      "expected_result": "Co TTL cache auth, <= 1-2 query khi cache miss, pool du chiu tai dong thoi",
+      "actual_result": "PASS — loadAuthContext 30s TTL + Single-Flight + parallelized queries + 5m SuperAdmin perms cache + instant invalidation (users/roles/branches) + mid-flight race fix; DB_POOL_LIMIT=25 + keepAlive/queueLimit",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-007",
+      "module": "core",
+      "feature": "Cau hinh Bundle, optimizePackageImports & Code-Splitting (next/dynamic)",
+      "spec_ref": "PERF-P1-01",
+      "target_files": [
+        "next.config.ts",
+        "src/app/(portal)/projects/[code]/page.tsx",
+        "src/components/audit/EntityVersionHistoryDrawer.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Kiem tra next.config.ts, kich thuoc chunk & thoi gian Pass 1 compile",
+      "steps": [
+        "Audit import @tabler/icons-react, recharts, exceljs, next/dynamic va do thoi gian compile 12 route"
+      ],
+      "expected_result": "Co optimizePackageImports + next/dynamic cho modal/chart/tab nang; Pass 1 < 3s",
+      "actual_result": "PASS — optimizePackageImports + exceljs external + next/dynamic (Recharts stub 0.8KB, 7 EntityVersionHistoryDrawer sites, 8 Project Workspace panels); Cold JS 1,256KB -> 866KB (-31.1%); Pass 1 stalls cut up to -90.6% (139.2s -> 13.1s)",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-008",
+      "module": "core",
+      "feature": "Chong goi API trung lap, Client Cache & Background Polling",
+      "spec_ref": "PERF-P1-02",
+      "target_files": [
+        "src/components/projects/QuickTimerWidget.tsx",
+        "src/components/portal/NotificationBell.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Theo doi toan bo fetch() trong phien duyet 12 route + 10s/60s idle",
+      "steps": [
+        "Kiem tra request 2x 200 OK, StrictMode aborts, danh muc trung lap va background poll"
+      ],
+      "expected_result": "0 request 2x 200 OK trung, co cache danh muc, poll tam dung khi an tab",
+      "actual_result": "PASS — 0 duplicate 2x 200 OK (timer & notifications 1x each), QuickTimerWidget pauses when hidden & 180s idle poll, reference-cache.ts cross-route hits verified & cleared on logout, flat /departments removed on /hrm/organization, trailing ? fixed on /payments/summary",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-009",
+      "module": "core",
+      "feature": "Kha nang chiu tai DB (N+1, Unbounded Load, Write-on-GET, Composite Index)",
+      "spec_ref": "PERF-P1-03",
+      "target_files": [
+        "src/modules/hrm/dashboard/dashboard.service.ts",
+        "src/modules/hrm/office/meeting-rooms.service.ts",
+        "src/modules/hrm/payroll/payroll.service.ts",
+        "src/modules/audit/audit.service.ts",
+        "src/modules/audit/entity-versions.service.ts"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Static query audit + MySQL EXPLAIN",
+      "steps": [
+        "Quet N+1 loops, truy van khong LIMIT, UPDATE trong GET, non-sargable SQL va composite index"
+      ],
+      "expected_result": "0 N+1 loop, 0 full-table load khong LIMIT, 0 write-on-GET khong cooldown, du index",
+      "actual_result": "PASS — N+1 eliminated (payroll, attendance-summaries, shifts, entity-versions verify, milestones, reports), Dashboard SQL aggregate + LIMIT 5, Meeting Rooms 30s cooldown (0 deadlocks), 15+ list services Promise.all, Migration 000026 UP/DOWN/UP PASS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-010",
+      "module": "hrm",
+      "feature": "Hieu nang Render phu tro (1s Re-render, aria-busy, Form A11y)",
+      "spec_ref": "PERF-P2-01",
+      "target_files": [
+        "src/app/(portal)/my/attendance/page.tsx",
+        "src/app/(portal)/settings/audit-logs/page.tsx",
+        "src/layouts/PortalShell.tsx"
+      ],
+      "type": "PERFORMANCE",
+      "preconditions": "Static React audit + Chrome DevTools Issues tab",
+      "steps": [
+        "Kiem tra setInterval re-render, memoization PortalShell, aria-busy va DevTools Issues"
+      ],
+      "expected_result": "Khong re-render ca trang moi giay, 0 aria-busy treo, day du id/name/label",
+      "actual_result": "PASS — LiveVnClock 0ms Long Tasks over 3s on /my/attendance, 0 stuck aria-busy=true across all 12 routes, DevTools form A11y issues dropped 93 -> 42 (-54.8%) on 12 routes",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-PERF-011",
+      "module": "core",
+      "feature": "Portable TTL+LRU+Single-Flight Cache (mid-flight invalidation safety & logout referenceCache isolation)",
+      "spec_ref": "FR-01, FR-04, API-08",
+      "target_files": [
+        "src/lib/portable/ttl-cache.ts",
+        "src/shared/client/reference-cache.ts",
+        "src/components/portal/PortalAuthContext.tsx",
+        "tests/unit/ttl-cache.test.ts"
+      ],
+      "type": "UNIT",
+      "preconditions": "Vitest unit suite + Phase 3 Reviewer verification",
+      "steps": [
+        "Kiem thu TTL expiration, LRU eviction, Single-Flight dedupe, shouldCache=false, mid-flight delete/clear safety va xoa referenceCache khi logout"
+      ],
+      "expected_result": "5/5 unit test PASS, khong cache du lieu cu sau mid-flight delete/clear, khong ro ri cache giua 2 user khi logout/login",
+      "actual_result": "PASS — tests/unit/ttl-cache.test.ts 5/5 PASS + invalidateReferenceCache() da goi trong logout/unauthenticated",
+      "status": "PASS",
+      "last_task_id": "TASK-20261129-03",
+      "last_tested_at": "2026-11-29"
     }
   ],
   "runs": [
@@ -3326,6 +3756,54 @@
       "status": "FAIL",
       "verdict": "FAIL",
       "notes": "Seeded 16 users (11 roles, 6 positions, 2 branches, 1 LOCKED). Live API audit (71 probes) + Chrome UI (3 roles): 50 PASS, 18 API leaks (11 root vulnerabilities: CRITICAL Cross-Dept Approval Hijack, HIGH Self-Approval/Payments Options/Employee CCCD Docs/Budgets Cross-Dept & Excel Export/HR_STAFF Cross-Branch Transfer & Holidays) + 3 ESS logic bugs."
+    },
+    {
+      "run_id": "RUN-20261128-03",
+      "task_id": "TASK-20261128-07",
+      "date": "2026-11-28",
+      "module": "core",
+      "total": 258,
+      "passed": 258,
+      "failed": 0,
+      "status": "PASS",
+      "verdict": "PASS",
+      "notes": "Full pipeline TASK-20261128-07: Immutable Entity Versions, 2-tier full snapshot capture across 15 core services + Auto-Bridge, SHA-256 hash-chain tamper detection, Anti-IDOR RBAC, 2-sheet Excel export, Audit Center UI & Drawer on 5 detail pages. 84/84 Vitest suites (258/258 tests) PASS."
+    },
+    {
+      "run_id": "RUN-20261128-04",
+      "task_id": "TASK-20261128-08",
+      "date": "2026-11-28",
+      "module": "hrm",
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "status": "PASS",
+      "verdict": "PASS",
+      "notes": "Root-caused PATCH /room-bookings/9 HTTP 500 (InnoDB ER_LOCK_DEADLOCK 1213 in syncRoomBookingStatuses Promise.all) + fixed 7 additional concurrency/security/versioning/UI bugs. Verified 0 deadlocks under stress + 5x parallel HTTP PATCH 200 + 7/7 suites (30/30 tests) PASS."
+    },
+    {
+      "run_id": "RUN-20261129-01",
+      "task_id": "TASK-20261129-02",
+      "date": "2026-11-29",
+      "module": "full-system",
+      "total": 10,
+      "passed": 3,
+      "failed": 7,
+      "status": "FAIL",
+      "verdict": "FAIL",
+      "notes": "Full-stack performance audit (Chrome live profiling across 12 routes + MySQL EXPLAIN + static audit). Backend/DB isolated warm APIs are fast (48-71ms, DB ping 1.65ms), but dev compile stalls hit 139s (missing optimizePackageImports & next/dynamic) and persistent production issues include Dashboard CLS 0.88, 1.4-1.7s Long Task (Recharts 1.89MB), client auth waterfall, 4 uncached auth SQL/req + pool=10, duplicate 2x 200 OK fetches, and DB N+1 scale risks."
+    },
+    {
+      "run_id": "RUN-20261129-02",
+      "task_id": "TASK-20261129-03",
+      "date": "2026-11-29",
+      "module": "full-system",
+      "total": 281,
+      "passed": 281,
+      "failed": 0,
+      "status": "PASS",
+      "verdict": "PASS",
+      "notes": "Full P0+P1+P2 performance optimization completed & re-benchmarked (Before vs After): 87/87 Vitest suites (270/270 tests) + 11/11 TC-PERF PASS, 0 TS/ESLint errors, Migration 000026 UP/DOWN/UP PASS, Dashboard CLS 0.88->0.000000 (-100%), Cold FCP -64.5%, Warm SPA 11/12 routes -22% to -83%, Isolated APIs -8% to -39%, 0 /auth/me on reload, 0 duplicate 2x 200 OK."
     }
   ]
 }

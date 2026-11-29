@@ -15,6 +15,7 @@ import {
 } from '@/lib/portable/pagination';
 import { roundCurrency } from '@/lib/portable/currency-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
 import {
   isEmployeeWithinScope,
@@ -376,6 +377,219 @@ async function getPeriodByIdRaw(periodId: number) {
     .executeTakeFirst();
 }
 
+function parseJsonColumnSafe(raw: unknown): unknown {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+async function fetchPayrollPeriodSnapshot(
+  periodId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('payroll_periods')
+    .select([
+      'id',
+      'branch_id',
+      'year',
+      'month',
+      'code',
+      'name',
+      'status',
+      'total_employees',
+      'total_gross',
+      'total_insurance_emp',
+      'total_pit',
+      'total_net',
+      'config_snapshot_json',
+      'approved_by',
+      'approved_at',
+      'paid_by',
+      'paid_at',
+      'note',
+      'created_by',
+      'updated_by',
+      'deleted_at',
+    ])
+    .where('id', '=', periodId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityCode: String(row.code),
+    entityLabel: String(row.name),
+    snapshot: {
+      id: Number(row.id),
+      branch_id: row.branch_id !== null ? Number(row.branch_id) : null,
+      year: Number(row.year),
+      month: Number(row.month),
+      code: String(row.code),
+      name: String(row.name),
+      status: row.status,
+      total_employees: Number(row.total_employees),
+      total_gross: Number(row.total_gross),
+      total_insurance_emp: Number(row.total_insurance_emp),
+      total_pit: Number(row.total_pit),
+      total_net: Number(row.total_net),
+      config_snapshot: parseJsonColumnSafe(row.config_snapshot_json),
+      approved_by: row.approved_by !== null ? Number(row.approved_by) : null,
+      approved_at: row.approved_at ? new Date(row.approved_at).toISOString() : null,
+      paid_by: row.paid_by !== null ? Number(row.paid_by) : null,
+      paid_at: row.paid_at ? new Date(row.paid_at).toISOString() : null,
+      note: row.note ?? null,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
+}
+
+async function fetchPayslipSnapshot(
+  payslipId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('payslips as ps')
+    .leftJoin('payroll_periods as pp', 'pp.id', 'ps.payroll_period_id')
+    .leftJoin('employees as e', 'e.id', 'ps.employee_id')
+    .select([
+      'ps.id',
+      'ps.payroll_period_id',
+      'pp.code as period_code',
+      'pp.name as period_name',
+      'ps.employee_id',
+      'e.employee_code',
+      'e.full_name as employee_name',
+      'ps.branch_id',
+      'ps.department_id',
+      'ps.attendance_summary_id',
+      'ps.contract_id',
+      'ps.standard_work_days',
+      'ps.payable_days',
+      'ps.ot_hours_150',
+      'ps.ot_hours_200',
+      'ps.ot_hours_300',
+      'ps.dependents_count',
+      'ps.base_salary',
+      'ps.insurance_salary',
+      'ps.prorated_salary',
+      'ps.total_allowances',
+      'ps.total_ot_pay',
+      'ps.total_bonus',
+      'ps.gross_salary',
+      'ps.social_insurance_emp',
+      'ps.health_insurance_emp',
+      'ps.unemployment_insurance_emp',
+      'ps.taxable_income',
+      'ps.personal_income_tax',
+      'ps.other_deductions',
+      'ps.net_salary',
+      'ps.status',
+      'ps.published_at',
+      'ps.bank_name_snapshot',
+      'ps.bank_account_snapshot',
+      'ps.note',
+      'ps.created_by',
+      'ps.updated_by',
+      'ps.deleted_at',
+    ])
+    .where('ps.id', '=', payslipId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  const itemRows = await executor
+    .selectFrom('payslip_items')
+    .select(['item_type', 'source', 'code', 'label', 'amount', 'is_taxable', 'note'])
+    .where('payslip_id', '=', payslipId)
+    .orderBy('item_type', 'asc')
+    .orderBy('source', 'asc')
+    .orderBy('code', 'asc')
+    .orderBy('id', 'asc')
+    .execute();
+
+  const entityCode =
+    row.period_code && row.employee_code
+      ? `${row.period_code}-${row.employee_code}`
+      : `PS-${row.id}`;
+  const entityLabel =
+    row.employee_name && row.period_name
+      ? `${row.employee_name} — ${row.period_name}`
+      : row.employee_name ?? entityCode;
+
+  return {
+    entityCode,
+    entityLabel,
+    snapshot: {
+      id: Number(row.id),
+      payroll_period_id: Number(row.payroll_period_id),
+      employee_id: Number(row.employee_id),
+      branch_id: Number(row.branch_id),
+      department_id: Number(row.department_id),
+      attendance_summary_id:
+        row.attendance_summary_id !== null ? Number(row.attendance_summary_id) : null,
+      contract_id: row.contract_id !== null ? Number(row.contract_id) : null,
+      standard_work_days: Number(row.standard_work_days),
+      payable_days: Number(row.payable_days),
+      ot_hours_150: Number(row.ot_hours_150),
+      ot_hours_200: Number(row.ot_hours_200),
+      ot_hours_300: Number(row.ot_hours_300),
+      dependents_count: Number(row.dependents_count),
+      base_salary: Number(row.base_salary),
+      insurance_salary: Number(row.insurance_salary),
+      prorated_salary: Number(row.prorated_salary),
+      total_allowances: Number(row.total_allowances),
+      total_ot_pay: Number(row.total_ot_pay),
+      total_bonus: Number(row.total_bonus),
+      gross_salary: Number(row.gross_salary),
+      social_insurance_emp: Number(row.social_insurance_emp),
+      health_insurance_emp: Number(row.health_insurance_emp),
+      unemployment_insurance_emp: Number(row.unemployment_insurance_emp),
+      taxable_income: Number(row.taxable_income),
+      personal_income_tax: Number(row.personal_income_tax),
+      other_deductions: Number(row.other_deductions),
+      net_salary: Number(row.net_salary),
+      status: row.status,
+      published_at: row.published_at ? new Date(row.published_at).toISOString() : null,
+      bank_name_snapshot: row.bank_name_snapshot ?? null,
+      bank_account_snapshot: row.bank_account_snapshot ?? null,
+      note: row.note ?? null,
+      items: itemRows.map((it) => ({
+        item_type: it.item_type,
+        source: it.source,
+        code: String(it.code),
+        label: String(it.label),
+        amount: Number(it.amount),
+        is_taxable: Number(it.is_taxable) === 1,
+        note: it.note ?? null,
+      })),
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
+}
+
 async function assertPeriodAccess(
   periodId: number,
   auth: AuthContext,
@@ -571,44 +785,54 @@ export async function createPayrollPeriod(
     );
   }
 
-  const insertResult = await db
-    .insertInto('payroll_periods')
-    .values({
-      branch_id: targetBranchId,
-      year: input.year,
-      month: input.month,
-      code,
-      name,
-      status: 'DRAFT',
-      total_employees: 0,
-      total_gross: '0.00',
-      total_insurance_emp: '0.00',
-      total_pit: '0.00',
-      total_net: '0.00',
-      note: input.note?.trim() || null,
-      created_by: auth.userId,
-      updated_by: auth.userId,
-    })
-    .executeTakeFirstOrThrow();
+  const periodId = await db.transaction().execute(async (trx) => {
+    const insertResult = await trx
+      .insertInto('payroll_periods')
+      .values({
+        branch_id: targetBranchId,
+        year: input.year,
+        month: input.month,
+        code,
+        name,
+        status: 'DRAFT',
+        total_employees: 0,
+        total_gross: '0.00',
+        total_insurance_emp: '0.00',
+        total_pit: '0.00',
+        total_net: '0.00',
+        note: input.note?.trim() || null,
+        created_by: auth.userId,
+        updated_by: auth.userId,
+      })
+      .executeTakeFirstOrThrow();
 
-  const periodId = Number(insertResult.insertId);
+    const newPeriodId = Number(insertResult.insertId);
+    const after = await fetchPayrollPeriodSnapshot(newPeriodId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'CREATE_PAYROLL_PERIOD',
+      actionType: 'CREATE',
+      entityType: 'payroll_periods',
+      entityId: String(newPeriodId),
+      entityCode: after?.entityCode ?? code,
+      entityLabel: after?.entityLabel ?? name,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return newPeriodId;
+  });
+
   const created = await getPeriodByIdRaw(periodId);
   if (!created) {
     throw new AppError('INTERNAL_ERROR', 'Không thể đọc lại kỳ lương vừa tạo.', 500);
   }
 
-  const mapped = mapPeriodRow(created);
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'CREATE_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    newValues: { ...mapped },
-    ipAddress,
-  });
-
-  return mapped;
+  return mapPeriodRow(created);
 }
 
 export async function getPayrollPeriodDetail(
@@ -733,6 +957,8 @@ export async function deletePayrollPeriod(
   const db = getDb();
   const now = new Date();
   await db.transaction().execute(async (trx) => {
+    const before = await fetchPayrollPeriodSnapshot(periodId, trx);
+
     await trx
       .updateTable('payslips')
       .set({ deleted_at: now, updated_by: auth.userId })
@@ -745,16 +971,23 @@ export async function deletePayrollPeriod(
       .set({ deleted_at: now, updated_by: auth.userId })
       .where('id', '=', periodId)
       .execute();
-  });
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'DELETE_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    oldValues: { code: periodRow.code, name: periodRow.name, status: periodRow.status },
-    ipAddress,
+    const after = await fetchPayrollPeriodSnapshot(periodId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'DELETE_PAYROLL_PERIOD',
+      actionType: 'DELETE',
+      entityType: 'payroll_periods',
+      entityId: String(periodId),
+      entityCode: before?.entityCode ?? String(periodRow.code),
+      entityLabel: before?.entityLabel ?? String(periodRow.name),
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 }
 
@@ -954,6 +1187,19 @@ export async function calculatePayrollPeriod(
   let periodTotalNet = 0;
 
   await db.transaction().execute(async (trx) => {
+    const beforePeriod = await fetchPayrollPeriodSnapshot(periodId, trx);
+    const updatedPayslipIds: number[] = [];
+    const allPayslipItemsToInsert: Array<{
+      payslip_id: number;
+      item_type: PayslipItemType;
+      source: PayslipItemSource;
+      code: string;
+      label: string;
+      amount: string;
+      is_taxable: number;
+      note: string | null;
+    }> = [];
+
     for (const emp of employees) {
       const empId = Number(emp.id);
       const contract = contractByEmp.get(empId);
@@ -1040,6 +1286,7 @@ export async function calculatePayrollPeriod(
           .where('id', '=', existing.id)
           .execute();
         payslipId = existing.id;
+        updatedPayslipIds.push(payslipId);
       } else {
         const inserted = await trx
           .insertInto('payslips')
@@ -1054,27 +1301,17 @@ export async function calculatePayrollPeriod(
         payslipId = Number(inserted.insertId);
       }
 
-      await trx
-        .deleteFrom('payslip_items')
-        .where('payslip_id', '=', payslipId)
-        .execute();
-
-      if (computed.items.length > 0) {
-        await trx
-          .insertInto('payslip_items')
-          .values(
-            computed.items.map((it) => ({
-              payslip_id: payslipId,
-              item_type: it.itemType,
-              source: it.source,
-              code: it.code,
-              label: it.label,
-              amount: it.amount.toFixed(2),
-              is_taxable: it.isTaxable ? 1 : 0,
-              note: it.note,
-            })),
-          )
-          .execute();
+      for (const it of computed.items) {
+        allPayslipItemsToInsert.push({
+          payslip_id: payslipId,
+          item_type: it.itemType,
+          source: it.source,
+          code: it.code,
+          label: it.label,
+          amount: it.amount.toFixed(2),
+          is_taxable: it.isTaxable ? 1 : 0,
+          note: it.note,
+        });
       }
 
       processedCount += 1;
@@ -1084,10 +1321,25 @@ export async function calculatePayrollPeriod(
       periodTotalNet += computed.netSalary;
     }
 
+    if (updatedPayslipIds.length > 0) {
+      await trx
+        .deleteFrom('payslip_items')
+        .where('payslip_id', 'in', updatedPayslipIds)
+        .execute();
+    }
+
+    const PAYSLIP_ITEM_BATCH_SIZE = 500;
+    for (let i = 0; i < allPayslipItemsToInsert.length; i += PAYSLIP_ITEM_BATCH_SIZE) {
+      const batch = allPayslipItemsToInsert.slice(i, i + PAYSLIP_ITEM_BATCH_SIZE);
+      await trx.insertInto('payslip_items').values(batch).execute();
+    }
+
+    const nextPeriodStatus = processedCount > 0 ? 'CALCULATED' : periodRow.status;
+
     await trx
       .updateTable('payroll_periods')
       .set({
-        status: processedCount > 0 ? 'CALCULATED' : periodRow.status,
+        status: nextPeriodStatus,
         total_employees: processedCount,
         total_gross: roundCurrency(periodTotalGross, 0).toFixed(2),
         total_insurance_emp: roundCurrency(periodTotalInsurance, 0).toFixed(2),
@@ -1098,28 +1350,28 @@ export async function calculatePayrollPeriod(
       })
       .where('id', '=', periodId)
       .execute();
+
+    const afterPeriod = await fetchPayrollPeriodSnapshot(periodId, trx);
+    const statusChanged = periodRow.status !== nextPeriodStatus;
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'CALCULATE_PAYROLL_PERIOD',
+      actionType: statusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+      entityType: 'payroll_periods',
+      entityId: String(periodId),
+      entityCode: afterPeriod?.entityCode ?? String(periodRow.code),
+      entityLabel: afterPeriod?.entityLabel ?? String(periodRow.name),
+      oldValues: beforePeriod?.snapshot ?? null,
+      newValues: afterPeriod?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const updatedPeriodRow = await getPeriodByIdRaw(periodId);
   const mappedPeriod = mapPeriodRow(updatedPeriodRow!);
-
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'CALCULATE_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    newValues: {
-      code: mappedPeriod.code,
-      processedCount,
-      skippedNoContractCount,
-      skippedUnlockedAttendanceCount,
-      totalGross: mappedPeriod.totalGross,
-      totalNet: mappedPeriod.totalNet,
-      includeDraftAttendance: input.includeDraftAttendance,
-    },
-    ipAddress,
-  });
 
   return {
     period: mappedPeriod,
@@ -1360,6 +1612,8 @@ export async function updatePayslipManualItems(
   const periodId = Number(row.payroll_period_id);
 
   await db.transaction().execute(async (trx) => {
+    const beforePayslip = await fetchPayslipSnapshot(payslipId, trx);
+
     await trx
       .updateTable('payslips')
       .set({
@@ -1444,27 +1698,24 @@ export async function updatePayslipManualItems(
       })
       .where('id', '=', periodId)
       .execute();
-  });
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'UPDATE_PAYSLIP_MANUAL',
-    entityType: 'payslips',
-    entityId: String(payslipId),
-    oldValues: {
-      grossSalary: Number(row.gross_salary),
-      netSalary: Number(row.net_salary),
-      note: row.note,
-    },
-    newValues: {
-      grossSalary: computed.grossSalary,
-      netSalary: computed.netSalary,
-      totalBonus: computed.totalBonus,
-      otherDeductions: computed.otherDeductions,
-      manualItemCount: manualEntries.length,
-    },
-    ipAddress,
+    const afterPayslip = await fetchPayslipSnapshot(payslipId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'UPDATE_PAYSLIP_MANUAL',
+      actionType: 'UPDATE',
+      entityType: 'payslips',
+      entityId: String(payslipId),
+      entityCode: afterPayslip?.entityCode ?? beforePayslip?.entityCode ?? null,
+      entityLabel: afterPayslip?.entityLabel ?? beforePayslip?.entityLabel ?? null,
+      oldValues: beforePayslip?.snapshot ?? null,
+      newValues: afterPayslip?.snapshot ?? null,
+      changeReason: input.note?.trim() || null,
+      ipAddress,
+      trx,
+    });
   });
 
   return getPayslipDetail(payslipId, auth);
@@ -1492,35 +1743,39 @@ export async function approvePayrollPeriod(
   }
 
   const db = getDb();
-  await db
-    .updateTable('payroll_periods')
-    .set({
-      status: 'APPROVED',
-      approved_by: auth.userId,
-      approved_at: new Date(),
-      updated_by: auth.userId,
-    })
-    .where('id', '=', periodId)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchPayrollPeriodSnapshot(periodId, trx);
 
-  const updated = mapPeriodRow((await getPeriodByIdRaw(periodId))!);
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'APPROVE_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    oldValues: { status: 'CALCULATED' },
-    newValues: {
-      status: 'APPROVED',
-      totalEmployees: updated.totalEmployees,
-      totalGross: updated.totalGross,
-      totalNet: updated.totalNet,
-    },
-    ipAddress,
+    await trx
+      .updateTable('payroll_periods')
+      .set({
+        status: 'APPROVED',
+        approved_by: auth.userId,
+        approved_at: new Date(),
+        updated_by: auth.userId,
+      })
+      .where('id', '=', periodId)
+      .execute();
+
+    const after = await fetchPayrollPeriodSnapshot(periodId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'APPROVE_PAYROLL_PERIOD',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'payroll_periods',
+      entityId: String(periodId),
+      entityCode: after?.entityCode ?? String(periodRow.code),
+      entityLabel: after?.entityLabel ?? String(periodRow.name),
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
-  return updated;
+  return mapPeriodRow((await getPeriodByIdRaw(periodId))!);
 }
 
 export async function reopenPayrollPeriod(
@@ -1546,30 +1801,40 @@ export async function reopenPayrollPeriod(
   }
 
   const db = getDb();
-  await db
-    .updateTable('payroll_periods')
-    .set({
-      status: 'CALCULATED',
-      approved_by: null,
-      approved_at: null,
-      updated_by: auth.userId,
-    })
-    .where('id', '=', periodId)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchPayrollPeriodSnapshot(periodId, trx);
 
-  const updated = mapPeriodRow((await getPeriodByIdRaw(periodId))!);
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'REOPEN_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    oldValues: { status: 'APPROVED' },
-    newValues: { status: 'CALCULATED', reason: input.reason },
-    ipAddress,
+    await trx
+      .updateTable('payroll_periods')
+      .set({
+        status: 'CALCULATED',
+        approved_by: null,
+        approved_at: null,
+        updated_by: auth.userId,
+      })
+      .where('id', '=', periodId)
+      .execute();
+
+    const after = await fetchPayrollPeriodSnapshot(periodId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'REOPEN_PAYROLL_PERIOD',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'payroll_periods',
+      entityId: String(periodId),
+      entityCode: after?.entityCode ?? String(periodRow.code),
+      entityLabel: after?.entityLabel ?? String(periodRow.name),
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      changeReason: input.reason?.trim() || null,
+      ipAddress,
+      trx,
+    });
   });
 
-  return updated;
+  return mapPeriodRow((await getPeriodByIdRaw(periodId))!);
 }
 
 export async function payPayrollPeriod(
@@ -1603,6 +1868,8 @@ export async function payPayrollPeriod(
   let publishedCount = 0;
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchPayrollPeriodSnapshot(periodId, trx);
+
     await trx
       .updateTable('payroll_periods')
       .set({
@@ -1626,6 +1893,23 @@ export async function payPayrollPeriod(
       .executeTakeFirst();
 
     publishedCount = Number(updateSlips.numUpdatedRows ?? 0);
+
+    const after = await fetchPayrollPeriodSnapshot(periodId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'PAY_PAYROLL_PERIOD',
+      actionType: 'STATUS_CHANGE',
+      entityType: 'payroll_periods',
+      entityId: String(periodId),
+      entityCode: after?.entityCode ?? String(periodRow.code),
+      entityLabel: after?.entityLabel ?? String(periodRow.name),
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   const recipients = await db
@@ -1658,21 +1942,6 @@ export async function payPayrollPeriod(
   }
 
   const updated = mapPeriodRow((await getPeriodByIdRaw(periodId))!);
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'PAY_PAYROLL_PERIOD',
-    entityType: 'payroll_periods',
-    entityId: String(periodId),
-    oldValues: { status: 'APPROVED' },
-    newValues: {
-      status: 'PAID',
-      publishedCount,
-      notifiedCount,
-      totalNet: updated.totalNet,
-    },
-    ipAddress,
-  });
 
   return {
     period: updated,

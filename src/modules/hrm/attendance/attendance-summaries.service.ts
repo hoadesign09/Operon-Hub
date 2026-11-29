@@ -750,6 +750,37 @@ export async function calculateMonthlyAttendanceSummaries(
   let updatedCount = 0;
   let skippedLockedCount = 0;
 
+  type SummaryWritePayload = {
+    branch_id: number;
+    standard_work_days: string;
+    actual_work_days: string;
+    business_trip_days: string;
+    paid_leave_days: string;
+    unpaid_leave_days: string;
+    holiday_days: string;
+    payable_days: string;
+    ot_hours_150: string;
+    ot_hours_200: string;
+    ot_hours_300: string;
+    late_count: number;
+    total_late_minutes: number;
+    early_leave_count: number;
+    total_early_leave_minutes: number;
+    status: 'DRAFT';
+    deleted_at: null;
+    updated_by: number;
+  };
+
+  const summariesToUpdate: Array<{ id: number; payload: SummaryWritePayload }> = [];
+  const summariesToInsert: Array<
+    SummaryWritePayload & {
+      employee_id: number;
+      year: number;
+      month: number;
+      created_by: number;
+    }
+  > = [];
+
   for (const emp of employees) {
     const empId = Number(emp.id);
     const branchId = Number(emp.branch_id);
@@ -784,7 +815,7 @@ export async function calculateMonthlyAttendanceSummaries(
       holidays: branchHolidays,
     });
 
-    const payload = {
+    const payload: SummaryWritePayload = {
       branch_id: branchId,
       standard_work_days: computed.standardWorkDays.toFixed(2),
       actual_work_days: computed.actualWorkDays.toFixed(2),
@@ -806,25 +837,35 @@ export async function calculateMonthlyAttendanceSummaries(
     };
 
     if (existing) {
-      await db
-        .updateTable('attendance_summaries')
-        .set(payload)
-        .where('id', '=', existing.id)
-        .execute();
+      summariesToUpdate.push({ id: existing.id, payload });
       updatedCount += 1;
     } else {
-      await db
-        .insertInto('attendance_summaries')
-        .values({
-          employee_id: empId,
-          year: input.year,
-          month: input.month,
-          ...payload,
-          created_by: auth.userId,
-        })
-        .execute();
+      summariesToInsert.push({
+        employee_id: empId,
+        year: input.year,
+        month: input.month,
+        ...payload,
+        created_by: auth.userId,
+      });
       createdCount += 1;
     }
+  }
+
+  if (summariesToInsert.length > 0 || summariesToUpdate.length > 0) {
+    const SUMMARY_INSERT_BATCH_SIZE = 200;
+    await db.transaction().execute(async (trx) => {
+      for (let i = 0; i < summariesToInsert.length; i += SUMMARY_INSERT_BATCH_SIZE) {
+        const batch = summariesToInsert.slice(i, i + SUMMARY_INSERT_BATCH_SIZE);
+        await trx.insertInto('attendance_summaries').values(batch).execute();
+      }
+      for (const item of summariesToUpdate) {
+        await trx
+          .updateTable('attendance_summaries')
+          .set(item.payload)
+          .where('id', '=', item.id)
+          .execute();
+      }
+    });
   }
 
   await recordAuditLog({

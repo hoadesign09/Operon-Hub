@@ -2,10 +2,10 @@ export const viDictionary = {
   // App & Metadata
   'app.title': 'Operon Hub — Cổng Quản lý Vận hành Doanh nghiệp',
   'app.description':
-    'Hệ thống Portal quản lý vận hành cho doanh nghiệp SME (HRM, CRM và các phân hệ mở rộng).',
+    'Hệ thống quản lý vận hành cho doanh nghiệp SME (HRM, CRM và các module mở rộng).',
   'app.commandBrand': 'Operon Command',
   'app.portalTagline': 'Cổng Vận hành Doanh nghiệp',
-  'app.homeTitle': 'Operon Hub — Tổng quan Portal',
+  'app.homeTitle': 'Operon Hub — Tổng quan Hệ thống',
 
   // Common Actions & UI
   'common.retry': 'Thử lại',
@@ -45,39 +45,39 @@ export const viDictionary = {
 
   // Dual-Rail Navigation Groups
   'nav.rail.workspace.short': 'Tổng',
-  'nav.rail.workspace.title': 'Điều hành & Cá nhân',
-  'nav.rail.workspace.subtitle': 'Tổng quan, tự phục vụ (ESS) & phê duyệt',
+  'nav.rail.workspace.title': 'Cổng Thông tin Nhân viên',
+  'nav.rail.workspace.subtitle': 'Tổng quan, thông tin cá nhân & phê duyệt',
   'nav.rail.services.short': 'Dịch vụ',
   'nav.rail.services.title': 'Dịch vụ & Đề xuất',
-  'nav.rail.services.subtitle': 'Phòng họp, IT Request, đề xuất, thanh toán & đặt xe',
+  'nav.rail.services.subtitle': 'Phòng họp, hỗ trợ IT, đề xuất, thanh toán & đặt xe',
   'nav.rail.projects.short': 'Dự án',
   'nav.rail.projects.title': 'Quản lý Dự án',
   'nav.rail.projects.subtitle': 'Danh mục dự án, Kanban, công việc & cộng tác nhóm',
   'nav.rail.hrm.short': 'HRM',
   'nav.rail.hrm.title': 'Hành chính Nhân sự',
   'nav.rail.hrm.subtitle': 'Tổ chức, nhân viên, công, lương & tài sản',
-  'nav.rail.admin.short': 'Core',
+  'nav.rail.admin.short': 'Quản trị',
   'nav.rail.admin.title': 'Quản trị Hệ thống',
-  'nav.rail.admin.subtitle': 'Chi nhánh, RBAC, luồng duyệt & kiểm toán',
+  'nav.rail.admin.subtitle': 'Chi nhánh, phân quyền hệ thống, luồng duyệt & nhật ký',
   'nav.rail.crm.short': 'CRM',
   'nav.rail.crm.title': 'Quan hệ Khách hàng (CRM)',
-  'nav.rail.crm.subtitle': 'Phân hệ mở rộng Giai đoạn 2',
+  'nav.rail.crm.subtitle': 'Module mở rộng Giai đoạn 2',
   'nav.crmComingSoon.badge': 'Giai đoạn 2 — Sắp ra mắt',
   'nav.crmComingSoon.desc':
-    'Phân hệ CRM Kinh doanh đã sẵn sàng tích hợp vào Core Approval Engine, chi nhánh và phân quyền RBAC mà không cần chỉnh sửa lõi.',
+    'Module CRM Kinh doanh đã sẵn sàng tích hợp với Hệ thống Phê duyệt Tập trung, đa chi nhánh và Phân quyền hệ thống mà không cần thay đổi nền tảng.',
 
   // Navigation Items (keyed by route)
-  'nav.item.dashboard': 'Tổng quan Portal',
+  'nav.item.dashboard': 'Tổng quan Hệ thống',
   'nav.item.servicesHub': 'Trung tâm Dịch vụ',
-  'nav.item.servicesItRequests': 'Yêu cầu IT (IT Request)',
-  'nav.item.servicesProposals': 'Đề xuất nội bộ',
-  'nav.item.servicesPayments': 'Thanh toán (Payment)',
-  'nav.item.servicesCarBooking': 'Đặt xe (Car Booking)',
+  'nav.item.servicesItRequests': 'Yêu cầu Hỗ trợ IT',
+  'nav.item.servicesProposals': 'Đề xuất Nội bộ',
+  'nav.item.servicesPayments': 'Thanh toán & Ngân sách',
+  'nav.item.servicesCarBooking': 'Đặt xe Công tác',
   'nav.badge.soon': 'Sắp ra mắt',
   'nav.item.projectsDashboard': 'Tổng quan Dự án',
   'nav.item.projectsList': 'Danh mục Dự án',
   'nav.item.projectsWorkload': 'Phân bổ Nguồn lực',
-  'nav.item.projectsTimesheets': 'Chấm giờ & Timesheets',
+  'nav.item.projectsTimesheets': 'Chấm giờ & Bảng công Dự án',
   'nav.item.projectsTemplates': 'Thư viện Mẫu Dự án',
   'nav.item.myProfile': 'Hồ sơ của tôi',
   'nav.item.myTasks': 'Công việc của tôi',
@@ -87,9 +87,9 @@ export const viDictionary = {
   'nav.item.myAssets': 'Tài sản của tôi',
   'nav.item.approvals': 'Hộp thư Phê duyệt',
   'nav.item.settingsBranches': 'Chi nhánh',
-  'nav.item.settingsUsersRoles': 'Người dùng & Phân quyền',
+  'nav.item.settingsUsersRoles': 'Quyền & Phân quyền hệ thống',
   'nav.item.settingsWorkflows': 'Luồng phê duyệt',
-  'nav.item.settingsAuditLogs': 'Nhật ký hệ thống',
+  'nav.item.settingsAuditLogs': 'Nhật ký & Phiên bản',
   'nav.item.hrmOrganization': 'Cơ cấu tổ chức',
   'nav.item.hrmEmployees': 'Hồ sơ Nhân viên',
   'nav.item.hrmContracts': 'Hợp đồng lao động',
@@ -101,9 +101,12 @@ export const viDictionary = {
   'nav.item.hrmOfficeAnnouncements': 'Thông báo nội bộ',
 
   // Shell Tooltips & Actions
-  'shell.avatarTooltip': '{name} ({role}) — Mở thông tin tài khoản & hồ sơ',
-  'shell.avatarAria': 'Thông tin cá nhân: {name}',
+  'shell.avatarTooltip': '{name} ({role}) — Mở menu tài khoản & cài đặt',
+  'shell.avatarAria': 'Menu tài khoản: {name}',
   'shell.logoutTitle': 'Đăng xuất khỏi phiên làm việc',
+  'shell.userMenu.accountSection': 'Tài khoản cá nhân',
+  'shell.userMenu.systemSettingsSection': 'Cài đặt Hệ thống',
+  'shell.userMenu.changePassword': 'Đổi mật khẩu',
 
   // Notifications
   'notifications.aria': 'Thông báo',
@@ -126,18 +129,18 @@ export const viDictionary = {
   'passwordModal.submit': 'Cập nhật mật khẩu',
 
   // Login Page
-  'login.badge': 'Enterprise Operations Portal • Đa chi nhánh',
+  'login.badge': 'Nền tảng Vận hành Doanh nghiệp • Đa chi nhánh',
   'login.heroTitle':
     'Trung tâm điều hành Nhân sự & Vận hành Doanh nghiệp trên một nền tảng duy nhất.',
   'login.heroDesc':
-    'Quản trị tập trung hồ sơ nhân sự 360°, chấm công, tính lương, phê duyệt đa cấp, tài sản và phòng họp — sẵn sàng mở rộng CRM & Tài chính theo kiến trúc Modular Monolith.',
-  'login.feature.hrmTitle': 'HRM Toàn diện',
+    'Quản trị tập trung hồ sơ nhân sự 360°, chấm công, tính lương, phê duyệt đa cấp, dự án, thanh toán, tài sản và phòng họp — sẵn sàng mở rộng đa module cho doanh nghiệp.',
+  'login.feature.hrmTitle': 'Nhân sự Toàn diện',
   'login.feature.hrmDesc': 'Tổ chức, công & bảng lương',
-  'login.feature.approvalTitle': 'Duyệt đa cấp',
-  'login.feature.approvalDesc': 'Approval Engine tự động',
-  'login.feature.rbacTitle': 'RBAC & Scope',
-  'login.feature.rbacDesc': 'Phân quyền theo chi nhánh',
-  'login.footer': '© 2026 Operon Hub • Nền tảng vận hành chuẩn SME Việt Nam',
+  'login.feature.approvalTitle': 'Phê duyệt Đa cấp',
+  'login.feature.approvalDesc': 'Quy trình phê duyệt tự động',
+  'login.feature.rbacTitle': 'Phân quyền Hệ thống',
+  'login.feature.rbacDesc': 'Kiểm soát theo vai trò & chi nhánh',
+  'login.footer': '© 2026 Operon Hub • Nền tảng vận hành chuẩn doanh nghiệp Việt Nam',
   'login.eyebrow': 'Đăng nhập hệ thống',
   'login.welcome': 'Chào mừng trở lại',
   'login.subtitle': 'Sử dụng tài khoản nội bộ để truy cập không gian làm việc Operon Hub.',
@@ -145,13 +148,13 @@ export const viDictionary = {
   'login.passwordLabel': 'Mật khẩu',
   'login.showPassword': 'Hiện mật khẩu',
   'login.hidePassword': 'Ẩn mật khẩu',
-  'login.submit': 'Đăng nhập vào Portal',
+  'login.submit': 'Đăng nhập Hệ thống',
   'login.submitting': 'Đang đăng nhập...',
   'login.failedError': 'Đăng nhập không thành công. Vui lòng kiểm tra lại.',
   'login.networkError': 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
 
   // Dashboard Page
-  'dashboard.commandCenter': 'Operon Command Center • {period}',
+  'dashboard.commandCenter': 'Trung tâm Điều hành Operon Hub • {period}',
   'dashboard.greeting': 'Xin chào, {name}',
   'dashboard.displayBranch': 'Chi nhánh hiển thị:',
   'dashboard.selectMonth': 'Chọn tháng',
@@ -159,12 +162,12 @@ export const viDictionary = {
   'dashboard.monthOption': 'Tháng {month}',
   'dashboard.yearOption': 'Năm {year}',
   'dashboard.noPermission':
-    'Tài khoản hiện tại chưa được cấp quyền xem tổng quan HRM (`hrm.dashboard.read`).',
-  'dashboard.loadError': 'Không thể tải dữ liệu Dashboard vận hành.',
-  'dashboard.networkError': 'Lỗi kết nối máy chủ khi tải Dashboard.',
+    'Tài khoản hiện tại chưa được cấp quyền xem tổng quan Nhân sự.',
+  'dashboard.loadError': 'Không thể tải dữ liệu Tổng quan vận hành.',
+  'dashboard.networkError': 'Lỗi kết nối máy chủ khi tải Tổng quan vận hành.',
 
   // Dashboard ESS Strip
-  'dashboard.ess.title': 'Không gian Cá nhân (ESS)',
+  'dashboard.ess.title': 'Cổng Thông tin Nhân viên',
   'dashboard.ess.todayPrefix': 'Hôm nay: {status}',
   'dashboard.ess.status.NOT_CHECKED_IN': 'Chưa chấm công',
   'dashboard.ess.status.CHECKED_IN': 'Đang làm việc',
@@ -200,7 +203,7 @@ export const viDictionary = {
   'dashboard.kpi.noPayrollYet': 'Chưa có kỳ lương',
   'dashboard.kpi.payrollNetTitle': 'Quỹ lương Thực lĩnh (Kỳ gần nhất)',
   'dashboard.kpi.payrollGrossSummary': 'Gross: {gross} ({count} NV)',
-  'dashboard.kpi.payrollCreateHint': 'Tạo kỳ lương tại phân hệ Tính lương',
+  'dashboard.kpi.payrollCreateHint': 'Tạo kỳ lương tại module Tính lương',
   'dashboard.kpi.unrecoveredAssets': '{count} chưa thu hồi',
   'dashboard.kpi.availableAssetsBadge': 'Sẵn sàng: {count}',
   'dashboard.kpi.assignedAssets': 'Tài sản & Thiết bị đang cấp phát',
@@ -226,13 +229,13 @@ export const viDictionary = {
   'dashboard.announcement.cat.URGENT': 'Khẩn cấp',
 
   // Dashboard Core Admin Quick Links
-  'dashboard.adminLinks.title': 'Lối tắt Quản trị Nền tảng Core',
+  'dashboard.adminLinks.title': 'Lối tắt Quản trị Hệ thống',
   'dashboard.adminLinks.branchesTitle': 'Quản lý Chi nhánh',
   'dashboard.adminLinks.branchesDesc': 'Thiết lập trụ sở chính và các chi nhánh thành viên.',
-  'dashboard.adminLinks.usersRolesTitle': 'Người dùng & RBAC',
-  'dashboard.adminLinks.usersRolesDesc': 'Cấp tài khoản, gán vai trò và tinh chỉnh ma trận quyền.',
-  'dashboard.adminLinks.auditLogsTitle': 'Nhật ký Kiểm toán',
-  'dashboard.adminLinks.auditLogsDesc': 'Theo dõi lịch sử đăng nhập và mọi thay đổi nhạy cảm.',
+  'dashboard.adminLinks.usersRolesTitle': 'Quyền & Phân quyền hệ thống',
+  'dashboard.adminLinks.usersRolesDesc': 'Cấp tài khoản, gán vai trò và thiết lập quyền truy cập.',
+  'dashboard.adminLinks.auditLogsTitle': 'Nhật ký Hệ thống',
+  'dashboard.adminLinks.auditLogsDesc': 'Theo dõi lịch sử đăng nhập và mọi thay đổi quan trọng.',
 
   // Dashboard Charts
   'charts.headcountDept.title': 'Phân bổ Nhân sự theo Phòng ban',
@@ -272,7 +275,7 @@ export const viDictionary = {
 
   // System Status Card
   'systemStatus.subtitle':
-    'Cổng Quản lý Vận hành Doanh nghiệp SME — Kiến trúc đa phân hệ (HRM & Mở rộng CRM)',
+    'Cổng Quản lý Vận hành Doanh nghiệp — Kiến trúc đa module (HRM, Dự án, Dịch vụ & Mở rộng CRM)',
   'systemStatus.checking': 'Đang kiểm tra...',
   'systemStatus.recheck': 'Kiểm tra lại kết nối',
   'systemStatus.loadingAria': 'Đang tải trạng thái hệ thống',
@@ -282,20 +285,20 @@ export const viDictionary = {
   'systemStatus.mysqlDb': 'Cơ sở dữ liệu MySQL',
   'systemStatus.latency': 'Độ trễ: {ms} ms',
   'systemStatus.lastCheck': 'Thời điểm kiểm tra gần nhất',
-  'systemStatus.moduleRegistryTitle': 'Phân hệ đã đăng ký (Module Registry)',
-  'systemStatus.moduleCount': '{count} phân hệ',
-  'systemStatus.noModulesTitle': 'Chưa có phân hệ nào được kích hoạt',
+  'systemStatus.moduleRegistryTitle': 'Các module đã kích hoạt',
+  'systemStatus.moduleCount': '{count} module',
+  'systemStatus.noModulesTitle': 'Chưa có module nào được kích hoạt',
   'systemStatus.noModulesDesc':
-    'Kiểm tra lại cấu hình Module Registry hoặc tải lại trạng thái hệ thống.',
+    'Kiểm tra lại cấu hình module hoặc tải lại trạng thái hệ thống.',
   'systemStatus.status.ACTIVE': 'Đang hoạt động',
   'systemStatus.status.COMING_SOON': 'Sắp ra mắt',
   'systemStatus.status.DISABLED': 'Tạm ẩn',
   'systemStatus.connectError':
     'Hệ thống chưa thể kết nối đầy đủ tới máy chủ hoặc cơ sở dữ liệu.',
-  'systemStatus.apiError': 'Không thể gọi API kiểm tra trạng thái hệ thống. Vui lòng thử lại.',
-  'systemStatus.module.core.name': 'Nền tảng Hệ thống',
+  'systemStatus.apiError': 'Không thể kiểm tra trạng thái hệ thống. Vui lòng thử lại.',
+  'systemStatus.module.core.name': 'Quản trị Hệ thống',
   'systemStatus.module.core.desc':
-    'Quản trị chi nhánh, người dùng, phân quyền RBAC, luồng duyệt và thông báo.',
+    'Quản trị chi nhánh, người dùng, quyền và phân quyền hệ thống, luồng duyệt và thông báo.',
   'systemStatus.module.hrm.name': 'Hành chính Nhân sự (HRM)',
   'systemStatus.module.hrm.desc':
     'Cơ cấu tổ chức, hồ sơ NV, hợp đồng, nghỉ phép, chấm công, tính lương và hành chính văn phòng.',

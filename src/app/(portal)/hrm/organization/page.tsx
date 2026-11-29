@@ -25,6 +25,7 @@ import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SkeletonOrgTree, SkeletonTable } from '@/components/ui/Skeleton';
 import { computeOrgTreeMetrics } from '@/lib/portable/org-chart-utils';
+import { fetchCachedJson, invalidateReferenceCache } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface DepartmentRow {
@@ -71,6 +72,65 @@ interface EmployeeOption {
 }
 
 type OrgTab = 'tree' | 'departments' | 'positions';
+
+function flattenOrgTreeToDepartments(
+  tree: BranchOrgTreeData[],
+  search: string,
+): DepartmentRow[] {
+  const rows: DepartmentRow[] = [];
+  const keyword = search.trim().toLowerCase();
+
+  const walk = (
+    branch: BranchOrgTreeData,
+    nodes: OrgDepartmentNode[],
+    parent: { name: string; nameEn?: string | null } | null,
+  ) => {
+    for (const node of nodes) {
+      rows.push({
+        id: node.id,
+        branchId: branch.branchId,
+        branchCode: branch.branchCode,
+        branchName: branch.branchName,
+        branchNameEn: branch.branchNameEn ?? null,
+        parentId: node.parentId,
+        parentName: parent?.name ?? null,
+        parentNameEn: parent?.nameEn ?? null,
+        code: node.code,
+        name: node.name,
+        nameEn: node.nameEn ?? null,
+        description: node.description,
+        managerEmployeeId: node.managerEmployeeId ?? null,
+        managerName: node.managerName ?? null,
+        managerCode: node.managerCode ?? null,
+        managerPosition: node.managerPosition ?? null,
+        managerPositionEn: node.managerPositionEn ?? null,
+        employeeCount: node.employeeCount ?? 0,
+        sortOrder: node.sortOrder,
+        isActive: node.isActive,
+      });
+      if (node.children.length > 0) {
+        walk(branch, node.children, { name: node.name, nameEn: node.nameEn });
+      }
+    }
+  };
+
+  for (const branch of tree) {
+    walk(branch, branch.departments, null);
+  }
+
+  if (!keyword) {
+    return rows;
+  }
+
+  return rows.filter(
+    (d) =>
+      d.code.toLowerCase().includes(keyword) ||
+      d.name.toLowerCase().includes(keyword) ||
+      (d.nameEn?.toLowerCase().includes(keyword) ?? false) ||
+      d.branchName.toLowerCase().includes(keyword) ||
+      (d.managerName?.toLowerCase().includes(keyword) ?? false),
+  );
+}
 
 export default function HrmOrganizationPage() {
   const { user, selectedBranchId, hasPermission } = usePortalAuth();
@@ -135,47 +195,32 @@ export default function HrmOrganizationPage() {
   }, [searchInput]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     const branchParam = selectedBranchId ? `&branchId=${selectedBranchId}` : '';
     const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : '';
+    const bypass = reloadTick > 0;
 
-    const requests: Promise<Response>[] = [
-      fetch(`/api/v1/hrm/org/departments/tree?includeInactive=true${branchParam}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      }),
-      fetch(`/api/v1/hrm/org/departments?limit=200${branchParam}${searchParam}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      }),
-      fetch(`/api/v1/hrm/org/positions?limit=200${searchParam}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      }),
-    ];
-
-    if (canManage) {
-      requests.push(
-        fetch(`/api/v1/hrm/employees?limit=200${branchParam}`, {
-          cache: 'no-store',
-          signal: controller.signal,
-        }),
-      );
-    }
-
-    Promise.all(requests)
-      .then(async ([treeRes, deptRes, posRes, empRes]) => {
-        if (controller.signal.aborted) {
+    Promise.all([
+      fetchCachedJson<{ success?: boolean; data?: BranchOrgTreeData[]; error?: { message?: string } }>(
+        `/api/v1/hrm/org/departments/tree?includeInactive=true${branchParam}`,
+        { bypassCache: bypass },
+      ),
+      fetchCachedJson<{ success?: boolean; data?: PositionRow[] }>(
+        `/api/v1/hrm/org/positions?limit=200${searchParam}`,
+        { bypassCache: bypass },
+      ).catch(() => null),
+      canManage
+        ? fetchCachedJson<{ success?: boolean; data?: EmployeeOption[] }>(
+            `/api/v1/hrm/employees?limit=200${branchParam}`,
+            { bypassCache: bypass },
+          ).catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([treeJson, posJson, empJson]) => {
+        if (!active) {
           return;
         }
-        const [treeJson, deptJson, posJson, empJson] = await Promise.all([
-          treeRes.json().catch(() => null),
-          deptRes.json().catch(() => null),
-          posRes.json().catch(() => null),
-          empRes ? empRes.json().catch(() => null) : Promise.resolve(null),
-        ]);
-
-        if (!treeRes.ok || !treeJson?.success) {
+        if (!treeJson?.success) {
           setErrorMessage(
             treeJson?.error?.message ??
               trRef.current(
@@ -187,29 +232,34 @@ export default function HrmOrganizationPage() {
           return;
         }
 
-        setOrgTree((treeJson.data ?? []) as BranchOrgTreeData[]);
-        setDepartments((deptJson?.data ?? []) as DepartmentRow[]);
+        const treeData = (treeJson.data ?? []) as BranchOrgTreeData[];
+        setOrgTree(treeData);
+        setDepartments(flattenOrgTreeToDepartments(treeData, debouncedSearch));
         setPositions((posJson?.data ?? []) as PositionRow[]);
-        if (empRes?.ok && empJson?.success && Array.isArray(empJson.data)) {
+        if (empJson?.success && Array.isArray(empJson.data)) {
           setEmployeeOptions(empJson.data as EmployeeOption[]);
         }
         setErrorMessage('');
         setViewState('success');
       })
       .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (!active) {
           return;
         }
         setErrorMessage(
-          trRef.current(
-            'Lỗi kết nối khi tải cơ cấu tổ chức.',
-            'Connection error while loading organization structure.',
-          ),
+          err instanceof Error && err.message
+            ? err.message
+            : trRef.current(
+                'Lỗi kết nối khi tải cơ cấu tổ chức.',
+                'Connection error while loading organization structure.',
+              ),
         );
         setViewState('error');
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [selectedBranchId, debouncedSearch, reloadTick, canManage]);
 
   const orgKpis = useMemo(() => {
@@ -312,6 +362,7 @@ export default function HrmOrganizationPage() {
       }
 
       setIsDeptModalOpen(false);
+      invalidateReferenceCache('/api/v1/hrm/org/departments');
       triggerReload();
     } catch {
       setDeptFormError(
@@ -382,6 +433,7 @@ export default function HrmOrganizationPage() {
       }
 
       setIsPosModalOpen(false);
+      invalidateReferenceCache('/api/v1/hrm/org/positions');
       triggerReload();
     } catch {
       setPosFormError(
@@ -416,6 +468,11 @@ export default function HrmOrganizationPage() {
         );
         setViewState('error');
       } else {
+        invalidateReferenceCache(
+          deleteTarget.kind === 'department'
+            ? '/api/v1/hrm/org/departments'
+            : '/api/v1/hrm/org/positions',
+        );
         triggerReload();
       }
     } finally {

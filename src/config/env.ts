@@ -17,7 +17,7 @@ const serverEnvSchema = z
     DB_USER: z.string().trim().min(1, 'Thiếu biến môi trường DB_USER'),
     DB_PASSWORD: z.string().default(''),
     DB_NAME: z.string().trim().min(1, 'Thiếu biến môi trường DB_NAME'),
-    DB_POOL_LIMIT: z.coerce.number().int().min(1).max(100).default(10),
+    DB_POOL_LIMIT: z.coerce.number().int().min(1).max(100).default(25),
     JWT_ACCESS_SECRET: z
       .string()
       .trim()

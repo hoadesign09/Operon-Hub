@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { getDb, type MilestoneStatus, type TaskDependencyType, type TaskPriority, type TaskStatusCategory } from '@/config/database';
 import {
   autoShiftDependents,
@@ -86,11 +87,9 @@ function toIsoDateTime(val: Date | string | null | undefined): string | null {
   return val instanceof Date ? val.toISOString() : String(val);
 }
 
-export async function listProjectMilestones(
-  auth: AuthContext,
-  projectIdOrCode: string | number,
+async function loadProjectMilestonesByProjectId(
+  projectId: number,
 ): Promise<ProjectMilestoneView[]> {
-  const ctx = await assertProjectAccess(auth, projectIdOrCode, 'VIEW');
   const db = getDb();
 
   const [rows, tasks] = await Promise.all([
@@ -111,7 +110,7 @@ export async function listProjectMilestones(
         'm.sort_order',
         'e.full_name as owner_name',
       ])
-      .where('m.project_id', '=', ctx.project.id)
+      .where('m.project_id', '=', projectId)
       .where('m.deleted_at', 'is', null)
       .orderBy('m.due_date', 'asc')
       .orderBy('m.sort_order', 'asc')
@@ -119,7 +118,7 @@ export async function listProjectMilestones(
     db
       .selectFrom('tasks')
       .select(['milestone_id', 'status_category'])
-      .where('project_id', '=', ctx.project.id)
+      .where('project_id', '=', projectId)
       .where('milestone_id', 'is not', null)
       .where('deleted_at', 'is', null)
       .execute(),
@@ -163,6 +162,14 @@ export async function listProjectMilestones(
       progressPercent,
     };
   });
+}
+
+export async function listProjectMilestones(
+  auth: AuthContext,
+  projectIdOrCode: string | number,
+): Promise<ProjectMilestoneView[]> {
+  const ctx = await assertProjectAccess(auth, projectIdOrCode, 'VIEW');
+  return loadProjectMilestonesByProjectId(ctx.project.id);
 }
 
 export async function createProjectMilestone(
@@ -332,26 +339,28 @@ export async function captureProjectBaseline(
       .where('id', '=', ctx.project.id)
       .execute();
 
-    const tasks = await trx
+    const countRow = await trx
       .selectFrom('tasks')
-      .select(['id', 'start_date', 'due_date'])
+      .select((eb) => eb.fn.count<number>('id').as('total'))
       .where('project_id', '=', ctx.project.id)
       .where('deleted_at', 'is', null)
-      .execute();
+      .executeTakeFirst();
 
-    for (const t of tasks) {
+    const totalTasks = Number(countRow?.total ?? 0);
+    if (totalTasks > 0) {
       await trx
         .updateTable('tasks')
         .set({
-          baseline_start_date: t.start_date ?? t.due_date,
-          baseline_due_date: t.due_date ?? t.start_date,
+          baseline_start_date: sql`COALESCE(start_date, due_date)`,
+          baseline_due_date: sql`COALESCE(due_date, start_date)`,
           updated_by: auth.userId,
         })
-        .where('id', '=', Number(t.id))
+        .where('project_id', '=', ctx.project.id)
+        .where('deleted_at', 'is', null)
         .execute();
     }
 
-    return tasks.length;
+    return totalTasks;
   });
 
   await recordAuditLog({
@@ -423,7 +432,7 @@ export async function getProjectGanttData(
       .select(['id', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lag_days'])
       .where('project_id', '=', ctx.project.id)
       .execute(),
-    listProjectMilestones(auth, ctx.project.id),
+    loadProjectMilestonesByProjectId(ctx.project.id),
   ]);
 
   const assigneesMap = new Map<number, string[]>();

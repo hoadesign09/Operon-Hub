@@ -12,6 +12,16 @@ export const GET = withAuth(
       limit: sp.get('limit'),
       moduleCode: sp.get('moduleCode'),
       action: sp.get('action'),
+      actionType: sp.get('actionType'),
+      entityType: sp.get('entityType'),
+      entityId: sp.get('entityId'),
+      entityCode: sp.get('entityCode'),
+      entityRef: sp.get('entityRef'),
+      latestOnly: sp.get('latestOnly'),
+      actorId: sp.get('actorId'),
+      search: sp.get('search'),
+      dateFrom: sp.get('dateFrom'),
+      dateTo: sp.get('dateTo'),
     });
     return ok(result.items, result.meta);
   },

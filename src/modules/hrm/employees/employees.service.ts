@@ -15,6 +15,7 @@ import {
 import { hashPassword } from '@/lib/portable/password-hasher';
 import { wouldCreateCycle } from '@/lib/portable/tree-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
   listEmployeeDocuments,
@@ -133,6 +134,91 @@ function toIsoDateOnly(value: Date | string | null): string | null {
     return value.toISOString().slice(0, 10);
   }
   return String(value).slice(0, 10);
+}
+
+async function fetchEmployeeSnapshot(
+  employeeId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('employees')
+    .select([
+      'id',
+      'user_id',
+      'employee_code',
+      'branch_id',
+      'department_id',
+      'position_id',
+      'manager_id',
+      'full_name',
+      'gender',
+      'date_of_birth',
+      'national_id',
+      'tax_code',
+      'social_insurance_no',
+      'phone',
+      'work_email',
+      'personal_email',
+      'address',
+      'bank_name',
+      'bank_account_no',
+      'hire_date',
+      'probation_end_date',
+      'termination_date',
+      'employment_status',
+      'dependents_count',
+      'avatar_url',
+      'note',
+      'created_by',
+      'updated_by',
+      'deleted_at',
+    ])
+    .where('id', '=', employeeId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityCode: row.employee_code,
+    entityLabel: row.full_name,
+    snapshot: {
+      id: Number(row.id),
+      user_id: row.user_id !== null ? Number(row.user_id) : null,
+      employee_code: row.employee_code,
+      branch_id: Number(row.branch_id),
+      department_id: Number(row.department_id),
+      position_id: Number(row.position_id),
+      manager_id: row.manager_id !== null ? Number(row.manager_id) : null,
+      full_name: row.full_name,
+      gender: row.gender,
+      date_of_birth: toIsoDateOnly(row.date_of_birth),
+      national_id: row.national_id,
+      tax_code: row.tax_code,
+      social_insurance_no: row.social_insurance_no,
+      phone: row.phone,
+      work_email: row.work_email,
+      personal_email: row.personal_email,
+      address: row.address,
+      bank_name: row.bank_name,
+      bank_account_no: row.bank_account_no,
+      hire_date: toIsoDateOnly(row.hire_date),
+      probation_end_date: toIsoDateOnly(row.probation_end_date),
+      termination_date: toIsoDateOnly(row.termination_date),
+      employment_status: row.employment_status,
+      dependents_count: Number(row.dependents_count),
+      avatar_url: row.avatar_url,
+      note: row.note,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 function generateTemporaryPassword(): string {
@@ -257,14 +343,6 @@ async function queryEmployeesWithScope(
     );
   }
 
-  let total = 0;
-  if (options.includeCount) {
-    const countRow = await baseQuery
-      .select((eb) => eb.fn.count<number>('e.id').as('total'))
-      .executeTakeFirst();
-    total = Number(countRow?.total ?? 0);
-  }
-
   const paginationSort = parsePaginationParams(
     { sortBy: query.sortBy, sortOrder: query.sortOrder },
     {
@@ -277,39 +355,47 @@ async function queryEmployeesWithScope(
   const sortCol = (paginationSort.sortBy ?? 'employee_code') as (typeof ALLOWED_SORT_COLUMNS)[number];
   const sortDirection = paginationSort.sortOrder;
 
-  const rows = await baseQuery
-    .select([
-      'e.id',
-      'e.employee_code',
-      'e.full_name',
-      'e.gender',
-      'e.date_of_birth',
-      'e.phone',
-      'e.work_email',
-      'e.branch_id',
-      'b.code as branch_code',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'e.department_id',
-      'd.code as department_code',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'e.position_id',
-      'p.code as position_code',
-      'p.name as position_name',
-      'p.name_en as position_name_en',
-      'e.manager_id',
-      'm.full_name as manager_name',
-      'e.hire_date',
-      'e.employment_status',
-      'e.user_id',
-      'u.status as user_status',
-      'e.created_at',
-    ])
-    .orderBy(`e.${sortCol}`, sortDirection)
-    .limit(options.limit)
-    .offset(options.offset)
-    .execute();
+  const [countRow, rows] = await Promise.all([
+    options.includeCount
+      ? baseQuery
+          .select((eb) => eb.fn.count<number>('e.id').as('total'))
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+    baseQuery
+      .select([
+        'e.id',
+        'e.employee_code',
+        'e.full_name',
+        'e.gender',
+        'e.date_of_birth',
+        'e.phone',
+        'e.work_email',
+        'e.branch_id',
+        'b.code as branch_code',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'e.department_id',
+        'd.code as department_code',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'e.position_id',
+        'p.code as position_code',
+        'p.name as position_name',
+        'p.name_en as position_name_en',
+        'e.manager_id',
+        'm.full_name as manager_name',
+        'e.hire_date',
+        'e.employment_status',
+        'e.user_id',
+        'u.status as user_status',
+        'e.created_at',
+      ])
+      .orderBy(`e.${sortCol}`, sortDirection)
+      .limit(options.limit)
+      .offset(options.offset)
+      .execute(),
+  ]);
+  const total = Number(countRow?.total ?? 0);
 
   const items: EmployeeListItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -802,25 +888,25 @@ export async function createEmployee(
       })
       .executeTakeFirstOrThrow();
 
-    return Number(insertedEmp.insertId);
-  });
+    const newEmployeeId = Number(insertedEmp.insertId);
+    const after = await fetchEmployeeSnapshot(newEmployeeId, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_EMPLOYEE_CREATE',
-    entityType: 'employees',
-    entityId: createdEmployeeId,
-    newValues: {
-      employeeCode: input.employeeCode,
-      fullName: input.fullName,
-      branchId: input.branchId,
-      departmentId: input.departmentId,
-      positionId: input.positionId,
-      autoCreateAccount: input.autoCreateAccount,
-      linkedUserId,
-    },
-    ipAddress,
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_EMPLOYEE_CREATE',
+      actionType: 'CREATE',
+      entityType: 'employees',
+      entityId: newEmployeeId,
+      entityCode: after?.entityCode ?? input.employeeCode,
+      entityLabel: after?.entityLabel ?? input.fullName,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return newEmployeeId;
   });
 
   const employee = await getEmployeeById(auth, createdEmployeeId);
@@ -955,6 +1041,8 @@ export async function updateEmployee(
     existingUserId !== auth.userId;
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchEmployeeSnapshot(employeeId, trx);
+
     const updatePayload: Record<string, unknown> = {
       branch_id: nextBranchId,
       department_id: nextDepartmentId,
@@ -1003,32 +1091,24 @@ export async function updateEmployee(
         .where('revoked_at', 'is', null)
         .execute();
     }
-  });
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_EMPLOYEE_UPDATE',
-    entityType: 'employees',
-    entityId: employeeId,
-    oldValues: {
-      employeeCode: existing.employee_code,
-      fullName: existing.full_name,
-      branchId: Number(existing.branch_id),
-      departmentId: Number(existing.department_id),
-      positionId: Number(existing.position_id),
-      employmentStatus: existing.employment_status,
-    },
-    newValues: {
-      employeeCode: input.employeeCode ?? existing.employee_code,
-      fullName: input.fullName ?? existing.full_name,
-      branchId: nextBranchId,
-      departmentId: nextDepartmentId,
-      positionId: nextPositionId,
-      employmentStatus: nextStatus,
-      lockedLinkedAccount: shouldLockUser,
-    },
-    ipAddress,
+    const after = await fetchEmployeeSnapshot(employeeId, trx);
+    const statusChanged = existing.employment_status !== nextStatus;
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_EMPLOYEE_UPDATE',
+      actionType: statusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+      entityType: 'employees',
+      entityId: employeeId,
+      entityCode: after?.entityCode ?? input.employeeCode ?? existing.employee_code,
+      entityLabel: after?.entityLabel ?? input.fullName ?? existing.full_name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return getEmployeeById(auth, employeeId);
@@ -1042,7 +1122,7 @@ export async function selfUpdateMyEmployeeProfile(
   const db = getDb();
   const selfRow = await db
     .selectFrom('employees')
-    .select(['id', 'phone', 'personal_email', 'address', 'bank_name', 'bank_account_no'])
+    .select(['id', 'employee_code', 'full_name'])
     .where('user_id', '=', auth.userId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -1063,29 +1143,31 @@ export async function selfUpdateMyEmployeeProfile(
   if (input.bankName !== undefined) updatePayload.bank_name = input.bankName;
   if (input.bankAccountNo !== undefined) updatePayload.bank_account_no = input.bankAccountNo;
 
-  await db
-    .updateTable('employees')
-    .set(updatePayload)
-    .where('id', '=', employeeId)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchEmployeeSnapshot(employeeId, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_EMPLOYEE_SELF_UPDATE',
-    entityType: 'employees',
-    entityId: employeeId,
-    oldValues: {
-      phone: selfRow.phone,
-      personalEmail: selfRow.personal_email,
-      address: selfRow.address,
-    },
-    newValues: {
-      phone: input.phone ?? selfRow.phone,
-      personalEmail: input.personalEmail ?? selfRow.personal_email,
-      address: input.address ?? selfRow.address,
-    },
-    ipAddress,
+    await trx
+      .updateTable('employees')
+      .set(updatePayload)
+      .where('id', '=', employeeId)
+      .execute();
+
+    const after = await fetchEmployeeSnapshot(employeeId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_EMPLOYEE_SELF_UPDATE',
+      actionType: 'UPDATE',
+      entityType: 'employees',
+      entityId: employeeId,
+      entityCode: after?.entityCode ?? selfRow.employee_code,
+      entityLabel: after?.entityLabel ?? selfRow.full_name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return fetchEmployeeDetailByRowId(auth, employeeId, true);
@@ -1120,6 +1202,8 @@ export async function softDeleteEmployee(
   assertBranchWriteAllowed(auth, Number(existing.branch_id));
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchEmployeeSnapshot(employeeId, trx);
+
     await trx
       .updateTable('departments')
       .set({ manager_employee_id: null, updated_by: auth.userId })
@@ -1152,19 +1236,23 @@ export async function softDeleteEmployee(
         .where('revoked_at', 'is', null)
         .execute();
     }
-  });
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_EMPLOYEE_DELETE',
-    entityType: 'employees',
-    entityId: employeeId,
-    oldValues: {
-      employeeCode: existing.employee_code,
-      fullName: existing.full_name,
-    },
-    ipAddress,
+    const after = await fetchEmployeeSnapshot(employeeId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_EMPLOYEE_DELETE',
+      actionType: 'DELETE',
+      entityType: 'employees',
+      entityId: employeeId,
+      entityCode: before?.entityCode ?? existing.employee_code,
+      entityLabel: before?.entityLabel ?? existing.full_name,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -14,6 +15,7 @@ import {
   IconEdit,
   IconFileTypePdf,
   IconFlame,
+  IconHistory,
   IconInfoCircle,
   IconLayoutKanban,
   IconListTree,
@@ -25,22 +27,21 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
-import { SkeletonDetailPage } from '@/components/ui/Skeleton';
-import { ProjectAutomationPanel } from '@/components/projects/ProjectAutomationPanel';
-import { ProjectBudgetRisksPanel } from '@/components/projects/ProjectBudgetRisksPanel';
-import { ProjectCalendarView } from '@/components/projects/ProjectCalendarView';
+import {
+  SkeletonCalendarGrid,
+  SkeletonCardGrid,
+  SkeletonDetailPage,
+  SkeletonGanttChart,
+  SkeletonListRows,
+  SkeletonTable,
+} from '@/components/ui/Skeleton';
 import {
   ProjectFormModal,
   type SimpleDepartmentOption,
   type SimpleEmployeeOption,
 } from '@/components/projects/ProjectFormModal';
-import { ProjectGanttChart } from '@/components/projects/ProjectGanttChart';
 import { ProjectKanbanBoard } from '@/components/projects/ProjectKanbanBoard';
 import { ProjectListView } from '@/components/projects/ProjectListView';
-import { ProjectMembersPanel } from '@/components/projects/ProjectMembersPanel';
-import { ProjectSprintBoard } from '@/components/projects/ProjectSprintBoard';
-import { ProjectWorkflowPanel } from '@/components/projects/ProjectWorkflowPanel';
-import { TaskDetailDrawer } from '@/components/projects/TaskDetailDrawer';
 import { TaskFormModal } from '@/components/projects/TaskFormModal';
 import {
   pickLabel,
@@ -56,7 +57,67 @@ import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
 import type { ProjectDetailView } from '@/modules/projects/projects.service';
 import type { TaskDetailView, TaskListItem } from '@/modules/projects/tasks.service';
+import { fetchCachedJson } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
+
+const EntityVersionHistoryDrawer = dynamic(
+  () =>
+    import('@/components/audit/EntityVersionHistoryDrawer').then(
+      (m) => m.EntityVersionHistoryDrawer,
+    ),
+  { ssr: false },
+);
+
+const TaskDetailDrawer = dynamic(
+  () => import('@/components/projects/TaskDetailDrawer').then((m) => m.TaskDetailDrawer),
+  { ssr: false },
+);
+
+const ProjectSprintBoard = dynamic(
+  () => import('@/components/projects/ProjectSprintBoard').then((m) => m.ProjectSprintBoard),
+  { ssr: false, loading: () => <SkeletonCardGrid count={3} /> },
+);
+
+const ProjectGanttChart = dynamic(
+  () => import('@/components/projects/ProjectGanttChart').then((m) => m.ProjectGanttChart),
+  { ssr: false, loading: () => <SkeletonGanttChart rows={6} /> },
+);
+
+const ProjectCalendarView = dynamic(
+  () => import('@/components/projects/ProjectCalendarView').then((m) => m.ProjectCalendarView),
+  { ssr: false, loading: () => <SkeletonCalendarGrid /> },
+);
+
+const ProjectBudgetRisksPanel = dynamic(
+  () =>
+    import('@/components/projects/ProjectBudgetRisksPanel').then(
+      (m) => m.ProjectBudgetRisksPanel,
+    ),
+  { ssr: false, loading: () => <SkeletonTable rows={5} columns={5} showToolbar={false} /> },
+);
+
+const ProjectWorkflowPanel = dynamic(
+  () => import('@/components/projects/ProjectWorkflowPanel').then((m) => m.ProjectWorkflowPanel),
+  { ssr: false, loading: () => <SkeletonCardGrid count={4} /> },
+);
+
+const ProjectAutomationPanel = dynamic(
+  () =>
+    import('@/components/projects/ProjectAutomationPanel').then((m) => m.ProjectAutomationPanel),
+  { ssr: false, loading: () => <SkeletonCardGrid count={3} /> },
+);
+
+const ProjectMembersPanel = dynamic(
+  () => import('@/components/projects/ProjectMembersPanel').then((m) => m.ProjectMembersPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <SkeletonListRows rows={5} showAvatar />
+      </div>
+    ),
+  },
+);
 
 type WorkspaceTab =
   | 'board'
@@ -94,6 +155,7 @@ export default function ProjectWorkspacePage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -162,29 +224,35 @@ export default function ProjectWorkspacePage({
     return () => controller.abort();
   }, [code, reloadTick]);
 
+  const needsRefData = showEditProjectModal || activeTab === 'members';
+  const refLoadedRef = useRef(false);
+
   useEffect(() => {
+    if (!needsRefData || refLoadedRef.current) return;
     if (!project?.canManageMembers && !project?.canEditProject) return;
-    const controller = new AbortController();
+    let active = true;
     void (async () => {
       try {
-        const [deptRes, empRes] = await Promise.all([
-          fetch('/api/v1/hrm/org/departments?limit=200', { signal: controller.signal }),
-          fetch('/api/v1/hrm/employees?limit=200', { signal: controller.signal }),
+        const [deptJson, empJson] = await Promise.all([
+          fetchCachedJson<{
+            data?: { items?: SimpleDepartmentOption[] } | SimpleDepartmentOption[];
+          }>('/api/v1/hrm/org/departments?limit=200').catch(() => null),
+          fetchCachedJson<{
+            data?: { items?: SimpleEmployeeOption[] } | SimpleEmployeeOption[];
+          }>('/api/v1/hrm/employees?limit=200').catch(() => null),
         ]);
-        const deptJson = (await deptRes.json().catch(() => null)) as {
-          data?: { items?: SimpleDepartmentOption[] } | SimpleDepartmentOption[];
-        } | null;
-        const empJson = (await empRes.json().catch(() => null)) as {
-          data?: { items?: SimpleEmployeeOption[] } | SimpleEmployeeOption[];
-        } | null;
+        if (!active) return;
+        refLoadedRef.current = true;
         setDepartments(Array.isArray(deptJson?.data) ? deptJson.data : deptJson?.data?.items ?? []);
         setEmployees(Array.isArray(empJson?.data) ? empJson.data : empJson?.data?.items ?? []);
       } catch {
         // Non-blocking
       }
     })();
-    return () => controller.abort();
-  }, [project?.canEditProject, project?.canManageMembers]);
+    return () => {
+      active = false;
+    };
+  }, [needsRefData, project?.canEditProject, project?.canManageMembers]);
 
   async function refreshTasksOnly() {
     if (!project) return;
@@ -223,8 +291,8 @@ export default function ProjectWorkspacePage({
       setBannerMsg(
         targetStatus === 'PENDING_APPROVAL'
           ? tr(
-              'Đã gửi hồ sơ dự án sang Hộp thư Phê duyệt (Core Approval Engine).',
-              'Project Charter submitted to the Core Approval Inbox.',
+              'Đã gửi hồ sơ dự án sang Hộp thư Phê duyệt Tập trung.',
+              'Project Charter submitted to the Central Approval Inbox.',
             )
           : tr('Đã cập nhật trạng thái dự án.', 'Project status updated.'),
       );
@@ -431,6 +499,15 @@ export default function ProjectWorkspacePage({
                 {tr('Tạo công việc', 'New Task')}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setIsVersionHistoryOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              title={tr('Xem lịch sử phiên bản & đối soát', 'View version history & reconciliation')}
+            >
+              <IconHistory size={14} className="text-blue-600" />
+              <span>{tr('Phiên bản', 'Versions')}</span>
+            </button>
             <a
               href={`/api/v1/pm/reports/tasks/export?projectId=${project.id}`}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
@@ -512,16 +589,22 @@ export default function ProjectWorkspacePage({
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
             />
             <input
+              id="project-task-search"
+              name="taskSearch"
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label={tr('Lọc theo mã hoặc tiêu đề task', 'Filter by task key or title')}
               placeholder={tr('Lọc theo mã hoặc tiêu đề task...', 'Filter by task key or title...')}
               className="w-full rounded-xl border border-slate-200 py-1.5 pr-3 pl-8 text-xs"
             />
           </div>
           <select
+            id="project-task-priority"
+            name="priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
+            aria-label={tr('Lọc theo độ ưu tiên', 'Filter by priority')}
             className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
           >
             <option value="">{tr('Mọi độ ưu tiên', 'All Priorities')}</option>
@@ -532,8 +615,11 @@ export default function ProjectWorkspacePage({
             ))}
           </select>
           <select
+            id="project-task-assignee"
+            name="assignee"
             value={assigneeFilter}
             onChange={(e) => setAssigneeFilter(e.target.value)}
+            aria-label={tr('Lọc theo thành viên', 'Filter by assignee')}
             className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
           >
             <option value="">{tr('Tất cả thành viên', 'All Assignees')}</option>
@@ -743,24 +829,26 @@ export default function ProjectWorkspacePage({
       )}
 
       {/* Drawers & Modals */}
-      <TaskDetailDrawer
-        taskId={selectedTaskId}
-        columns={project.columns}
-        members={project.members}
-        labels={project.labels}
-        allProjectTasks={tasks}
-        onClose={() => setSelectedTaskId(null)}
-        onTaskUpdated={() => void refreshTasksOnly()}
-        onSelectTask={(nextId) => setSelectedTaskId(nextId)}
-        onRequestCreateSubtask={(parentTask: TaskDetailView) =>
-          setTaskModalConfig({
-            isOpen: true,
-            defaultColumnId: parentTask.columnId,
-            parentTaskId: parentTask.id,
-            parentTaskLabel: `${parentTask.taskKey} — ${parentTask.title}`,
-          })
-        }
-      />
+      {selectedTaskId !== null && (
+        <TaskDetailDrawer
+          taskId={selectedTaskId}
+          columns={project.columns}
+          members={project.members}
+          labels={project.labels}
+          allProjectTasks={tasks}
+          onClose={() => setSelectedTaskId(null)}
+          onTaskUpdated={() => void refreshTasksOnly()}
+          onSelectTask={(nextId) => setSelectedTaskId(nextId)}
+          onRequestCreateSubtask={(parentTask: TaskDetailView) =>
+            setTaskModalConfig({
+              isOpen: true,
+              defaultColumnId: parentTask.columnId,
+              parentTaskId: parentTask.id,
+              parentTaskLabel: `${parentTask.taskKey} — ${parentTask.title}`,
+            })
+          }
+        />
+      )}
 
       {taskModalConfig.isOpen && (
         <TaskFormModal
@@ -794,6 +882,16 @@ export default function ProjectWorkspacePage({
             setProject(updated);
             setShowEditProjectModal(false);
           }}
+        />
+      )}
+
+      {isVersionHistoryOpen && (
+        <EntityVersionHistoryDrawer
+          isOpen={isVersionHistoryOpen}
+          onClose={() => setIsVersionHistoryOpen(false)}
+          entityType="projects"
+          entityId={project.id}
+          title={tr(`Lịch sử phiên bản — ${project.code}`, `Version History — ${project.code}`)}
         />
       )}
     </div>

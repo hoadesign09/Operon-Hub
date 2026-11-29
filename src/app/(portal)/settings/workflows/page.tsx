@@ -360,7 +360,7 @@ export default function WorkflowsSettingsPage() {
             }}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none"
           >
-            <option value="">{tr('Tất cả phân hệ', 'All modules')}</option>
+            <option value="">{tr('Tất cả module', 'All modules')}</option>
             <option value="hrm">HRM</option>
             <option value="proposals">Proposals</option>
             <option value="it_requests">IT Requests</option>
@@ -581,7 +581,7 @@ export default function WorkflowsSettingsPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    {tr('Phân hệ *', 'Module *')}
+                    {tr('Module *', 'Module *')}
                   </label>
                   <select
                     value={moduleCode}

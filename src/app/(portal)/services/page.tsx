@@ -60,7 +60,7 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
       vi: 'Tạo và theo dõi trạng thái đơn nghỉ phép, đăng ký làm thêm giờ (OT) và đề nghị đi công tác gửi duyệt tự động.',
       en: 'Submit and track annual leave, overtime (OT), and business trip requests routed through multi-level approvals.',
     },
-    category: { vi: 'Tự phục vụ Nhân sự', en: 'HR Self-Service' },
+    category: { vi: 'Cổng Thông tin Nhân viên', en: 'Employee Portal' },
     status: 'ACTIVE',
     icon: IconCalendarEvent,
     accentBg: 'bg-emerald-50',
@@ -71,7 +71,7 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
     href: '/approvals',
     title: { vi: 'Hộp thư Phê duyệt tập trung', en: 'Central Approval Inbox' },
     desc: {
-      vi: 'Duyệt nhanh toàn bộ yêu cầu và đề xuất đa cấp từ các phân hệ trong một hộp thư thống nhất có lịch sử đầy đủ.',
+      vi: 'Duyệt nhanh toàn bộ yêu cầu và đề xuất đa cấp từ các module trong một hộp thư thống nhất có lịch sử đầy đủ.',
       en: 'Review and act on multi-level requests and proposals across all modules from a single auditable inbox.',
     },
     category: { vi: 'Phê duyệt', en: 'Approvals' },
@@ -84,12 +84,12 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
   {
     id: 'it-requests',
     href: '/services/it-requests',
-    title: { vi: 'Yêu cầu Hỗ trợ IT (IT Request)', en: 'IT Helpdesk Request' },
+    title: { vi: 'Yêu cầu Hỗ trợ IT', en: 'IT Helpdesk Request' },
     desc: {
-      vi: 'Gửi ticket cấp phát tài khoản, VPN, cài phần mềm, xử lý sự cố máy tính/mạng kèm theo dõi SLA xử lý.',
+      vi: 'Gửi yêu cầu cấp phát tài khoản, VPN, cài phần mềm, xử lý sự cố máy tính/mạng kèm theo dõi thời hạn xử lý (SLA).',
       en: 'Submit IT tickets for accounts, VPN access, software installation, and hardware/network troubleshooting with SLA tracking.',
     },
-    category: { vi: 'CNTT & Helpdesk', en: 'IT & Helpdesk' },
+    category: { vi: 'CNTT & Hỗ trợ Kỹ thuật', en: 'IT & Helpdesk' },
     status: 'ACTIVE',
     requiredPermission: 'it_requests.read',
     icon: IconHeadset,
@@ -101,8 +101,8 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
     href: '/services/proposals',
     title: { vi: 'Đề xuất Nội bộ', en: 'Internal Proposals' },
     desc: {
-      vi: 'Tạo tờ trình mua sắm văn phòng phẩm, tổ chức sự kiện, đề xuất cải tiến quy trình qua Core Approval Engine.',
-      en: 'Create procurement proposals, event requests, and operational initiatives routed via the Core Approval Engine.',
+      vi: 'Tạo tờ trình mua sắm văn phòng phẩm, tổ chức sự kiện, đề xuất cải tiến quy trình theo luồng phê duyệt đa cấp.',
+      en: 'Create procurement proposals, event requests, and operational initiatives routed via multi-level approval workflows.',
     },
     category: { vi: 'Hành chính & Vận hành', en: 'Operations' },
     status: 'ACTIVE',
@@ -114,10 +114,10 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
   {
     id: 'payments',
     href: '/services/payments',
-    title: { vi: 'Đề nghị Thanh toán (Payment)', en: 'Payment & Reimbursement' },
+    title: { vi: 'Thanh toán & Ngân sách', en: 'Payment & Budgets' },
     desc: {
-      vi: 'Lập đề nghị tạm ứng, hoàn ứng công tác phí, thanh toán hóa đơn nhà cung cấp kèm chứng từ đính kèm.',
-      en: 'Submit cash advances, expense reimbursements, and vendor payment requests with supporting receipts.',
+      vi: 'Lập đề nghị tạm ứng, hoàn ứng công tác phí, thanh toán hóa đơn nhà cung cấp kèm chứng từ và theo dõi ngân sách.',
+      en: 'Submit cash advances, expense reimbursements, and vendor payment requests with supporting receipts and budget tracking.',
     },
     category: { vi: 'Tài chính & Kế toán', en: 'Finance' },
     status: 'ACTIVE',
@@ -129,7 +129,7 @@ const SERVICE_CATALOG: readonly ServiceCatalogCard[] = [
   {
     id: 'car-booking',
     href: '/services/car-booking',
-    title: { vi: 'Đặt xe Công tác (Car Booking)', en: 'Company Car Booking' },
+    title: { vi: 'Đặt xe Công tác', en: 'Company Car Booking' },
     desc: {
       vi: 'Đăng ký xe công ty đưa đón khách/đi công tác, điều phối tài xế, chống trùng lịch xe và theo dõi lộ trình.',
       en: 'Reserve company vehicles for client visits or business trips with driver dispatch, anti-overlap checks, and trip logs.',
@@ -286,7 +286,7 @@ export default function ServicesHubPage() {
                   <span>{tr('Dịch vụ sắp triển khai', 'Upcoming Workplace Services')}</span>
                 </h2>
                 <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
-                  {tr(`${plannedServices.length} phân hệ`, `${plannedServices.length} planned`)}
+                  {tr(`${plannedServices.length} module`, `${plannedServices.length} planned`)}
                 </span>
               </div>
 

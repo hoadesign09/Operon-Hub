@@ -570,38 +570,39 @@ export async function listShiftAssignments(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('esa.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('esa.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'esa.id',
+        'esa.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'esa.shift_id',
+        'ws.code as shift_code',
+        'ws.name as shift_name',
+        'ws.name_en as shift_name_en',
+        'ws.start_time',
+        'ws.end_time',
+        'esa.effective_from',
+        'esa.effective_to',
+        'esa.work_days_json',
+        'esa.note',
+      ])
+      .orderBy('esa.effective_from', 'desc')
+      .orderBy('e.employee_code', 'asc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'esa.id',
-      'esa.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'esa.shift_id',
-      'ws.code as shift_code',
-      'ws.name as shift_name',
-      'ws.name_en as shift_name_en',
-      'ws.start_time',
-      'ws.end_time',
-      'esa.effective_from',
-      'esa.effective_to',
-      'esa.work_days_json',
-      'esa.note',
-    ])
-    .orderBy('esa.effective_from', 'desc')
-    .orderBy('e.employee_code', 'asc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: ShiftAssignmentItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -682,15 +683,33 @@ export async function assignShiftToEmployees(
   const uniqueWorkDays = Array.from(new Set(input.workDays)).sort((a, b) => a - b);
   const closePreviousDate = dayjs(input.effectiveFrom).subtract(1, 'day').format('YYYY-MM-DD');
 
+  const workDaysJson = JSON.stringify(uniqueWorkDays);
+
   await db.transaction().execute(async (trx) => {
+    const allExistingAssignments = await trx
+      .selectFrom('employee_shift_assignments')
+      .select(['id', 'employee_id', 'effective_from', 'effective_to'])
+      .where('employee_id', 'in', uniqueEmpIds)
+      .where('deleted_at', 'is', null)
+      .execute();
+
+    const assignmentsByEmp = new Map<number, typeof allExistingAssignments>();
+    for (const row of allExistingAssignments) {
+      const empId = Number(row.employee_id);
+      const list = assignmentsByEmp.get(empId);
+      if (list) {
+        list.push(row);
+      } else {
+        assignmentsByEmp.set(empId, [row]);
+      }
+    }
+
+    const assignmentIdsToClose: number[] = [];
+    const newEnd = input.effectiveTo ?? '9999-12-31';
+
     for (const emp of employees) {
       const empId = Number(emp.id);
-      const existingAssignments = await trx
-        .selectFrom('employee_shift_assignments')
-        .select(['id', 'effective_from', 'effective_to'])
-        .where('employee_id', '=', empId)
-        .where('deleted_at', 'is', null)
-        .execute();
+      const existingAssignments = assignmentsByEmp.get(empId) ?? [];
 
       for (const existing of existingAssignments) {
         const exFrom = extractIsoDate(existing.effective_from) ?? '';
@@ -698,15 +717,10 @@ export async function assignShiftToEmployees(
 
         // If an open-ended assignment started strictly before effectiveFrom, close it gracefully
         if (exTo === null && exFrom < input.effectiveFrom) {
-          await trx
-            .updateTable('employee_shift_assignments')
-            .set({ effective_to: closePreviousDate, updated_by: auth.userId })
-            .where('id', '=', Number(existing.id))
-            .execute();
+          assignmentIdsToClose.push(Number(existing.id));
           continue;
         }
 
-        const newEnd = input.effectiveTo ?? '9999-12-31';
         const oldEnd = exTo ?? '9999-12-31';
         if (exFrom <= newEnd && oldEnd >= input.effectiveFrom) {
           throw new AppError(
@@ -716,19 +730,31 @@ export async function assignShiftToEmployees(
           );
         }
       }
+    }
 
+    if (assignmentIdsToClose.length > 0) {
+      await trx
+        .updateTable('employee_shift_assignments')
+        .set({ effective_to: closePreviousDate, updated_by: auth.userId })
+        .where('id', 'in', assignmentIdsToClose)
+        .execute();
+    }
+
+    if (employees.length > 0) {
       await trx
         .insertInto('employee_shift_assignments')
-        .values({
-          employee_id: empId,
-          shift_id: input.shiftId,
-          effective_from: input.effectiveFrom,
-          effective_to: input.effectiveTo ?? null,
-          work_days_json: JSON.stringify(uniqueWorkDays),
-          note: input.note ?? null,
-          created_by: auth.userId,
-          updated_by: auth.userId,
-        })
+        .values(
+          employees.map((emp) => ({
+            employee_id: Number(emp.id),
+            shift_id: input.shiftId,
+            effective_from: input.effectiveFrom,
+            effective_to: input.effectiveTo ?? null,
+            work_days_json: workDaysJson,
+            note: input.note ?? null,
+            created_by: auth.userId,
+            updated_by: auth.userId,
+          })),
+        )
         .execute();
     }
   });

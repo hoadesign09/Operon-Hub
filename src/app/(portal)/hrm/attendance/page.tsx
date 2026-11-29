@@ -34,6 +34,7 @@ import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatDateVN } from '@/lib/portable/date-utils';
+import { fetchCachedJson } from '@/shared/client/reference-cache';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 type ActiveTab = 'logs' | 'summaries' | 'shifts' | 'assignments' | 'holidays';
@@ -208,34 +209,49 @@ export default function HrmAttendancePage() {
 
   // Load branches, employees & shifts lookup
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const bypassShifts = reloadTick > 0;
     Promise.all([
-      fetch('/api/v1/core/branches?limit=100', { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch('/api/v1/hrm/employees?limit=100', { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch('/api/v1/hrm/attendance/shifts', { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
+      fetchCachedJson<{ success?: boolean; data?: { items?: BranchOption[] } | BranchOption[] }>(
+        '/api/v1/core/branches?limit=100',
+      ).catch(() => null),
+      fetchCachedJson<{
+        success?: boolean;
+        data?:
+          | {
+              items?: Array<{
+                id: number;
+                employeeCode: string;
+                fullName: string;
+                departmentName?: string;
+                departmentNameEn?: string | null;
+              }>;
+            }
+          | Array<{
+              id: number;
+              employeeCode: string;
+              fullName: string;
+              departmentName?: string;
+              departmentNameEn?: string | null;
+            }>;
+      }>('/api/v1/hrm/employees?limit=100').catch(() => null),
+      fetchCachedJson<{
+        success?: boolean;
+        data?: { items?: WorkShiftRecord[] } | WorkShiftRecord[];
+      }>('/api/v1/hrm/attendance/shifts', { bypassCache: bypassShifts }).catch(() => null),
     ]).then(([branchJson, empJson, shiftJson]) => {
-      if (controller.signal.aborted) {
+      if (!active) {
         return;
       }
-      if (branchJson?.success && Array.isArray(branchJson.data?.items)) {
-        setBranches(branchJson.data.items as BranchOption[]);
+      const branchItems = Array.isArray(branchJson?.data)
+        ? branchJson.data
+        : branchJson?.data?.items;
+      if (branchJson?.success && Array.isArray(branchItems)) {
+        setBranches(branchItems);
       }
-      if (empJson?.success && Array.isArray(empJson.data?.items)) {
-        const mapped = (
-          empJson.data.items as Array<{
-            id: number;
-            employeeCode: string;
-            fullName: string;
-            departmentName?: string;
-            departmentNameEn?: string | null;
-          }>
-        ).map((e) => ({
+      const empItems = Array.isArray(empJson?.data) ? empJson.data : empJson?.data?.items;
+      if (empJson?.success && Array.isArray(empItems)) {
+        const mapped = empItems.map((e) => ({
           id: e.id,
           employeeCode: e.employeeCode,
           fullName: e.fullName,
@@ -244,11 +260,14 @@ export default function HrmAttendancePage() {
         }));
         setEmployees(mapped);
       }
-      if (shiftJson?.success && Array.isArray(shiftJson.data?.items)) {
-        setShifts(shiftJson.data.items as WorkShiftRecord[]);
+      const shiftItems = Array.isArray(shiftJson?.data) ? shiftJson.data : shiftJson?.data?.items;
+      if (shiftJson?.success && Array.isArray(shiftItems)) {
+        setShifts(shiftItems);
       }
     });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [reloadTick]);
 
   // Fetch Attendance Logs

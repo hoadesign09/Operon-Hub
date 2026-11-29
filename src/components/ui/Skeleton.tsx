@@ -638,19 +638,65 @@ export function SkeletonCalendarGrid({
   );
 }
 
+export function SkeletonDashboardCharts({
+  count = 4,
+  className = '',
+}: {
+  count?: number;
+  className?: string;
+}) {
+  const safeCount = Math.max(1, count);
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading charts"
+      className={`grid grid-cols-1 gap-5 lg:grid-cols-2 ${className}`.trim()}
+    >
+      {Array.from({ length: safeCount }, (_, idx) => (
+        <div
+          key={`sk-chart-${idx}`}
+          className="min-h-[340px] rounded-2xl border border-[#CFD6DF] bg-white p-5"
+        >
+          <div className="mb-4 space-y-1.5">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+          <div className="flex h-64 items-end gap-3 pt-4">
+            {[42, 68, 55, 84, 60, 74, 48, 90].map((pct, i) => (
+              <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                <div className="flex w-full flex-1 items-end">
+                  <Skeleton className="w-full" style={{ height: `${pct}%` }} rounded="xs" />
+                </div>
+                <Skeleton className="h-2.5 w-6 shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">Loading</span>
+    </div>
+  );
+}
+
 export function SkeletonDashboard({
   showBanner = false,
+  kpiCount = 6,
+  chartCount = 4,
   className = '',
 }: {
   showBanner?: boolean;
+  kpiCount?: number;
+  chartCount?: number;
   className?: string;
 }) {
+  const safeKpiCount = Math.max(1, kpiCount);
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Loading dashboard"
-      className={`w-full space-y-5 ${className}`.trim()}
+      className={`w-full space-y-6 ${className}`.trim()}
     >
       {showBanner && (
         <div className="rounded border border-[#163D6B] bg-[#1D4E89] p-5">
@@ -668,40 +714,38 @@ export function SkeletonDashboard({
         </div>
       )}
 
-      <SkeletonKpiGrid
-        count={6}
-        columnsClass="grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      />
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {[1, 2].map((chart) => (
-          <div key={chart} className="rounded border border-[#CFD6DF] bg-white p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <Skeleton className="h-4 w-44" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: safeKpiCount }, (_, idx) => (
+          <div
+            key={`sk-dash-kpi-${idx}`}
+            className="flex min-h-[168px] flex-col justify-between rounded-2xl border border-[#CFD6DF] bg-white p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-10 w-10" rounded="sm" />
               <Skeleton className="h-5 w-20" rounded="full" />
             </div>
-            <div className="flex h-52 items-end gap-3 pt-4">
-              {[42, 68, 55, 84, 60, 74, 48, 90].map((pct, i) => (
-                <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                  <div className="flex w-full flex-1 items-end">
-                    <Skeleton className="w-full" style={{ height: `${pct}%` }} rounded="xs" />
-                  </div>
-                  <Skeleton className="h-2.5 w-6 shrink-0" />
-                </div>
-              ))}
+            <div className="mt-4 space-y-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3 w-44 max-w-full" />
             </div>
           </div>
         ))}
       </div>
 
+      {chartCount > 0 && <SkeletonDashboardCharts count={chartCount} />}
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {[1, 2, 3].map((panel) => (
-          <div key={panel} className="rounded border border-[#CFD6DF] bg-white p-5">
-            <div className="mb-3 flex items-center justify-between">
+          <div
+            key={panel}
+            className="min-h-[280px] rounded-2xl border border-[#CFD6DF] bg-white p-5"
+          >
+            <div className="mb-3.5 flex items-center justify-between">
               <Skeleton className="h-4 w-36" />
               <Skeleton className="h-3 w-16" />
             </div>
-            <SkeletonListRows rows={3} compact />
+            <SkeletonListRows rows={4} compact />
           </div>
         ))}
       </div>
@@ -811,15 +855,6 @@ export function SkeletonPortalShell() {
             </div>
           ))}
         </div>
-        <div className="shrink-0 border-t border-[#CFD6DF] bg-white p-2.5">
-          <div className="flex items-center gap-2.5 p-1">
-            <Skeleton className="h-7 w-7 shrink-0" rounded="full" />
-            <div className="flex-1 space-y-1">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-2.5 w-16" />
-            </div>
-          </div>
-        </div>
       </aside>
 
       {/* Main Content Shell Skeleton */}
@@ -833,7 +868,10 @@ export function SkeletonPortalShell() {
             <Skeleton className="h-8 w-32" rounded="sm" />
             <Skeleton className="h-8 w-16" rounded="sm" />
             <Skeleton className="h-8 w-8" rounded="sm" />
-            <Skeleton className="h-8 w-20" rounded="sm" />
+            <div className="flex h-8 items-center gap-2 rounded border border-[#CFD6DF] px-2">
+              <Skeleton className="h-6 w-6 shrink-0" rounded="full" />
+              <Skeleton className="hidden h-3 w-20 sm:block" />
+            </div>
           </div>
         </header>
         <main className="w-full min-w-0 flex-1 p-4 sm:p-5">

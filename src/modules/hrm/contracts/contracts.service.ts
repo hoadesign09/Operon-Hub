@@ -12,6 +12,7 @@ import {
   type PaginationMeta,
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import type {
   ContractAllowanceItem,
@@ -114,6 +115,67 @@ function toIsoDateOnly(value: Date | string | null): string | null {
   if (!value) return null;
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value).slice(0, 10);
+}
+
+async function fetchContractSnapshot(
+  contractId: number,
+  executor: DbExecutor = getDb(),
+): Promise<{
+  snapshot: Record<string, unknown>;
+  entityCode: string;
+  entityLabel: string;
+} | null> {
+  const row = await executor
+    .selectFrom('employee_contracts as c')
+    .leftJoin('employees as e', 'e.id', 'c.employee_id')
+    .select([
+      'c.id',
+      'c.employee_id',
+      'e.full_name as employee_name',
+      'c.contract_no',
+      'c.contract_type',
+      'c.start_date',
+      'c.end_date',
+      'c.base_salary',
+      'c.insurance_salary',
+      'c.allowances_json',
+      'c.status',
+      'c.signed_date',
+      'c.note',
+      'c.created_by',
+      'c.updated_by',
+      'c.deleted_at',
+    ])
+    .where('c.id', '=', contractId)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    entityCode: row.contract_no,
+    entityLabel: row.employee_name
+      ? `${row.contract_no} — ${row.employee_name}`
+      : row.contract_no,
+    snapshot: {
+      id: Number(row.id),
+      employee_id: Number(row.employee_id),
+      contract_no: row.contract_no,
+      contract_type: row.contract_type,
+      start_date: toIsoDateOnly(row.start_date),
+      end_date: toIsoDateOnly(row.end_date),
+      base_salary: roundCurrency(Number(row.base_salary)),
+      insurance_salary: roundCurrency(Number(row.insurance_salary)),
+      allowances: parseAllowancesJson(row.allowances_json),
+      status: row.status,
+      signed_date: toIsoDateOnly(row.signed_date),
+      note: row.note,
+      created_by: row.created_by !== null ? Number(row.created_by) : null,
+      updated_by: row.updated_by !== null ? Number(row.updated_by) : null,
+      deleted_at: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    },
+  };
 }
 
 function parseUtcMidnight(isoDate: string): number {
@@ -318,46 +380,46 @@ async function queryContractsWithScope(
     );
   }
 
-  let total = 0;
-  if (options.includeCount) {
-    const countRow = await baseQuery
-      .select((eb) => eb.fn.count<number>('c.id').as('total'))
-      .executeTakeFirst();
-    total = Number(countRow?.total ?? 0);
-  }
-
-  const rows = await baseQuery
-    .select([
-      'c.id',
-      'c.employee_id',
-      'e.employee_code',
-      'e.full_name as employee_name',
-      'e.branch_id',
-      'b.code as branch_code',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'e.department_id',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'p.name as position_name',
-      'p.name_en as position_name_en',
-      'c.contract_no',
-      'c.contract_type',
-      'c.start_date',
-      'c.end_date',
-      'c.base_salary',
-      'c.insurance_salary',
-      'c.allowances_json',
-      'c.status',
-      'c.signed_date',
-      'c.note',
-      'c.created_at',
-    ])
-    .orderBy('c.start_date', 'desc')
-    .orderBy('c.id', 'desc')
-    .limit(options.limit)
-    .offset(options.offset)
-    .execute();
+  const [countRow, rows] = await Promise.all([
+    options.includeCount
+      ? baseQuery
+          .select((eb) => eb.fn.count<number>('c.id').as('total'))
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+    baseQuery
+      .select([
+        'c.id',
+        'c.employee_id',
+        'e.employee_code',
+        'e.full_name as employee_name',
+        'e.branch_id',
+        'b.code as branch_code',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'e.department_id',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'p.name as position_name',
+        'p.name_en as position_name_en',
+        'c.contract_no',
+        'c.contract_type',
+        'c.start_date',
+        'c.end_date',
+        'c.base_salary',
+        'c.insurance_salary',
+        'c.allowances_json',
+        'c.status',
+        'c.signed_date',
+        'c.note',
+        'c.created_at',
+      ])
+      .orderBy('c.start_date', 'desc')
+      .orderBy('c.id', 'desc')
+      .limit(options.limit)
+      .offset(options.offset)
+      .execute(),
+  ]);
+  const total = Number(countRow?.total ?? 0);
 
   const items: ContractItem[] = rows.map((row) => {
     const endDate = toIsoDateOnly(row.end_date);
@@ -597,13 +659,39 @@ export async function createContract(
 
   const createdId = await db.transaction().execute(async (trx) => {
     if (input.status === 'ACTIVE' && input.autoClosePreviousActive) {
-      await trx
-        .updateTable('employee_contracts')
-        .set({ status: 'EXPIRED', updated_by: auth.userId })
+      const prevActives = await trx
+        .selectFrom('employee_contracts')
+        .select(['id'])
         .where('employee_id', '=', input.employeeId)
         .where('status', '=', 'ACTIVE')
         .where('deleted_at', 'is', null)
         .execute();
+
+      for (const prev of prevActives) {
+        const prevId = Number(prev.id);
+        const beforePrev = await fetchContractSnapshot(prevId, trx);
+        await trx
+          .updateTable('employee_contracts')
+          .set({ status: 'EXPIRED', updated_by: auth.userId })
+          .where('id', '=', prevId)
+          .execute();
+        const afterPrev = await fetchContractSnapshot(prevId, trx);
+        await recordAuditLog({
+          userId: auth.userId,
+          moduleCode: 'hrm',
+          action: 'HRM_CONTRACT_AUTO_EXPIRE',
+          actionType: 'STATUS_CHANGE',
+          entityType: 'employee_contracts',
+          entityId: prevId,
+          entityCode: afterPrev?.entityCode ?? beforePrev?.entityCode ?? null,
+          entityLabel: afterPrev?.entityLabel ?? beforePrev?.entityLabel ?? null,
+          oldValues: beforePrev?.snapshot ?? null,
+          newValues: afterPrev?.snapshot ?? null,
+          changeReason: `Tự động hết hiệu lực do tạo hợp đồng mới ${input.contractNo}`,
+          ipAddress,
+          trx,
+        });
+      }
     }
 
     const inserted = await trx
@@ -625,23 +713,25 @@ export async function createContract(
       })
       .executeTakeFirstOrThrow();
 
-    return Number(inserted.insertId);
-  });
+    const newContractId = Number(inserted.insertId);
+    const after = await fetchContractSnapshot(newContractId, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_CONTRACT_CREATE',
-    entityType: 'employee_contracts',
-    entityId: createdId,
-    newValues: {
-      employeeId: input.employeeId,
-      contractNo: input.contractNo,
-      contractType: input.contractType,
-      baseSalary: input.baseSalary,
-      status: input.status,
-    },
-    ipAddress,
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_CONTRACT_CREATE',
+      actionType: 'CREATE',
+      entityType: 'employee_contracts',
+      entityId: newContractId,
+      entityCode: after?.entityCode ?? input.contractNo,
+      entityLabel: after?.entityLabel ?? input.contractNo,
+      oldValues: null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
+
+    return newContractId;
   });
 
   return getContractById(auth, createdId);
@@ -721,15 +811,43 @@ export async function updateContract(
   }
 
   await db.transaction().execute(async (trx) => {
+    const before = await fetchContractSnapshot(contractId, trx);
+
     if (nextStatus === 'ACTIVE' && autoClosePrev) {
-      await trx
-        .updateTable('employee_contracts')
-        .set({ status: 'EXPIRED', updated_by: auth.userId })
+      const prevActives = await trx
+        .selectFrom('employee_contracts')
+        .select(['id'])
         .where('employee_id', '=', employeeId)
         .where('status', '=', 'ACTIVE')
         .where('id', '!=', contractId)
         .where('deleted_at', 'is', null)
         .execute();
+
+      for (const prev of prevActives) {
+        const prevId = Number(prev.id);
+        const beforePrev = await fetchContractSnapshot(prevId, trx);
+        await trx
+          .updateTable('employee_contracts')
+          .set({ status: 'EXPIRED', updated_by: auth.userId })
+          .where('id', '=', prevId)
+          .execute();
+        const afterPrev = await fetchContractSnapshot(prevId, trx);
+        await recordAuditLog({
+          userId: auth.userId,
+          moduleCode: 'hrm',
+          action: 'HRM_CONTRACT_AUTO_EXPIRE',
+          actionType: 'STATUS_CHANGE',
+          entityType: 'employee_contracts',
+          entityId: prevId,
+          entityCode: afterPrev?.entityCode ?? beforePrev?.entityCode ?? null,
+          entityLabel: afterPrev?.entityLabel ?? beforePrev?.entityLabel ?? null,
+          oldValues: beforePrev?.snapshot ?? null,
+          newValues: afterPrev?.snapshot ?? null,
+          changeReason: `Tự động hết hiệu lực do kích hoạt hợp đồng ${input.contractNo ?? existing.contract_no}`,
+          ipAddress,
+          trx,
+        });
+      }
     }
 
     const payload: Record<string, unknown> = {
@@ -751,25 +869,24 @@ export async function updateContract(
       .set(payload)
       .where('id', '=', contractId)
       .execute();
-  });
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_CONTRACT_UPDATE',
-    entityType: 'employee_contracts',
-    entityId: contractId,
-    oldValues: {
-      contractNo: existing.contract_no,
-      status: existing.status,
-      baseSalary: Number(existing.base_salary),
-    },
-    newValues: {
-      contractNo: input.contractNo ?? existing.contract_no,
-      status: nextStatus,
-      baseSalary: input.baseSalary ?? Number(existing.base_salary),
-    },
-    ipAddress,
+    const after = await fetchContractSnapshot(contractId, trx);
+    const statusChanged = existing.status !== nextStatus;
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_CONTRACT_UPDATE',
+      actionType: statusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+      entityType: 'employee_contracts',
+      entityId: contractId,
+      entityCode: after?.entityCode ?? input.contractNo ?? existing.contract_no,
+      entityLabel: after?.entityLabel ?? input.contractNo ?? existing.contract_no,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 
   return getContractById(auth, contractId);
@@ -794,23 +911,31 @@ export async function softDeleteContract(
 
   await assertEmployeeAccessForContract(auth, Number(existing.employee_id), false);
 
-  await db
-    .updateTable('employee_contracts')
-    .set({ deleted_at: new Date(), updated_by: auth.userId })
-    .where('id', '=', contractId)
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const before = await fetchContractSnapshot(contractId, trx);
 
-  await recordAuditLog({
-    userId: auth.userId,
-    moduleCode: 'hrm',
-    action: 'HRM_CONTRACT_DELETE',
-    entityType: 'employee_contracts',
-    entityId: contractId,
-    oldValues: {
-      employeeId: Number(existing.employee_id),
-      contractNo: existing.contract_no,
-    },
-    ipAddress,
+    await trx
+      .updateTable('employee_contracts')
+      .set({ deleted_at: new Date(), updated_by: auth.userId })
+      .where('id', '=', contractId)
+      .execute();
+
+    const after = await fetchContractSnapshot(contractId, trx);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      moduleCode: 'hrm',
+      action: 'HRM_CONTRACT_DELETE',
+      actionType: 'DELETE',
+      entityType: 'employee_contracts',
+      entityId: contractId,
+      entityCode: before?.entityCode ?? existing.contract_no,
+      entityLabel: before?.entityLabel ?? existing.contract_no,
+      oldValues: before?.snapshot ?? null,
+      newValues: after?.snapshot ?? null,
+      ipAddress,
+      trx,
+    });
   });
 }
 

@@ -28,6 +28,7 @@ import {
 } from '@/modules/approvals/approvals.service';
 import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
+import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
@@ -208,6 +209,83 @@ function safeJsonParse(raw: string | null): Record<string, unknown> | null {
 
 function hasManagePermission(auth: AuthContext): boolean {
   return auth.isSuperAdmin || auth.permissions.includes('proposals.manage');
+}
+
+const PROPOSAL_CATEGORY_SNAPSHOT_COLUMNS = [
+  'id',
+  'code',
+  'name',
+  'name_en',
+  'description',
+  'default_request_type',
+  'requires_budget',
+  'budget_threshold_high',
+  'icon_name',
+  'color_hex',
+  'sort_order',
+  'is_active',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+const PROPOSAL_SNAPSHOT_COLUMNS = [
+  'id',
+  'proposal_code',
+  'category_id',
+  'branch_id',
+  'department_id',
+  'budget_id',
+  'requester_employee_id',
+  'requester_user_id',
+  'title',
+  'summary',
+  'content',
+  'expected_outcome',
+  'priority',
+  'status',
+  'estimated_budget',
+  'approved_budget',
+  'budget_reserved_amount',
+  'is_over_budget',
+  'currency',
+  'needed_by_date',
+  'effective_from',
+  'effective_to',
+  'vendor_name',
+  'approval_request_id',
+  'submitted_at',
+  'approved_at',
+  'completed_at',
+  'rejection_reason',
+  'execution_notes',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+] as const;
+
+async function loadProposalCategorySnapshot(
+  executor: DbExecutor,
+  categoryId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('proposal_categories')
+    .select([...PROPOSAL_CATEGORY_SNAPSHOT_COLUMNS])
+    .where('id', '=', categoryId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
+}
+
+async function loadProposalSnapshot(
+  executor: DbExecutor,
+  proposalId: number,
+): Promise<Record<string, unknown> | null> {
+  const row = await executor
+    .selectFrom('proposals')
+    .select([...PROPOSAL_SNAPSHOT_COLUMNS])
+    .where('id', '=', proposalId)
+    .executeTakeFirst();
+  return row ? { ...row } : null;
 }
 
 async function resolveRequesterEmployeeContext(userId: number): Promise<{
@@ -395,13 +473,18 @@ export async function createProposalCategory(
     .executeTakeFirstOrThrow();
 
   const createdId = Number(inserted.insertId);
+  const afterSnapshot = await loadProposalCategorySnapshot(db, createdId);
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_CATEGORY_CREATE',
+    actionType: 'CREATE',
     entityType: 'proposal_categories',
     entityId: createdId,
-    newValues: { code: input.code, name: input.name, nameEn: input.nameEn ?? null },
+    entityCode: input.code,
+    entityLabel: input.name,
+    oldValues: null,
+    newValues: afterSnapshot ?? { code: input.code, name: input.name, nameEn: input.nameEn ?? null },
     ipAddress,
   });
 
@@ -456,6 +539,8 @@ export async function updateProposalCategory(
     }
   }
 
+  const beforeSnapshot = await loadProposalCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('proposal_categories')
     .set({
@@ -486,14 +571,19 @@ export async function updateProposalCategory(
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadProposalCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_CATEGORY_UPDATE',
+    actionType: 'UPDATE',
     entityType: 'proposal_categories',
     entityId: categoryId,
-    oldValues: { name: existing.name, isActive: Number(existing.is_active) === 1 },
-    newValues: { name: input.name ?? existing.name, isActive: input.isActive },
+    entityCode: String(afterSnapshot?.code ?? existing.code),
+    entityLabel: String(afterSnapshot?.name ?? existing.name),
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -539,19 +629,27 @@ export async function softDeleteProposalCategory(
     );
   }
 
+  const beforeSnapshot = await loadProposalCategorySnapshot(db, categoryId);
+
   await db
     .updateTable('proposal_categories')
     .set({ deleted_at: new Date(), is_active: 0, updated_by: auth.userId })
     .where('id', '=', categoryId)
     .execute();
 
+  const afterSnapshot = await loadProposalCategorySnapshot(db, categoryId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_CATEGORY_DELETE',
+    actionType: 'DELETE',
     entityType: 'proposal_categories',
     entityId: categoryId,
-    oldValues: { code: existing.code, name: existing.name },
+    entityCode: existing.code,
+    entityLabel: existing.name,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 }
@@ -702,7 +800,11 @@ export async function listProposals(
 
   const scopeFilter = query.scope ?? 'all';
   const accessScope = await resolveEmployeeAccessScope(auth);
-  const actionableApprovalIds = !auth.isSuperAdmin
+  const needsActionableIds =
+    !auth.isSuperAdmin &&
+    (scopeFilter === 'pending_my_approval' ||
+      (scopeFilter !== 'my' && !hasManagePermission(auth) && accessScope.mode !== 'ALL'));
+  const actionableApprovalIds = needsActionableIds
     ? (await listActionablePendingApprovals(auth, PROPOSAL_MODULE_CODE, PROPOSAL_ENTITY_TYPE)).map(
         (x) => x.id,
       )
@@ -786,59 +888,60 @@ export async function listProposals(
     );
   }
 
-  const countRow = await baseQuery
-    .select((eb) => eb.fn.count<number>('p.id').as('total'))
-    .executeTakeFirst();
+  const [countRow, rows] = await Promise.all([
+    baseQuery
+      .select((eb) => eb.fn.count<number>('p.id').as('total'))
+      .executeTakeFirst(),
+    baseQuery
+      .select([
+        'p.id',
+        'p.proposal_code',
+        'p.category_id',
+        'c.code as category_code',
+        'c.name as category_name',
+        'c.name_en as category_name_en',
+        'c.color_hex as category_color_hex',
+        'p.branch_id',
+        'b.name as branch_name',
+        'b.name_en as branch_name_en',
+        'p.department_id',
+        'd.name as department_name',
+        'd.name_en as department_name_en',
+        'p.budget_id',
+        'bud.code as budget_code',
+        'bud.name as budget_name',
+        'bud.name_en as budget_name_en',
+        'p.budget_reserved_amount',
+        'p.is_over_budget',
+        'p.requester_user_id',
+        'u.full_name as requester_name',
+        'p.title',
+        'p.summary',
+        'p.priority',
+        'p.status',
+        'p.estimated_budget',
+        'p.approved_budget',
+        'p.currency',
+        'p.needed_by_date',
+        'p.vendor_name',
+        'p.approval_request_id',
+        'ar.current_step as approval_current_step',
+        'ar.total_steps as approval_total_steps',
+        'apr_role.name as approval_role_name',
+        'apr_role.name_en as approval_role_name_en',
+        'p.submitted_at',
+        'p.approved_at',
+        'p.completed_at',
+        'p.created_at',
+        'p.updated_at',
+      ])
+      .orderBy('p.created_at', 'desc')
+      .orderBy('p.id', 'desc')
+      .limit(pagination.limit)
+      .offset(pagination.offset)
+      .execute(),
+  ]);
   const total = Number(countRow?.total ?? 0);
-
-  const rows = await baseQuery
-    .select([
-      'p.id',
-      'p.proposal_code',
-      'p.category_id',
-      'c.code as category_code',
-      'c.name as category_name',
-      'c.name_en as category_name_en',
-      'c.color_hex as category_color_hex',
-      'p.branch_id',
-      'b.name as branch_name',
-      'b.name_en as branch_name_en',
-      'p.department_id',
-      'd.name as department_name',
-      'd.name_en as department_name_en',
-      'p.budget_id',
-      'bud.code as budget_code',
-      'bud.name as budget_name',
-      'bud.name_en as budget_name_en',
-      'p.budget_reserved_amount',
-      'p.is_over_budget',
-      'p.requester_user_id',
-      'u.full_name as requester_name',
-      'p.title',
-      'p.summary',
-      'p.priority',
-      'p.status',
-      'p.estimated_budget',
-      'p.approved_budget',
-      'p.currency',
-      'p.needed_by_date',
-      'p.vendor_name',
-      'p.approval_request_id',
-      'ar.current_step as approval_current_step',
-      'ar.total_steps as approval_total_steps',
-      'apr_role.name as approval_role_name',
-      'apr_role.name_en as approval_role_name_en',
-      'p.submitted_at',
-      'p.approved_at',
-      'p.completed_at',
-      'p.created_at',
-      'p.updated_at',
-    ])
-    .orderBy('p.created_at', 'desc')
-    .orderBy('p.id', 'desc')
-    .limit(pagination.limit)
-    .offset(pagination.offset)
-    .execute();
 
   const items: ProposalListItem[] = rows.map((row) => ({
     id: Number(row.id),
@@ -1312,17 +1415,19 @@ export async function createProposal(
     return { proposalId, proposalCode };
   });
 
+  const afterSnapshot = await loadProposalSnapshot(db, created.proposalId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_CREATE',
+    actionType: 'CREATE',
     entityType: PROPOSAL_ENTITY_TYPE,
     entityId: created.proposalId,
-    newValues: {
-      proposalCode: created.proposalCode,
-      title: input.title,
-      estimatedBudget,
-    },
+    entityCode: created.proposalCode,
+    entityLabel: input.title,
+    oldValues: null,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1385,7 +1490,9 @@ export async function updateProposal(
     }
   }
 
-  await db.transaction().execute(async (trx) => {
+  const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
+    const before = await loadProposalSnapshot(trx, proposalId);
+
     let nextBudget =
       input.estimatedBudget !== undefined
         ? roundCurrency(input.estimatedBudget)
@@ -1433,15 +1540,25 @@ export async function updateProposal(
         detail_json: JSON.stringify({ estimatedBudget: nextBudget }),
       })
       .execute();
+
+    const after = await loadProposalSnapshot(trx, proposalId);
+    return { beforeSnapshot: before, afterSnapshot: after };
   });
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_UPDATE',
+    actionType: 'UPDATE',
     entityType: PROPOSAL_ENTITY_TYPE,
     entityId: proposalId,
-    newValues: { title: input.title ?? existing.title },
+    entityCode: existing.proposalCode,
+    entityLabel:
+      typeof afterSnapshot?.title === 'string'
+        ? afterSnapshot.title
+        : (input.title ?? existing.title),
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1467,19 +1584,27 @@ export async function softDeleteProposal(
   }
 
   const db = getDb();
+  const beforeSnapshot = await loadProposalSnapshot(db, proposalId);
+
   await db
     .updateTable('proposals')
     .set({ deleted_at: new Date(), updated_by: auth.userId })
     .where('id', '=', proposalId)
     .execute();
 
+  const afterSnapshot = await loadProposalSnapshot(db, proposalId);
+
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: 'PROPOSAL_DELETE',
+    actionType: 'DELETE',
     entityType: PROPOSAL_ENTITY_TYPE,
     entityId: proposalId,
-    oldValues: { proposalCode: existing.proposalCode, status: existing.status },
+    entityCode: existing.proposalCode,
+    entityLabel: existing.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 }
@@ -1518,7 +1643,11 @@ export async function submitProposalForApproval(
 
   let budgetAlert: BudgetAlertInfo | null = null;
 
-  const approvalResult = await db.transaction().execute(async (trx) => {
+  const { approvalResult, beforeSnapshot, afterSnapshot } = await db
+    .transaction()
+    .execute(async (trx) => {
+    const before = await loadProposalSnapshot(trx, proposalId);
+
     if (existing.budgetId && existing.estimatedBudget > 0) {
       const reserveRes = await reserveBudgetForProposal(trx, {
         budgetId: existing.budgetId,
@@ -1574,7 +1703,8 @@ export async function submitProposalForApproval(
       })
       .execute();
 
-    return createdApproval;
+    const after = await loadProposalSnapshot(trx, proposalId);
+    return { approvalResult: createdApproval, beforeSnapshot: before, afterSnapshot: after };
   });
 
   await notifyApprovalRequestCreated(approvalResult.approvalRequestId);
@@ -1584,12 +1714,13 @@ export async function submitProposalForApproval(
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: isResubmit ? 'PROPOSAL_RESUBMIT' : 'PROPOSAL_SUBMIT',
+    actionType: 'STATUS_CHANGE',
     entityType: PROPOSAL_ENTITY_TYPE,
     entityId: proposalId,
-    newValues: {
-      status: 'PENDING_APPROVAL',
-      approvalRequestId: approvalResult.approvalRequestId,
-    },
+    entityCode: existing.proposalCode,
+    entityLabel: existing.title,
+    oldValues: beforeSnapshot,
+    newValues: afterSnapshot,
     ipAddress,
   });
 
@@ -1606,6 +1737,9 @@ export async function transitionProposalStatus(
   const db = getDb();
   const isOwner = existing.requesterUserId === auth.userId;
   const isManager = hasManagePermission(auth);
+  let beforeSnapshot: Record<string, unknown> | null = null;
+  let afterSnapshot: Record<string, unknown> | null = null;
+  let changeReason: string | null = input.comment?.trim() || input.executionNotes?.trim() || null;
 
   if (input.action === 'REQUEST_REVISION') {
     if (!canTransitionProposalStatus(existing.status, 'NEEDS_REVISION')) {
@@ -1645,8 +1779,11 @@ export async function transitionProposalStatus(
     }
 
     const note = input.comment?.trim() || 'Yêu cầu bổ sung và chỉnh sửa lại nội dung đề xuất.';
+    changeReason = note;
 
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadProposalSnapshot(trx, proposalId);
+
       if (existing.approvalRequestId) {
         await trx
           .updateTable('approval_requests')
@@ -1710,6 +1847,8 @@ export async function transitionProposalStatus(
           detail_json: JSON.stringify({ comment: note }),
         })
         .execute();
+
+      afterSnapshot = await loadProposalSnapshot(trx, proposalId);
     });
 
     if (existing.requesterUserId !== auth.userId) {
@@ -1734,7 +1873,11 @@ export async function transitionProposalStatus(
       );
     }
 
+    changeReason = input.comment?.trim() || null;
+
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadProposalSnapshot(trx, proposalId);
+
       if (existing.approvalRequestId) {
         await trx
           .updateTable('approval_requests')
@@ -1786,6 +1929,8 @@ export async function transitionProposalStatus(
           detail_json: JSON.stringify({ comment: input.comment?.trim() || null }),
         })
         .execute();
+
+      afterSnapshot = await loadProposalSnapshot(trx, proposalId);
     });
   } else if (input.action === 'START_EXECUTION') {
     if (!isOwner && !isManager) {
@@ -1811,7 +1956,11 @@ export async function transitionProposalStatus(
       );
     }
 
+    changeReason = input.executionNotes?.trim() || input.comment?.trim() || null;
+
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadProposalSnapshot(trx, proposalId);
+
       if (nextApprovedBudget !== null) {
         await releaseProposalBudgetReserve(trx, {
           proposalId,
@@ -1844,6 +1993,8 @@ export async function transitionProposalStatus(
           detail_json: JSON.stringify({ notes: input.executionNotes?.trim() || null }),
         })
         .execute();
+
+      afterSnapshot = await loadProposalSnapshot(trx, proposalId);
     });
   } else if (input.action === 'COMPLETE') {
     if (!isOwner && !isManager) {
@@ -1868,7 +2019,11 @@ export async function transitionProposalStatus(
       );
     }
 
+    changeReason = input.executionNotes?.trim() || input.comment?.trim() || null;
+
     await db.transaction().execute(async (trx) => {
+      beforeSnapshot = await loadProposalSnapshot(trx, proposalId);
+
       await releaseProposalBudgetReserve(trx, {
         proposalId,
         proposalCode: existing.proposalCode,
@@ -1902,17 +2057,26 @@ export async function transitionProposalStatus(
           }),
         })
         .execute();
+
+      afterSnapshot = await loadProposalSnapshot(trx, proposalId);
     });
   }
+
+  const finalBefore = beforeSnapshot as Record<string, unknown> | null;
+  const finalAfter = afterSnapshot as Record<string, unknown> | null;
 
   await recordAuditLog({
     userId: auth.userId,
     moduleCode: PROPOSAL_MODULE_CODE,
     action: `PROPOSAL_${input.action}`,
+    actionType: input.action === 'CANCEL' ? 'CANCEL' : 'STATUS_CHANGE',
     entityType: PROPOSAL_ENTITY_TYPE,
     entityId: proposalId,
-    oldValues: { status: existing.status },
-    newValues: { action: input.action },
+    entityCode: existing.proposalCode,
+    entityLabel: existing.title,
+    oldValues: finalBefore,
+    newValues: finalAfter,
+    changeReason,
     ipAddress,
   });
 

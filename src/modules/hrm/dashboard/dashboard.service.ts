@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import {
   getDb,
   type AnnouncementCategory,
@@ -202,10 +203,38 @@ export async function getHrmDashboardSummary(
   }
 
   const branchFilter = resolveAllowedBranchFilter(auth, requestedBranchId);
-  const scope = await resolveEmployeeAccessScope(auth);
-  const visibility = resolveDashboardVisibility(auth, scope.mode);
-
   const db = getDb();
+
+  // Stage 1: Resolve access scope, self employee profile & user's own pending approvals in parallel
+  const [scope, selfEmployeeRow, essPendingReqRow] = await Promise.all([
+    resolveEmployeeAccessScope(auth),
+    db
+      .selectFrom('employees')
+      .innerJoin('departments', 'departments.id', 'employees.department_id')
+      .innerJoin('positions', 'positions.id', 'employees.position_id')
+      .select([
+        'employees.id',
+        'employees.employee_code',
+        'employees.full_name',
+        'departments.name as department_name',
+        'departments.name_en as department_name_en',
+        'positions.name as position_name',
+        'positions.name_en as position_name_en',
+      ])
+      .where('employees.user_id', '=', auth.userId)
+      .where('employees.deleted_at', 'is', null)
+      .executeTakeFirst(),
+    db
+      .selectFrom('approval_requests')
+      .select((eb) => eb.fn.count<number>('id').as('total'))
+      .where('requester_id', '=', auth.userId)
+      .where('status', '=', 'PENDING')
+      .executeTakeFirst(),
+  ]);
+
+  const visibility = resolveDashboardVisibility(auth, scope.mode);
+  const selfEmpId = selfEmployeeRow ? Number(selfEmployeeRow.id) : null;
+
   const now = new Date();
   const todayIso = toIsoDateOnly(now);
   const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
@@ -215,99 +244,104 @@ export async function getHrmDashboardSummary(
   const expiryCutoffDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
   const expiryCutoffIso = toIsoDateOnly(expiryCutoffDate);
 
-  // 1. Load accessible employees inside current scope & branch filter
-  let scopedEmpQuery = db
+  const hasEmptyEmployeeScope =
+    (branchFilter !== null && branchFilter.length === 0) ||
+    (scope.mode === 'DEPARTMENT' && scope.departmentIds.length === 0 && scope.selfEmployeeId === null) ||
+    (scope.mode === 'OWN' && scope.selfEmployeeId === null);
+
+  // Scoped base query for Workforce SQL aggregates (no full-table load into Node memory)
+  let scopedEmpBase = db
     .selectFrom('employees')
     .innerJoin('departments', 'departments.id', 'employees.department_id')
-    .select([
-      'employees.id',
-      'employees.branch_id',
-      'employees.department_id',
-      'departments.code as department_code',
-      'departments.name as department_name',
-      'departments.name_en as department_name_en',
-      'employees.employment_status',
-      'employees.hire_date',
-    ])
     .where('employees.deleted_at', 'is', null);
 
-  if (branchFilter !== null) {
-    if (branchFilter.length === 0) {
-      scopedEmpQuery = scopedEmpQuery.where('employees.id', '=', -1);
-    } else {
-      scopedEmpQuery = scopedEmpQuery.where('employees.branch_id', 'in', branchFilter);
-    }
+  if (branchFilter !== null && branchFilter.length > 0) {
+    scopedEmpBase = scopedEmpBase.where('employees.branch_id', 'in', branchFilter);
   }
-
   if (scope.mode === 'DEPARTMENT') {
     if (scope.departmentIds.length > 0) {
-      scopedEmpQuery = scopedEmpQuery.where('employees.department_id', 'in', scope.departmentIds);
+      scopedEmpBase = scopedEmpBase.where('employees.department_id', 'in', scope.departmentIds);
     } else if (scope.selfEmployeeId !== null) {
-      scopedEmpQuery = scopedEmpQuery.where('employees.id', '=', scope.selfEmployeeId);
+      scopedEmpBase = scopedEmpBase.where('employees.id', '=', scope.selfEmployeeId);
+    }
+  } else if (scope.mode === 'OWN' && scope.selfEmployeeId !== null) {
+    scopedEmpBase = scopedEmpBase.where('employees.id', '=', scope.selfEmployeeId);
+  }
+
+  // Scoped base query for Expiring Contracts (COUNT + LIMIT 5)
+  let expiringContractsBase = db
+    .selectFrom('employee_contracts')
+    .innerJoin('employees', 'employees.id', 'employee_contracts.employee_id')
+    .innerJoin('departments', 'departments.id', 'employees.department_id')
+    .where('employee_contracts.deleted_at', 'is', null)
+    .where('employee_contracts.status', '=', 'ACTIVE')
+    .where('employee_contracts.end_date', 'is not', null)
+    .where('employee_contracts.end_date', '<=', expiryCutoffIso)
+    .where('employees.deleted_at', 'is', null);
+
+  if (branchFilter !== null && branchFilter.length > 0) {
+    expiringContractsBase = expiringContractsBase.where('employees.branch_id', 'in', branchFilter);
+  }
+  if (scope.mode === 'DEPARTMENT') {
+    if (scope.departmentIds.length > 0) {
+      expiringContractsBase = expiringContractsBase.where('employees.department_id', 'in', scope.departmentIds);
+    } else if (scope.selfEmployeeId !== null) {
+      expiringContractsBase = expiringContractsBase.where('employees.id', '=', scope.selfEmployeeId);
+    }
+  } else if (scope.mode === 'OWN' && scope.selfEmployeeId !== null) {
+    expiringContractsBase = expiringContractsBase.where('employees.id', '=', scope.selfEmployeeId);
+  }
+
+  // Scoped base query for Attendance breakdown
+  let attendanceBase = db
+    .selectFrom('attendance_logs')
+    .innerJoin('employees', 'employees.id', 'attendance_logs.employee_id')
+    .innerJoin('departments', 'departments.id', 'employees.department_id')
+    .where('attendance_logs.deleted_at', 'is', null)
+    .where('attendance_logs.work_date', '>=', monthStart)
+    .where('attendance_logs.work_date', '<=', monthEnd)
+    .where('employees.deleted_at', 'is', null);
+
+  if (branchFilter !== null && branchFilter.length > 0) {
+    attendanceBase = attendanceBase.where('employees.branch_id', 'in', branchFilter);
+  }
+  if (scope.mode === 'DEPARTMENT') {
+    if (scope.departmentIds.length > 0) {
+      attendanceBase = attendanceBase.where('employees.department_id', 'in', scope.departmentIds);
+    } else if (scope.selfEmployeeId !== null) {
+      attendanceBase = attendanceBase.where('employees.id', '=', scope.selfEmployeeId);
+    }
+  } else if (scope.mode === 'OWN' && scope.selfEmployeeId !== null) {
+    attendanceBase = attendanceBase.where('employees.id', '=', scope.selfEmployeeId);
+  }
+
+  // Scoped base query for Published Announcements visible to user
+  let announcementsBase = db
+    .selectFrom('announcements')
+    .where('announcements.deleted_at', 'is', null)
+    .where('announcements.status', '=', 'PUBLISHED');
+
+  if (branchFilter !== null) {
+    if (branchFilter.length > 0) {
+      announcementsBase = announcementsBase.where((eb) =>
+        eb.or([
+          eb('announcements.branch_id', 'is', null),
+          eb('announcements.branch_id', 'in', branchFilter),
+        ]),
+      );
     } else {
-      scopedEmpQuery = scopedEmpQuery.where('employees.id', '=', -1);
-    }
-  } else if (scope.mode === 'OWN') {
-    scopedEmpQuery = scopedEmpQuery.where('employees.id', '=', scope.selfEmployeeId ?? -1);
-  }
-
-  const scopedEmployees = await scopedEmpQuery.execute();
-  const scopedEmployeeIds = scopedEmployees.map((e) => Number(e.id));
-
-  // Workforce KPI & Charts
-  const statusCounts: Partial<Record<EmploymentStatus, number>> = {};
-  const deptCounts = new Map<number, { code: string; name: string; nameEn: string | null; count: number }>();
-  let activeEmployees = 0;
-  let probationCount = 0;
-  let newHiresThisMonth = 0;
-
-  for (const emp of scopedEmployees) {
-    statusCounts[emp.employment_status] = (statusCounts[emp.employment_status] ?? 0) + 1;
-    if (WORKING_STATUSES.includes(emp.employment_status)) {
-      activeEmployees += 1;
-      const deptId = Number(emp.department_id);
-      const existing = deptCounts.get(deptId);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        deptCounts.set(deptId, {
-          code: emp.department_code,
-          name: emp.department_name,
-          nameEn: emp.department_name_en ?? null,
-          count: 1,
-        });
-      }
-    }
-    if (emp.employment_status === 'PROBATION') {
-      probationCount += 1;
-    }
-    const hireIso = toIsoDateOnly(emp.hire_date);
-    if (hireIso >= monthStart && hireIso <= monthEnd) {
-      newHiresThisMonth += 1;
+      announcementsBase = announcementsBase.where('announcements.branch_id', 'is', null);
     }
   }
 
-  const headcountByDepartment = visibility.canViewWorkforce
-    ? Array.from(deptCounts.entries())
-        .map(([departmentId, info]) => ({
-          departmentId,
-          departmentCode: info.code,
-          departmentName: info.name,
-          departmentNameEn: info.nameEn,
-          count: info.count,
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 8)
-    : [];
-
-  const headcountByStatus = visibility.canViewWorkforce
-    ? buildEmploymentStatusDistribution(statusCounts)
-    : [];
-
-  // 2. Parallel queries for Contracts, Approvals, Attendance, Payroll, Assets, Office & ESS
+  // Stage 2: Execute all remaining dashboard KPIs, charts, widgets & ESS queries in a single Promise.all
   const roleIds = auth.roles.map((r) => r.id);
 
   const [
+    statusCountRows,
+    newHiresRow,
+    deptCountRows,
+    expiringContractsCountRow,
     expiringContractRows,
     pendingApprovalRow,
     attendanceRows,
@@ -316,14 +350,64 @@ export async function getHrmDashboardSummary(
     offboardingAlertRow,
     todayBookingCountRow,
     upcomingMeetingRows,
-    announcementRows,
-    selfEmployeeRow,
+    latestAnnouncementRows,
+    unreadAnnouncementsCountRow,
+    essLeaveRow,
+    essTodayLog,
+    essAssetsRow,
   ] = await Promise.all([
-    // Expiring contracts (<= 30 days or overdue)
-    visibility.canViewContracts && scopedEmployeeIds.length > 0
-      ? db
-          .selectFrom('employee_contracts')
-          .innerJoin('employees', 'employees.id', 'employee_contracts.employee_id')
+    // Workforce status breakdown via SQL GROUP BY
+    visibility.canViewWorkforce && !hasEmptyEmployeeScope
+      ? scopedEmpBase
+          .select([
+            'employees.employment_status',
+            (eb) => eb.fn.count<number>('employees.id').as('cnt'),
+          ])
+          .groupBy('employees.employment_status')
+          .execute()
+      : Promise.resolve([]),
+
+    // New hires this month via SQL COUNT
+    visibility.canViewWorkforce && !hasEmptyEmployeeScope
+      ? scopedEmpBase
+          .select((eb) => eb.fn.count<number>('employees.id').as('total'))
+          .where('employees.hire_date', '>=', monthStart)
+          .where('employees.hire_date', '<=', monthEnd)
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+
+    // Top 8 departments by active headcount via SQL GROUP BY + LIMIT 8
+    visibility.canViewWorkforce && !hasEmptyEmployeeScope
+      ? scopedEmpBase
+          .select([
+            'employees.department_id',
+            'departments.code as department_code',
+            'departments.name as department_name',
+            'departments.name_en as department_name_en',
+            (eb) => eb.fn.count<number>('employees.id').as('cnt'),
+          ])
+          .where('employees.employment_status', 'in', WORKING_STATUSES)
+          .groupBy([
+            'employees.department_id',
+            'departments.code',
+            'departments.name',
+            'departments.name_en',
+          ])
+          .orderBy(sql`COUNT(employees.id)`, 'desc')
+          .limit(8)
+          .execute()
+      : Promise.resolve([]),
+
+    // Expiring contracts total count (<= 30 days or overdue)
+    visibility.canViewContracts && !hasEmptyEmployeeScope
+      ? expiringContractsBase
+          .select((eb) => eb.fn.count<number>('employee_contracts.id').as('total'))
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+
+    // Top 5 soonest expiring contracts (LIMIT 5)
+    visibility.canViewContracts && !hasEmptyEmployeeScope
+      ? expiringContractsBase
           .select([
             'employee_contracts.id',
             'employee_contracts.contract_no',
@@ -332,12 +416,8 @@ export async function getHrmDashboardSummary(
             'employees.full_name',
             'employee_contracts.end_date',
           ])
-          .where('employee_contracts.deleted_at', 'is', null)
-          .where('employee_contracts.status', '=', 'ACTIVE')
-          .where('employee_contracts.end_date', 'is not', null)
-          .where('employee_contracts.end_date', '<=', expiryCutoffIso)
-          .where('employee_contracts.employee_id', 'in', scopedEmployeeIds)
           .orderBy('employee_contracts.end_date', 'asc')
+          .limit(5)
           .execute()
       : Promise.resolve([]),
 
@@ -376,15 +456,13 @@ export async function getHrmDashboardSummary(
       : Promise.resolve(undefined),
 
     // Attendance logs in selected month
-    visibility.canViewAttendance && scopedEmployeeIds.length > 0
-      ? db
-          .selectFrom('attendance_logs')
-          .select(['status', (eb) => eb.fn.count<number>('id').as('cnt')])
-          .where('deleted_at', 'is', null)
-          .where('employee_id', 'in', scopedEmployeeIds)
-          .where('work_date', '>=', monthStart)
-          .where('work_date', '<=', monthEnd)
-          .groupBy('status')
+    visibility.canViewAttendance && !hasEmptyEmployeeScope
+      ? attendanceBase
+          .select([
+            'attendance_logs.status',
+            (eb) => eb.fn.count<number>('attendance_logs.id').as('cnt'),
+          ])
+          .groupBy('attendance_logs.status')
           .execute()
       : Promise.resolve([]),
 
@@ -549,60 +627,118 @@ export async function getHrmDashboardSummary(
       return q.orderBy('room_bookings.start_time', 'asc').limit(5).execute();
     })(),
 
-    // Published announcements visible to user
-    (() => {
-      let q = db
-        .selectFrom('announcements')
-        .leftJoin('branches', 'branches.id', 'announcements.branch_id')
-        .select([
-          'announcements.id',
-          'announcements.title',
-          'announcements.category',
-          'announcements.is_pinned',
-          'branches.name as branch_name',
-          'branches.name_en as branch_name_en',
-          'announcements.published_at',
-        ])
-        .where('announcements.deleted_at', 'is', null)
-        .where('announcements.status', '=', 'PUBLISHED');
+    // Top 5 latest published announcements with read flag (LIMIT 5)
+    announcementsBase
+      .leftJoin('branches', 'branches.id', 'announcements.branch_id')
+      .select([
+        'announcements.id',
+        'announcements.title',
+        'announcements.category',
+        'announcements.is_pinned',
+        'branches.name as branch_name',
+        'branches.name_en as branch_name_en',
+        'announcements.published_at',
+        ...(selfEmpId !== null
+          ? [
+              sql<number>`EXISTS (SELECT 1 FROM announcement_reads ar WHERE ar.announcement_id = announcements.id AND ar.employee_id = ${selfEmpId})`.as(
+                'is_read_by_me',
+              ),
+            ]
+          : [sql<number>`0`.as('is_read_by_me')]),
+      ])
+      .orderBy('announcements.is_pinned', 'desc')
+      .orderBy('announcements.published_at', 'desc')
+      .orderBy('announcements.id', 'desc')
+      .limit(5)
+      .execute(),
 
-      if (branchFilter !== null) {
-        if (branchFilter.length > 0) {
-          q = q.where((eb) =>
-            eb.or([
-              eb('announcements.branch_id', 'is', null),
-              eb('announcements.branch_id', 'in', branchFilter),
-            ]),
-          );
-        } else {
-          q = q.where('announcements.branch_id', 'is', null);
-        }
+    // Unread published announcements count via SQL COUNT + NOT EXISTS
+    (() => {
+      let q = announcementsBase.select((eb) => eb.fn.count<number>('announcements.id').as('total'));
+      if (selfEmpId !== null) {
+        q = q.where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('announcement_reads')
+                .select('announcement_reads.announcement_id')
+                .whereRef('announcement_reads.announcement_id', '=', 'announcements.id')
+                .where('announcement_reads.employee_id', '=', selfEmpId),
+            ),
+          ),
+        );
       }
-      return q
-        .orderBy('announcements.is_pinned', 'desc')
-        .orderBy('announcements.published_at', 'desc')
-        .orderBy('announcements.id', 'desc')
-        .execute();
+      return q.executeTakeFirst();
     })(),
 
-    // Self employee profile for ESS
-    db
-      .selectFrom('employees')
-      .innerJoin('departments', 'departments.id', 'employees.department_id')
-      .innerJoin('positions', 'positions.id', 'employees.position_id')
-      .select([
-        'employees.id',
-        'employees.employee_code',
-        'employees.full_name',
-        'departments.name as department_name',
-        'departments.name_en as department_name_en',
-        'positions.name as position_name',
-        'positions.name_en as position_name_en',
-      ])
-      .where('employees.user_id', '=', auth.userId)
-      .where('employees.deleted_at', 'is', null)
-      .executeTakeFirst(),
+    // ESS queries (parallelized in Stage 2 using selfEmpId from Stage 1)
+    selfEmpId !== null
+      ? db
+          .selectFrom('leave_balances')
+          .innerJoin('leave_types', 'leave_types.id', 'leave_balances.leave_type_id')
+          .select([
+            'leave_balances.entitled_days',
+            'leave_balances.carried_over_days',
+            'leave_balances.used_days',
+            'leave_balances.pending_days',
+          ])
+          .where('leave_balances.employee_id', '=', selfEmpId)
+          .where('leave_balances.year', '=', year)
+          .where('leave_balances.deleted_at', 'is', null)
+          .where('leave_types.code', '=', 'ANNUAL')
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+
+    selfEmpId !== null
+      ? db
+          .selectFrom('attendance_logs')
+          .select(['check_in_at', 'check_out_at'])
+          .where('employee_id', '=', selfEmpId)
+          .where('work_date', '=', todayIso)
+          .where('deleted_at', 'is', null)
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+
+    selfEmpId !== null
+      ? db
+          .selectFrom('asset_assignments')
+          .select((eb) => eb.fn.count<number>('id').as('total'))
+          .where('employee_id', '=', selfEmpId)
+          .where('status', '=', 'ACTIVE')
+          .where('deleted_at', 'is', null)
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
   ]);
+
+  // Process Workforce KPI & Charts from SQL aggregates
+  const statusCounts: Partial<Record<EmploymentStatus, number>> = {};
+  let activeEmployees = 0;
+  let probationCount = 0;
+  for (const row of statusCountRows) {
+    const cnt = Number(row.cnt ?? 0);
+    statusCounts[row.employment_status] = cnt;
+    if (WORKING_STATUSES.includes(row.employment_status)) {
+      activeEmployees += cnt;
+    }
+    if (row.employment_status === 'PROBATION') {
+      probationCount = cnt;
+    }
+  }
+  const newHiresThisMonth = Number(newHiresRow?.total ?? 0);
+
+  const headcountByDepartment = visibility.canViewWorkforce
+    ? deptCountRows.map((d) => ({
+        departmentId: Number(d.department_id),
+        departmentCode: d.department_code,
+        departmentName: d.department_name,
+        departmentNameEn: d.department_name_en ?? null,
+        count: Number(d.cnt ?? 0),
+      }))
+    : [];
+
+  const headcountByStatus = visibility.canViewWorkforce
+    ? buildEmploymentStatusDistribution(statusCounts)
+    : [];
 
   // Process Attendance
   const attCounts: Partial<Record<AttendanceStatus, number>> = {};
@@ -667,65 +803,10 @@ export async function getHrmDashboardSummary(
     };
   }
 
-  // Process Announcements Read Status & Self-Service ESS
-  const selfEmpId = selfEmployeeRow ? Number(selfEmployeeRow.id) : null;
-  const annIds = announcementRows.map((a) => Number(a.id));
+  // Process Announcements & Self-Service ESS
+  const unreadAnnouncementsCount = Number(unreadAnnouncementsCountRow?.total ?? 0);
 
-  const [myReadAnnRows, essLeaveRow, essTodayLog, essAssetsRow, essPendingReqRow] = await Promise.all([
-    selfEmpId !== null && annIds.length > 0
-      ? db
-          .selectFrom('announcement_reads')
-          .select(['announcement_id'])
-          .where('employee_id', '=', selfEmpId)
-          .where('announcement_id', 'in', annIds)
-          .execute()
-      : Promise.resolve([]),
-    selfEmpId !== null
-      ? db
-          .selectFrom('leave_balances')
-          .innerJoin('leave_types', 'leave_types.id', 'leave_balances.leave_type_id')
-          .select([
-            'leave_balances.entitled_days',
-            'leave_balances.carried_over_days',
-            'leave_balances.used_days',
-            'leave_balances.pending_days',
-          ])
-          .where('leave_balances.employee_id', '=', selfEmpId)
-          .where('leave_balances.year', '=', year)
-          .where('leave_balances.deleted_at', 'is', null)
-          .where('leave_types.code', '=', 'ANNUAL')
-          .executeTakeFirst()
-      : Promise.resolve(undefined),
-    selfEmpId !== null
-      ? db
-          .selectFrom('attendance_logs')
-          .select(['check_in_at', 'check_out_at'])
-          .where('employee_id', '=', selfEmpId)
-          .where('work_date', '=', todayIso)
-          .where('deleted_at', 'is', null)
-          .executeTakeFirst()
-      : Promise.resolve(undefined),
-    selfEmpId !== null
-      ? db
-          .selectFrom('asset_assignments')
-          .select((eb) => eb.fn.count<number>('id').as('total'))
-          .where('employee_id', '=', selfEmpId)
-          .where('status', '=', 'ACTIVE')
-          .where('deleted_at', 'is', null)
-          .executeTakeFirst()
-      : Promise.resolve(undefined),
-    db
-      .selectFrom('approval_requests')
-      .select((eb) => eb.fn.count<number>('id').as('total'))
-      .where('requester_id', '=', auth.userId)
-      .where('status', '=', 'PENDING')
-      .executeTakeFirst(),
-  ]);
-
-  const myReadSet = new Set(myReadAnnRows.map((r) => Number(r.announcement_id)));
-  const unreadAnnouncementsCount = announcementRows.filter((a) => !myReadSet.has(Number(a.id))).length;
-
-  const latestAnnouncements = announcementRows.slice(0, 5).map((a) => ({
+  const latestAnnouncements = latestAnnouncementRows.map((a) => ({
     id: Number(a.id),
     title: a.title,
     category: a.category,
@@ -733,7 +814,7 @@ export async function getHrmDashboardSummary(
     branchName: a.branch_name,
     branchNameEn: a.branch_name_en ?? null,
     publishedAt: toIsoString(a.published_at),
-    isReadByMe: myReadSet.has(Number(a.id)),
+    isReadByMe: Boolean(Number(a.is_read_by_me ?? 0)),
   }));
 
   const annualLeaveRemainingDays = essLeaveRow
@@ -764,7 +845,9 @@ export async function getHrmDashboardSummary(
       workforce: visibility.canViewWorkforce
         ? { activeEmployees, probationCount, newHiresThisMonth }
         : null,
-      expiringContractsCount: visibility.canViewContracts ? expiringContractRows.length : null,
+      expiringContractsCount: visibility.canViewContracts
+        ? Number(expiringContractsCountRow?.total ?? 0)
+        : null,
       pendingApprovalsCount: Number(pendingApprovalRow?.total ?? 0),
       attendance: {
         totalLogs: totalAttLogs,
@@ -786,7 +869,7 @@ export async function getHrmDashboardSummary(
       payrollTrend,
     },
     widgets: {
-      expiringContracts: expiringContractRows.slice(0, 5).map((c) => {
+      expiringContracts: expiringContractRows.map((c) => {
         const endDate = toIsoDateOnly(c.end_date!);
         return {
           id: Number(c.id),
