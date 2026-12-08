@@ -8,18 +8,18 @@
 
 <br />
 
-[![English](https://img.shields.io/badge/Language-English-0f172a?style=for-the-badge)](./README.md)
-[![Tiếng Việt](https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20(Hi%E1%BB%87n%20t%E1%BA%A1i)-10b981?style=for-the-badge)](./README.vi.md)
+[![English](./docs/badges/lang-en.svg)](./README.md)
+[![Tiếng Việt](./docs/badges/lang-vi-current.svg)](./README.vi.md)
 
 <br />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-2563eb.svg)](./LICENSE)
-[![Next.js](https://img.shields.io/badge/Next.js-16.4-000000.svg?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149eca.svg?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0%2B-4479a1.svg?logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Song ngữ](https://img.shields.io/badge/i18n-Song%20ng%E1%BB%AF%20VI%20%2F%20EN-16a34a.svg)](#4-chuẩn-kỹ-thuật--hệ-engine-tái-sử-dụng)
-[![Tests](https://img.shields.io/badge/Vitest-231%20Passed%20(78%20Suites)-059669.svg)](#8-kiểm-thử--đảm-bảo-chất-lượng)
+[![License: MIT](./docs/badges/license-mit.svg)](./LICENSE)
+[![Next.js](./docs/badges/nextjs.svg)](https://nextjs.org/)
+[![React](./docs/badges/react.svg)](https://react.dev/)
+[![TypeScript](./docs/badges/typescript.svg)](https://www.typescriptlang.org/)
+[![MySQL](./docs/badges/mysql.svg)](https://www.mysql.com/)
+[![Song ngữ](./docs/badges/i18n-vi.svg)](#4-chuẩn-kỹ-thuật--hệ-engine-tái-sử-dụng)
+[![Tests](./docs/badges/vitest-vi.svg)](#8-kiểm-thử--đảm-bảo-chất-lượng)
 
 [Tổng quan](#1-tổng-quan) · [Kiến trúc](#2-kiến-trúc-hệ-thống) · [Phân hệ](#3-danh-mục-phân-hệ--tính-năng) · [Chuẩn kỹ thuật](#4-chuẩn-kỹ-thuật--hệ-engine-tái-sử-dụng) · [Cài đặt nhanh](#6-hướng-dẫn-cài-đặt--chạy-local) · [Câu lệnh](#7-các-lệnh-thường-dùng) · [Kiểm thử](#8-kiểm-thử--đảm-bảo-chất-lượng)
 
@@ -42,7 +42,7 @@ Hệ thống được phát triển trên **Next.js 16 (App Router)**, **React 1
 | **Giao diện Portal** | `37` màn hình Full-Width (`Midnight Command` Dual-Rail UI) · Responsive · Song ngữ 100% VI/EN |
 | **Phân hệ Nghiệp vụ** | `12` module backend tách biệt (`auth`, `users`, `roles`, `branches`, `approvals`, `audit`, `notifications`, `hrm`, `projects`, `proposals`, `it-requests`, `payments`) |
 | **Engine Tái sử dụng** | `21` module thuần không phụ thuộc nghiệp vụ tại `src/lib/portable/` (kế toán ngân sách, thanh toán, Gantt CPM, LexoRank, SLA, i18n, PDF/Excel) |
-| **Kiểm thử Tự động** | `78` bộ kiểm thử Vitest · `231` test cases đạt 100% · `131` Master Test Cases quản trị tập trung |
+| **Kiểm thử Tự động** | `94` bộ kiểm thử Vitest · `332` test cases đạt 100% · `189` Master Test Cases quản trị tập trung |
 | **Chính sách Thư viện** | `100%` gói production chuẩn giấy phép **MIT**, được kiểm tra tự động qua script audit |
 
 ---

@@ -8,18 +8,18 @@
 
 <br />
 
-[![English](https://img.shields.io/badge/Language-English%20(Current)-0f172a?style=for-the-badge)](./README.md)
-[![Tiếng Việt](https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t-10b981?style=for-the-badge)](./README.vi.md)
+[![English](./docs/badges/lang-en-current.svg)](./README.md)
+[![Tiếng Việt](./docs/badges/lang-vi.svg)](./README.vi.md)
 
 <br />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-2563eb.svg)](./LICENSE)
-[![Next.js](https://img.shields.io/badge/Next.js-16.4-000000.svg?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149eca.svg?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0%2B-4479a1.svg?logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Bilingual](https://img.shields.io/badge/i18n-VI%20%2F%20EN%20Zero--Leak-16a34a.svg)](#4-engineering-standards--portable-engines)
-[![Tests](https://img.shields.io/badge/Vitest-231%20Passing%20(78%20Suites)-059669.svg)](#8-testing--quality-assurance)
+[![License: MIT](./docs/badges/license-mit.svg)](./LICENSE)
+[![Next.js](./docs/badges/nextjs.svg)](https://nextjs.org/)
+[![React](./docs/badges/react.svg)](https://react.dev/)
+[![TypeScript](./docs/badges/typescript.svg)](https://www.typescriptlang.org/)
+[![MySQL](./docs/badges/mysql.svg)](https://www.mysql.com/)
+[![Bilingual](./docs/badges/i18n-en.svg)](#4-engineering-standards--portable-engines)
+[![Tests](./docs/badges/vitest-en.svg)](#8-testing--quality-assurance)
 
 [Overview](#1-overview) · [Architecture](#2-system-architecture) · [Modules](#3-module-matrix--capabilities) · [Engineering](#4-engineering-standards--portable-engines) · [Quick Start](#6-quick-start-local-development) · [Commands](#7-available-scripts) · [Testing](#8-testing--quality-assurance)
 
@@ -42,7 +42,7 @@ Built with **Next.js 16 (App Router)**, **React 19**, **TypeScript 5.8**, **Kyse
 | **Portal Interface** | `37` full-width pages (`Midnight Command` Dual-Rail UI) · Responsive & 100% VI/EN Bilingual |
 | **Domain Modules** | `12` decoupled backend modules (`auth`, `users`, `roles`, `branches`, `approvals`, `audit`, `notifications`, `hrm`, `projects`, `proposals`, `it-requests`, `payments`) |
 | **Portable Pure Engines** | `21` zero-coupling cross-project modules in `src/lib/portable/` (finance, budget, CPM Gantt, LexoRank, SLA, i18n, PDF/Excel) |
-| **Automated Verification** | `78` Vitest suites · `231` automated tests · `131` tracked Master Test Cases |
+| **Automated Verification** | `94` Vitest suites · `332` automated tests · `189` tracked Master Test Cases |
 | **Dependency Policy** | `100%` MIT-licensed production dependencies verified by automated license auditor |
 
 ---
