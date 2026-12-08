@@ -107,17 +107,18 @@ export async function buildAttendanceImportTemplateExcel(): Promise<{
   buffer: Buffer;
   fileName: string;
 }> {
+  const sampleDate = new Date().toISOString().slice(0, 10);
   const sampleRows = [
     {
       employeeCode: 'NV0001',
-      workDate: '2026-11-23',
+      workDate: sampleDate,
       checkIn: '08:05',
       checkOut: '17:35',
       note: 'Import từ máy chấm công',
     },
     {
       employeeCode: 'NV0002',
-      workDate: '2026-11-23',
+      workDate: sampleDate,
       checkIn: '08:25',
       checkOut: '17:30',
       note: 'Đi muộn 25 phút',

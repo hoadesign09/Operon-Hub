@@ -16,6 +16,7 @@ import {
 import { formatVND, roundCurrency } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import { buildExcelBuffer } from '@/lib/portable/excel-exporter';
+import { shiftIsoDateByYears } from '@/lib/portable/fiscal-year-utils';
 import {
   buildPaginationMeta,
   parsePaginationParams,
@@ -25,12 +26,14 @@ import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
+import { recordRolloverLog } from '@/modules/fiscal-years/fiscal-years.service';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { BUDGET_ENTITY_TYPE } from '@/modules/payments/budgets.constants';
 import type {
   AdjustBudgetInput,
   ChangeBudgetStatusInput,
   CreateBudgetInput,
+  RolloverBudgetsInput,
   TransferBudgetInput,
   UpdateBudgetInput,
 } from '@/modules/payments/budgets.schema';
@@ -182,6 +185,7 @@ export interface BudgetOptionView {
   warningThresholdPercent: number;
   enforcementMode: BudgetEnforcementMode;
   health: BudgetHealthStatus;
+  isPriorYear: boolean;
 }
 
 export interface ListBudgetsQuery {
@@ -604,10 +608,12 @@ export async function listActiveBudgetOptions(
     fiscalYear: filters?.fiscalYear,
   });
 
+  const currentYear = new Date().getFullYear();
   const sorted = [...rows].sort((a, b) => {
     const aDeptMatch = filters?.departmentId && a.departmentId === filters.departmentId ? 0 : 1;
     const bDeptMatch = filters?.departmentId && b.departmentId === filters.departmentId ? 0 : 1;
     if (aDeptMatch !== bDeptMatch) return aDeptMatch - bDeptMatch;
+    if (a.fiscalYear !== b.fiscalYear) return b.fiscalYear - a.fiscalYear;
     return a.code.localeCompare(b.code);
   });
 
@@ -633,6 +639,7 @@ export async function listActiveBudgetOptions(
     warningThresholdPercent: r.warningThresholdPercent,
     enforcementMode: r.enforcementMode,
     health: r.health,
+    isPriorYear: r.fiscalYear < currentYear,
   }));
 }
 
@@ -1636,5 +1643,382 @@ export async function exportBudgetsExcel(
   return {
     buffer,
     filename: `operon-budgets-${dateTag}.xlsx`,
+  };
+}
+
+export interface BudgetRolloverResult {
+  sourceYear: number;
+  targetYear: number;
+  createdCount: number;
+  skippedCount: number;
+  closedSourceCount: number;
+  totalAllocatedCreated: number;
+  totalCarriedOver: number;
+  warnings: string[];
+  createdBudgets: Array<{
+    sourceBudgetId: number;
+    sourceCode: string;
+    targetBudgetId: number;
+    targetCode: string;
+    allocatedAmount: number;
+    carriedOverAmount: number;
+    sourceClosed: boolean;
+  }>;
+}
+
+function buildRolloverBudgetCode(
+  sourceCode: string,
+  sourceYear: number,
+  targetYear: number,
+): string {
+  const srcYearStr = String(sourceYear);
+  const tgtYearStr = String(targetYear);
+  if (sourceCode.includes(srcYearStr)) {
+    return sourceCode.replace(srcYearStr, tgtYearStr).slice(0, 50);
+  }
+  return `${sourceCode}-${tgtYearStr}`.slice(0, 50);
+}
+
+function replaceYearInText(text: string, sourceYear: number, targetYear: number): string {
+  return text.replace(new RegExp(String(sourceYear), 'g'), String(targetYear));
+}
+
+export async function rolloverBudgetsToYear(
+  auth: AuthContext,
+  input: RolloverBudgetsInput,
+  ipAddress: string | null,
+): Promise<BudgetRolloverResult> {
+  const db = getDb();
+  const branchScopeIds = getBranchScopeIds(auth);
+
+  if (input.branchId) {
+    assertBranchAccess(auth, input.branchId, 'Chi nhánh không tồn tại.');
+  }
+
+  let sourceQuery = db
+    .selectFrom('payment_budgets')
+    .selectAll()
+    .where('deleted_at', 'is', null)
+    .where('fiscal_year', '=', input.sourceYear)
+    .where('status', 'in', ['ACTIVE', 'FROZEN']);
+
+  if (branchScopeIds) {
+    sourceQuery = sourceQuery.where((eb) =>
+      eb.or([eb('branch_id', 'is', null), eb('branch_id', 'in', branchScopeIds)]),
+    );
+  }
+  if (input.branchId) {
+    sourceQuery = sourceQuery.where('branch_id', '=', input.branchId);
+  }
+  if (input.budgetIds && input.budgetIds.length > 0) {
+    sourceQuery = sourceQuery.where('id', 'in', input.budgetIds);
+  }
+
+  const sourceRows = await sourceQuery.orderBy('code', 'asc').execute();
+  if (sourceRows.length === 0) {
+    return {
+      sourceYear: input.sourceYear,
+      targetYear: input.targetYear,
+      createdCount: 0,
+      skippedCount: 0,
+      closedSourceCount: 0,
+      totalAllocatedCreated: 0,
+      totalCarriedOver: 0,
+      warnings: [
+        `Không tìm thấy gói ngân sách ACTIVE/FROZEN nào trong năm ${input.sourceYear} để kết chuyển.`,
+      ],
+      createdBudgets: [],
+    };
+  }
+
+  const deltaYears = input.targetYear - input.sourceYear;
+  let createdCount = 0;
+  let skippedCount = 0;
+  let closedSourceCount = 0;
+  let totalAllocatedCreated = 0;
+  let totalCarriedOver = 0;
+  const warnings: string[] = [];
+  const createdBudgets: BudgetRolloverResult['createdBudgets'] = [];
+
+  await db.transaction().execute(async (trx) => {
+    const existingTargetCodes = new Set(
+      (
+        await trx
+          .selectFrom('payment_budgets')
+          .select(['code'])
+          .where('deleted_at', 'is', null)
+          .execute()
+      ).map((r) => String(r.code).toUpperCase()),
+    );
+
+    for (const src of sourceRows) {
+      const srcBranchId = src.branch_id !== null ? Number(src.branch_id) : null;
+      if (srcBranchId === null && !auth.hasAllBranches) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const targetCode = buildRolloverBudgetCode(
+        String(src.code),
+        input.sourceYear,
+        input.targetYear,
+      ).toUpperCase();
+
+      if (existingTargetCodes.has(targetCode)) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const lockedSrc = await trx
+        .selectFrom('payment_budgets')
+        .select([
+          'id',
+          'allocated_amount',
+          'reserved_amount',
+          'spent_amount',
+          'status',
+        ])
+        .where('id', '=', Number(src.id))
+        .forUpdate()
+        .executeTakeFirst();
+
+      if (!lockedSrc) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const srcAllocated = roundCurrency(Number(lockedSrc.allocated_amount ?? 0));
+      const srcReserved = roundCurrency(Number(lockedSrc.reserved_amount ?? 0));
+      const srcSpent = roundCurrency(Number(lockedSrc.spent_amount ?? 0));
+      const srcAvailable = roundCurrency(Math.max(0, srcAllocated - srcReserved - srcSpent));
+
+      const shouldCarryOver =
+        input.carryOverRemaining || input.allocationMode === 'CARRY_OVER_ONLY' || input.allocationMode === 'ALLOCATION_PLUS_CARRY_OVER';
+      const carriedOverAmount = shouldCarryOver ? srcAvailable : 0;
+
+      let baseNewAllocation = 0;
+      if (input.allocationMode === 'SAME_ALLOCATION') {
+        baseNewAllocation = srcAllocated;
+      } else if (input.allocationMode === 'ALLOCATION_PLUS_CARRY_OVER') {
+        baseNewAllocation = srcAllocated;
+      } else {
+        baseNewAllocation = 0;
+      }
+
+      const finalTargetAllocated = roundCurrency(baseNewAllocation + carriedOverAmount);
+      if (finalTargetAllocated <= 0) {
+        skippedCount += 1;
+        warnings.push(
+          `Bỏ qua ${src.code} vì số dư khả dụng = 0 và chế độ chỉ kết chuyển phần dư (CARRY_OVER_ONLY).`,
+        );
+        continue;
+      }
+
+      const nextStartDate =
+        shiftIsoDateByYears(toIsoDate(src.start_date), deltaYears) ?? `${input.targetYear}-01-01`;
+      const nextEndDate =
+        shiftIsoDateByYears(toIsoDate(src.end_date), deltaYears) ?? `${input.targetYear}-12-31`;
+      const nextName = replaceYearInText(String(src.name), input.sourceYear, input.targetYear);
+      const nextNameEn = src.name_en
+        ? replaceYearInText(String(src.name_en), input.sourceYear, input.targetYear)
+        : null;
+      const nextPeriodLabel = replaceYearInText(
+        String(src.period_label),
+        input.sourceYear,
+        input.targetYear,
+      );
+
+      const insertRes = await trx
+        .insertInto('payment_budgets')
+        .values({
+          code: targetCode,
+          name: nextName,
+          name_en: nextNameEn,
+          description: src.description ? String(src.description) : null,
+          fiscal_year: input.targetYear,
+          period_type: src.period_type,
+          period_label: nextPeriodLabel,
+          start_date: nextStartDate,
+          end_date: nextEndDate,
+          branch_id: srcBranchId,
+          department_id: src.department_id !== null ? Number(src.department_id) : null,
+          category_id: src.category_id !== null ? Number(src.category_id) : null,
+          project_id: src.project_id !== null ? Number(src.project_id) : null,
+          owner_user_id: src.owner_user_id !== null ? Number(src.owner_user_id) : null,
+          allocated_amount: finalTargetAllocated,
+          reserved_amount: 0,
+          spent_amount: 0,
+          currency: src.currency || 'VND',
+          warning_threshold_percent: Number(src.warning_threshold_percent ?? 80),
+          enforcement_mode: src.enforcement_mode,
+          status: 'ACTIVE',
+          created_by: auth.userId,
+          updated_by: auth.userId,
+        })
+        .executeTakeFirstOrThrow();
+
+      const targetBudgetId = Number(insertRes.insertId);
+      existingTargetCodes.add(targetCode);
+
+      if (baseNewAllocation > 0) {
+        await trx
+          .insertInto('payment_budget_transactions')
+          .values({
+            budget_id: targetBudgetId,
+            tx_type: 'ALLOCATE',
+            source_type: 'MANUAL',
+            source_id: Number(src.id),
+            source_code: String(src.code),
+            related_budget_id: Number(src.id),
+            allocated_delta: baseNewAllocation,
+            reserved_delta: 0,
+            spent_delta: 0,
+            balance_allocated_after: baseNewAllocation,
+            balance_reserved_after: 0,
+            balance_spent_after: 0,
+            balance_available_after: baseNewAllocation,
+            note: `Cấp hạn mức nhân bản năm ${input.targetYear} từ quỹ ${src.code}`,
+            actor_user_id: auth.userId,
+          })
+          .execute();
+      }
+
+      if (carriedOverAmount > 0) {
+        await trx
+          .insertInto('payment_budget_transactions')
+          .values({
+            budget_id: targetBudgetId,
+            tx_type: 'TRANSFER_IN',
+            source_type: 'TRANSFER',
+            source_id: Number(src.id),
+            source_code: String(src.code),
+            related_budget_id: Number(src.id),
+            allocated_delta: carriedOverAmount,
+            reserved_delta: 0,
+            spent_delta: 0,
+            balance_allocated_after: finalTargetAllocated,
+            balance_reserved_after: 0,
+            balance_spent_after: 0,
+            balance_available_after: finalTargetAllocated,
+            note: `Kết chuyển số dư khả dụng từ quỹ ${src.code} (FY${input.sourceYear})`,
+            actor_user_id: auth.userId,
+          })
+          .execute();
+
+        const nextSrcAllocated = roundCurrency(srcAllocated - carriedOverAmount);
+        const nextSrcAvailable = roundCurrency(
+          Math.max(0, nextSrcAllocated - srcReserved - srcSpent),
+        );
+
+        await trx
+          .updateTable('payment_budgets')
+          .set({
+            allocated_amount: nextSrcAllocated,
+            updated_by: auth.userId,
+          })
+          .where('id', '=', Number(src.id))
+          .execute();
+
+        await trx
+          .insertInto('payment_budget_transactions')
+          .values({
+            budget_id: Number(src.id),
+            tx_type: 'TRANSFER_OUT',
+            source_type: 'TRANSFER',
+            source_id: targetBudgetId,
+            source_code: targetCode,
+            related_budget_id: targetBudgetId,
+            allocated_delta: -carriedOverAmount,
+            reserved_delta: 0,
+            spent_delta: 0,
+            balance_allocated_after: nextSrcAllocated,
+            balance_reserved_after: srcReserved,
+            balance_spent_after: srcSpent,
+            balance_available_after: nextSrcAvailable,
+            note: `Kết chuyển số dư sang quỹ ${targetCode} (FY${input.targetYear})`,
+            actor_user_id: auth.userId,
+          })
+          .execute();
+      }
+
+      let sourceClosed = false;
+      if (input.closeSourceBudgets) {
+        if (srcReserved > 0.005) {
+          warnings.push(
+            `Quỹ ${src.code} vẫn còn ${formatVND(srcReserved)} đang giữ chỗ (reserved) nên giữ nguyên trạng thái ${lockedSrc.status} để các phiếu dở dang hoàn tất.`,
+          );
+        } else {
+          await trx
+            .updateTable('payment_budgets')
+            .set({ status: 'CLOSED', updated_by: auth.userId })
+            .where('id', '=', Number(src.id))
+            .execute();
+          sourceClosed = true;
+          closedSourceCount += 1;
+        }
+      }
+
+      createdCount += 1;
+      totalAllocatedCreated = roundCurrency(totalAllocatedCreated + finalTargetAllocated);
+      totalCarriedOver = roundCurrency(totalCarriedOver + carriedOverAmount);
+      createdBudgets.push({
+        sourceBudgetId: Number(src.id),
+        sourceCode: String(src.code),
+        targetBudgetId,
+        targetCode,
+        allocatedAmount: finalTargetAllocated,
+        carriedOverAmount,
+        sourceClosed,
+      });
+    }
+  });
+
+  await recordRolloverLog({
+    sourceYear: input.sourceYear,
+    targetYear: input.targetYear,
+    moduleCode: 'payment_budgets',
+    branchId: input.branchId ?? null,
+    status: warnings.length > 0 ? 'PARTIAL' : 'COMPLETED',
+    summary: {
+      createdCount,
+      skippedCount,
+      closedSourceCount,
+      totalAllocatedCreated,
+      totalCarriedOver,
+      allocationMode: input.allocationMode,
+      carryOverRemaining: input.carryOverRemaining,
+      closeSourceBudgets: input.closeSourceBudgets,
+    },
+    actorUserId: auth.userId,
+  });
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: PAYMENT_MODULE_CODE,
+    action: 'BUDGETS_ROLLOVER',
+    entityType: BUDGET_ENTITY_TYPE,
+    entityId: `${input.sourceYear}->${input.targetYear}`,
+    newValues: {
+      sourceYear: input.sourceYear,
+      targetYear: input.targetYear,
+      createdCount,
+      skippedCount,
+      closedSourceCount,
+      totalAllocatedCreated,
+      totalCarriedOver,
+    },
+    ipAddress,
+  });
+
+  return {
+    sourceYear: input.sourceYear,
+    targetYear: input.targetYear,
+    createdCount,
+    skippedCount,
+    closedSourceCount,
+    totalAllocatedCreated,
+    totalCarriedOver,
+    warnings,
+    createdBudgets,
   };
 }

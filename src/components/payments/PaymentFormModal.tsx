@@ -743,7 +743,7 @@ export function PaymentFormModal({
                   </option>
                   {(options?.activeBudgets ?? []).map((b) => (
                     <option key={b.id} value={b.id}>
-                      [{b.code}] {ln(b.name, b.nameEn)} — {tr('Khả dụng', 'Avail')}: {formatVND(b.availableAmount)}
+                      [FY {b.fiscalYear}] [{b.code}] {ln(b.name, b.nameEn)} — {tr('Khả dụng', 'Avail')}: {formatVND(b.availableAmount)}
                     </option>
                   ))}
                 </select>

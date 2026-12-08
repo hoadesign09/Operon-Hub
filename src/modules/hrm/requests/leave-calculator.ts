@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import type { LeaveSession } from '@/config/database';
 import { countWorkingDays, type WorkingDaysOptions } from '@/lib/portable/date-utils';
+import { splitDateRangeByYear } from '@/lib/portable/fiscal-year-utils';
 import { AppError } from '@/shared/api-response';
 
 export interface LeaveRangeInput {
@@ -8,6 +9,15 @@ export interface LeaveRangeInput {
   endDate: string;
   startSession: LeaveSession;
   endSession: LeaveSession;
+}
+
+export interface LeaveYearSplit {
+  year: number;
+  startDate: string;
+  endDate: string;
+  startSession: LeaveSession;
+  endSession: LeaveSession;
+  days: number;
 }
 
 export function roundLeaveDays(value: number): number {
@@ -47,45 +57,12 @@ export function computeSeniorityBonusDays(hireDate: string, targetYear: number):
 }
 
 /**
- * Tính số ngày nghỉ làm việc thực tế (hỗ trợ nửa ngày AM/PM, loại trừ T7/CN & ngày lễ).
- * Yêu cầu startDate <= endDate, cùng năm dương lịch, không cho phép PM -> AM trong cùng ngày.
+ * Tính số ngày nghỉ trong 1 đoạn cùng năm (internal helper).
  */
-export function calculateLeaveDays(
+function calculateSingleYearSegmentDays(
   range: LeaveRangeInput,
   options: WorkingDaysOptions = {},
 ): number {
-  const start = dayjs(range.startDate);
-  const end = dayjs(range.endDate);
-
-  if (!start.isValid() || !end.isValid()) {
-    throw new AppError('INVALID_LEAVE_DATES', 'Ngày nghỉ phép không hợp lệ.', 400);
-  }
-
-  if (end.isBefore(start, 'day')) {
-    throw new AppError(
-      'INVALID_LEAVE_DATES',
-      'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.',
-      400,
-    );
-  }
-
-  if (start.year() !== end.year()) {
-    throw new AppError(
-      'CROSS_YEAR_LEAVE',
-      'Đơn nghỉ phép phải nằm trong cùng một năm dương lịch. Vui lòng tách thành 2 đơn riêng cho từng năm.',
-      400,
-    );
-  }
-
-  const isSameDay = start.isSame(end, 'day');
-  if (isSameDay && range.startSession === 'PM' && range.endSession === 'AM') {
-    throw new AppError(
-      'INVALID_LEAVE_SESSION',
-      'Trong cùng một ngày, buổi kết thúc (Sáng) không thể trước buổi bắt đầu (Chiều).',
-      400,
-    );
-  }
-
   const baseWorkingDays = countWorkingDays(range.startDate, range.endDate, options);
   if (baseWorkingDays === 0) {
     return 0;
@@ -103,6 +80,83 @@ export function calculateLeaveDays(
   }
 
   return roundLeaveDays(Math.max(0, total));
+}
+
+/**
+ * Tách khoảng nghỉ (hỗ trợ cả đơn nghỉ vắt qua 2 năm dương lịch, vd: 31/12 -> 02/01)
+ * thành danh sách các đoạn theo từng năm dương lịch kèm số ngày làm việc chính xác.
+ */
+export function calculateLeaveYearSplits(
+  range: LeaveRangeInput,
+  options: WorkingDaysOptions = {},
+): LeaveYearSplit[] {
+  const start = dayjs(range.startDate);
+  const end = dayjs(range.endDate);
+
+  if (!start.isValid() || !end.isValid()) {
+    throw new AppError('INVALID_LEAVE_DATES', 'Ngày nghỉ phép không hợp lệ.', 400);
+  }
+
+  if (end.isBefore(start, 'day')) {
+    throw new AppError(
+      'INVALID_LEAVE_DATES',
+      'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.',
+      400,
+    );
+  }
+
+  const isSameDay = start.isSame(end, 'day');
+  if (isSameDay && range.startSession === 'PM' && range.endSession === 'AM') {
+    throw new AppError(
+      'INVALID_LEAVE_SESSION',
+      'Trong cùng một ngày, buổi kết thúc (Sáng) không thể trước buổi bắt đầu (Chiều).',
+      400,
+    );
+  }
+
+  const segments = splitDateRangeByYear(range.startDate, range.endDate);
+  if (segments.length === 0) {
+    return [];
+  }
+
+  return segments.map((seg, index) => {
+    const isFirst = index === 0;
+    const isLast = index === segments.length - 1;
+    const segStartSession: LeaveSession = isFirst ? range.startSession : 'FULL';
+    const segEndSession: LeaveSession = isLast ? range.endSession : 'FULL';
+
+    const days = calculateSingleYearSegmentDays(
+      {
+        startDate: seg.startDate,
+        endDate: seg.endDate,
+        startSession: segStartSession,
+        endSession: segEndSession,
+      },
+      options,
+    );
+
+    return {
+      year: seg.year,
+      startDate: seg.startDate,
+      endDate: seg.endDate,
+      startSession: segStartSession,
+      endSession: segEndSession,
+      days,
+    };
+  });
+}
+
+/**
+ * Tính tổng số ngày nghỉ làm việc thực tế (hỗ trợ nửa ngày AM/PM, loại trừ T7/CN & ngày lễ,
+ * hỗ trợ đơn nghỉ vắt qua nhiều năm dương lịch).
+ */
+export function calculateLeaveDays(
+  range: LeaveRangeInput,
+  options: WorkingDaysOptions = {},
+): number {
+  const splits = calculateLeaveYearSplits(range, options);
+  const sum = splits.reduce((acc, item) => acc + item.days, 0);
+  return roundLeaveDays(sum);
 }
 
 /**

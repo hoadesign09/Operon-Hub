@@ -28,7 +28,7 @@ import type { PortfolioDashboardSummary } from '@/modules/projects/reports.servi
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export default function PortfolioDashboardPage() {
-  const { selectedBranchId } = usePortalAuth();
+  const { selectedBranchId, selectedYear } = usePortalAuth();
   const { locale, tr } = useI18n();
   const [summary, setSummary] = useState<PortfolioDashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,7 +40,10 @@ export default function PortfolioDashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const qs = selectedBranchId ? `?branchId=${selectedBranchId}` : '';
+        const params = new URLSearchParams();
+        if (selectedBranchId) params.set('branchId', String(selectedBranchId));
+        if (selectedYear !== null) params.set('year', String(selectedYear));
+        const qs = params.toString() ? `?${params.toString()}` : '';
         const res = await fetch(`/api/v1/pm/dashboard/summary${qs}`, {
           signal: controller.signal,
         });
@@ -64,7 +67,7 @@ export default function PortfolioDashboardPage() {
       }
     })();
     return () => controller.abort();
-  }, [selectedBranchId, tr]);
+  }, [selectedBranchId, selectedYear, tr]);
 
   if (loading) {
     return <SkeletonDashboard />;

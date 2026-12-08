@@ -9,6 +9,8 @@ export type OptionalNullableString = ColumnType<
 >;
 
 export type UserStatus = 'ACTIVE' | 'LOCKED';
+export type FiscalYearStatus = 'OPEN' | 'SOFT_CLOSED' | 'LOCKED';
+export type FiscalYearRolloverStatus = 'COMPLETED' | 'PARTIAL' | 'FAILED';
 export type DataScope = 'OWN' | 'DEPARTMENT' | 'BRANCH' | 'ALL';
 export type ApproverType = 'DIRECT_MANAGER' | 'ROLE' | 'SPECIFIC_USER';
 export type ApprovalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -26,6 +28,7 @@ export type WorkHistoryChangeType =
   | 'TERMINATION';
 export type LeaveSession = 'FULL' | 'AM' | 'PM';
 export type LeaveRequestStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type HolidayCalendarType = 'SOLAR_FIXED' | 'LUNAR_VARIABLE' | 'ONE_TIME';
 export type OtRateType = 'WEEKDAY_150' | 'WEEKEND_200' | 'HOLIDAY_300';
 export type AttendanceSource = 'WEB' | 'IMPORT' | 'MANUAL';
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'LEAVE' | 'HOLIDAY';
@@ -560,6 +563,7 @@ export interface LeaveBalancesTable {
   year: number;
   entitled_days: string | number;
   carried_over_days: string | number;
+  carry_over_expiry_date: Date | string | null;
   used_days: string | number;
   pending_days: string | number;
   note: string | null;
@@ -568,6 +572,15 @@ export interface LeaveBalancesTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   deleted_at: Date | null;
+}
+
+export interface LeaveRequestYearSplitsTable {
+  id: Generated<number>;
+  leave_request_id: number;
+  leave_balance_id: number;
+  year: number;
+  days: string | number;
+  created_at: Generated<Date>;
 }
 
 export interface LeaveRequestsTable {
@@ -675,6 +688,7 @@ export interface HolidaysTable {
   name: string;
   name_en: OptionalNullableString;
   is_paid: number;
+  calendar_type: Generated<HolidayCalendarType>;
   note: string | null;
   created_by: number | null;
   updated_by: number | null;
@@ -1854,9 +1868,59 @@ export interface CarBookingActivitiesTable {
   created_at: Generated<Date>;
 }
 
+export interface FiscalYearsTable {
+  id: Generated<number>;
+  year: number;
+  code: string;
+  name: string;
+  name_en: OptionalNullableString;
+  start_date: string | Date;
+  end_date: string | Date;
+  status: ColumnType<FiscalYearStatus, FiscalYearStatus | undefined, FiscalYearStatus | undefined>;
+  is_default: ColumnType<number, number | undefined, number | undefined>;
+  closed_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null | undefined>;
+  closed_by: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  locked_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null | undefined>;
+  locked_by: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  note: OptionalNullableString;
+  created_by: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  updated_by: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null | undefined>;
+}
+
+export interface FiscalYearRolloverLogsTable {
+  id: Generated<number>;
+  source_year: number;
+  target_year: number;
+  module_code: string;
+  branch_id: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  status: ColumnType<
+    FiscalYearRolloverStatus,
+    FiscalYearRolloverStatus | undefined,
+    FiscalYearRolloverStatus | undefined
+  >;
+  summary_json: ColumnType<unknown, string, string>;
+  actor_user_id: ColumnType<number | null, number | null | undefined, number | null | undefined>;
+  created_at: Generated<Date>;
+}
+
+export interface DocumentSequencesTable {
+  id: Generated<number>;
+  doc_type: string;
+  scope_key: string;
+  period_key: string;
+  last_seq: number;
+  updated_at: Generated<Date>;
+}
+
 export interface DatabaseSchema {
   schema_migrations: SchemaMigrationsTable;
   settings: SettingsTable;
+  fiscal_years: FiscalYearsTable;
+  fiscal_year_rollover_logs: FiscalYearRolloverLogsTable;
+  document_sequences: DocumentSequencesTable;
   branches: BranchesTable;
   users: UsersTable;
   roles: RolesTable;
@@ -1881,6 +1945,7 @@ export interface DatabaseSchema {
   leave_types: LeaveTypesTable;
   leave_balances: LeaveBalancesTable;
   leave_requests: LeaveRequestsTable;
+  leave_request_year_splits: LeaveRequestYearSplitsTable;
   overtime_requests: OvertimeRequestsTable;
   business_trip_requests: BusinessTripRequestsTable;
   work_shifts: WorkShiftsTable;

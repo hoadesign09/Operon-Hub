@@ -22,6 +22,7 @@ import {
   canAccessBranch,
   getBranchScopeIds,
 } from '@/modules/auth/branch-scope';
+import { assertHrmFiscalYearMutable } from '@/modules/fiscal-years/fiscal-years.service';
 import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
@@ -624,6 +625,14 @@ async function assertPeriodAccess(
     }
   }
 
+  if (options.write) {
+    await assertHrmFiscalYearMutable(
+      Number(period.year),
+      auth,
+      `kỳ lương tháng ${Number(period.month)}/${Number(period.year)}`,
+    );
+  }
+
   return period;
 }
 
@@ -729,6 +738,11 @@ export async function createPayrollPeriod(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<PayrollPeriodItem> {
+  await assertHrmFiscalYearMutable(
+    input.year,
+    auth,
+    `kỳ lương tháng ${input.month}/${input.year}`,
+  );
   const targetBranchId = input.branchId ?? null;
 
   if (targetBranchId === null) {
@@ -2156,5 +2170,303 @@ export async function listMyPayslips(
       totalTax: roundCurrency(totalTax, 0),
       totalNet: roundCurrency(totalNet, 0),
     },
+  };
+}
+
+export interface AnnualPayrollSummaryRow {
+  employeeId: number;
+  employeeCode: string;
+  employeeName: string;
+  taxCode: string | null;
+  socialInsuranceNo: string | null;
+  branchId: number;
+  branchName: string;
+  branchNameEn: string | null;
+  departmentName: string;
+  departmentNameEn: string | null;
+  monthsPaid: number;
+  monthsList: number[];
+  totalPayableDays: number;
+  totalGross: number;
+  totalSocialInsurance: number;
+  totalHealthInsurance: number;
+  totalUnemploymentInsurance: number;
+  totalInsuranceEmp: number;
+  totalTaxableIncome: number;
+  totalPit: number;
+  totalOtherDeductions: number;
+  totalNet: number;
+}
+
+export interface AnnualPayrollSummaryResult {
+  year: number;
+  includeApproved: boolean;
+  items: AnnualPayrollSummaryRow[];
+  totals: {
+    employeeCount: number;
+    totalPayslips: number;
+    totalGross: number;
+    totalInsuranceEmp: number;
+    totalTaxableIncome: number;
+    totalPit: number;
+    totalOtherDeductions: number;
+    totalNet: number;
+  };
+}
+
+export async function getAnnualPayrollSummary(
+  auth: AuthContext,
+  query: {
+    year?: string | null;
+    branchId?: string | null;
+    departmentId?: string | null;
+    search?: string | null;
+    includeApproved?: string | null;
+  },
+): Promise<AnnualPayrollSummaryResult> {
+  const parsedYear = Number(query.year);
+  const year =
+    Number.isInteger(parsedYear) && parsedYear >= 2020 && parsedYear <= 2100
+      ? parsedYear
+      : new Date().getFullYear();
+  const includeApproved = query.includeApproved !== 'false' && query.includeApproved !== '0';
+  const statuses: PayrollPeriodStatus[] = includeApproved ? ['PAID', 'APPROVED'] : ['PAID'];
+
+  const db = getDb();
+  let builder = db
+    .selectFrom('payslips as ps')
+    .innerJoin('payroll_periods as pp', 'pp.id', 'ps.payroll_period_id')
+    .innerJoin('employees as e', 'e.id', 'ps.employee_id')
+    .innerJoin('branches as b', 'b.id', 'ps.branch_id')
+    .innerJoin('departments as d', 'd.id', 'ps.department_id')
+    .select([
+      'ps.employee_id',
+      'e.employee_code',
+      'e.full_name as employee_name',
+      'e.tax_code',
+      'e.social_insurance_no',
+      'ps.branch_id',
+      'b.name as branch_name',
+      'b.name_en as branch_name_en',
+      'd.name as department_name',
+      'd.name_en as department_name_en',
+      'pp.month',
+      'ps.payable_days',
+      'ps.gross_salary',
+      'ps.social_insurance_emp',
+      'ps.health_insurance_emp',
+      'ps.unemployment_insurance_emp',
+      'ps.taxable_income',
+      'ps.personal_income_tax',
+      'ps.other_deductions',
+      'ps.net_salary',
+    ])
+    .where('pp.year', '=', year)
+    .where('pp.status', 'in', statuses)
+    .where('pp.deleted_at', 'is', null)
+    .where('ps.deleted_at', 'is', null);
+
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds) {
+    builder = builder.where('ps.branch_id', 'in', branchScopeIds);
+  }
+
+  if (query.branchId && Number(query.branchId) > 0) {
+    const bId = Number(query.branchId);
+    if (!canAccessBranch(auth, bId)) {
+      return {
+        year,
+        includeApproved,
+        items: [],
+        totals: {
+          employeeCount: 0,
+          totalPayslips: 0,
+          totalGross: 0,
+          totalInsuranceEmp: 0,
+          totalTaxableIncome: 0,
+          totalPit: 0,
+          totalOtherDeductions: 0,
+          totalNet: 0,
+        },
+      };
+    }
+    builder = builder.where('ps.branch_id', '=', bId);
+  }
+
+  if (query.departmentId && Number(query.departmentId) > 0) {
+    builder = builder.where('ps.department_id', '=', Number(query.departmentId));
+  }
+
+  if (query.search && query.search.trim().length > 0) {
+    const keyword = `%${query.search.trim()}%`;
+    builder = builder.where((eb) =>
+      eb.or([
+        eb('e.employee_code', 'like', keyword),
+        eb('e.full_name', 'like', keyword),
+        eb('e.tax_code', 'like', keyword),
+      ]),
+    );
+  }
+
+  const rows = await builder
+    .orderBy('e.employee_code', 'asc')
+    .orderBy('pp.month', 'asc')
+    .execute();
+
+  const grouped = new Map<number, AnnualPayrollSummaryRow>();
+  let totalPayslips = 0;
+
+  for (const r of rows) {
+    totalPayslips += 1;
+    const empId = Number(r.employee_id);
+    const bhxh = Number(r.social_insurance_emp);
+    const bhyt = Number(r.health_insurance_emp);
+    const bhtn = Number(r.unemployment_insurance_emp);
+    const insTotal = roundCurrency(bhxh + bhyt + bhtn, 0);
+
+    let acc = grouped.get(empId);
+    if (!acc) {
+      acc = {
+        employeeId: empId,
+        employeeCode: String(r.employee_code),
+        employeeName: String(r.employee_name),
+        taxCode: r.tax_code ? String(r.tax_code) : null,
+        socialInsuranceNo: r.social_insurance_no ? String(r.social_insurance_no) : null,
+        branchId: Number(r.branch_id),
+        branchName: String(r.branch_name),
+        branchNameEn: r.branch_name_en ? String(r.branch_name_en) : null,
+        departmentName: String(r.department_name),
+        departmentNameEn: r.department_name_en ? String(r.department_name_en) : null,
+        monthsPaid: 0,
+        monthsList: [],
+        totalPayableDays: 0,
+        totalGross: 0,
+        totalSocialInsurance: 0,
+        totalHealthInsurance: 0,
+        totalUnemploymentInsurance: 0,
+        totalInsuranceEmp: 0,
+        totalTaxableIncome: 0,
+        totalPit: 0,
+        totalOtherDeductions: 0,
+        totalNet: 0,
+      };
+      grouped.set(empId, acc);
+    }
+
+    const monthNum = Number(r.month);
+    if (!acc.monthsList.includes(monthNum)) {
+      acc.monthsList.push(monthNum);
+      acc.monthsPaid = acc.monthsList.length;
+    }
+    acc.totalPayableDays = Math.round((acc.totalPayableDays + Number(r.payable_days)) * 100) / 100;
+    acc.totalGross = roundCurrency(acc.totalGross + Number(r.gross_salary), 0);
+    acc.totalSocialInsurance = roundCurrency(acc.totalSocialInsurance + bhxh, 0);
+    acc.totalHealthInsurance = roundCurrency(acc.totalHealthInsurance + bhyt, 0);
+    acc.totalUnemploymentInsurance = roundCurrency(acc.totalUnemploymentInsurance + bhtn, 0);
+    acc.totalInsuranceEmp = roundCurrency(acc.totalInsuranceEmp + insTotal, 0);
+    acc.totalTaxableIncome = roundCurrency(acc.totalTaxableIncome + Number(r.taxable_income), 0);
+    acc.totalPit = roundCurrency(acc.totalPit + Number(r.personal_income_tax), 0);
+    acc.totalOtherDeductions = roundCurrency(acc.totalOtherDeductions + Number(r.other_deductions), 0);
+    acc.totalNet = roundCurrency(acc.totalNet + Number(r.net_salary), 0);
+  }
+
+  const items = Array.from(grouped.values()).sort((a, b) =>
+    a.employeeCode.localeCompare(b.employeeCode),
+  );
+
+  const totals = items.reduce(
+    (acc, item) => ({
+      employeeCount: acc.employeeCount + 1,
+      totalPayslips,
+      totalGross: roundCurrency(acc.totalGross + item.totalGross, 0),
+      totalInsuranceEmp: roundCurrency(acc.totalInsuranceEmp + item.totalInsuranceEmp, 0),
+      totalTaxableIncome: roundCurrency(acc.totalTaxableIncome + item.totalTaxableIncome, 0),
+      totalPit: roundCurrency(acc.totalPit + item.totalPit, 0),
+      totalOtherDeductions: roundCurrency(acc.totalOtherDeductions + item.totalOtherDeductions, 0),
+      totalNet: roundCurrency(acc.totalNet + item.totalNet, 0),
+    }),
+    {
+      employeeCount: 0,
+      totalPayslips,
+      totalGross: 0,
+      totalInsuranceEmp: 0,
+      totalTaxableIncome: 0,
+      totalPit: 0,
+      totalOtherDeductions: 0,
+      totalNet: 0,
+    },
+  );
+
+  return {
+    year,
+    includeApproved,
+    items,
+    totals,
+  };
+}
+
+export async function exportAnnualPayrollSummaryExcel(
+  auth: AuthContext,
+  query: {
+    year?: string | null;
+    branchId?: string | null;
+    departmentId?: string | null;
+    search?: string | null;
+    includeApproved?: string | null;
+  },
+): Promise<{ buffer: Buffer; filename: string }> {
+  const result = await getAnnualPayrollSummary(auth, query);
+
+  const rows = result.items.map((item, idx) => ({
+    stt: idx + 1,
+    employeeCode: item.employeeCode,
+    employeeName: item.employeeName,
+    taxCode: item.taxCode ?? '-',
+    socialInsuranceNo: item.socialInsuranceNo ?? '-',
+    branchName: item.branchName,
+    departmentName: item.departmentName,
+    monthsPaid: item.monthsPaid,
+    totalPayableDays: item.totalPayableDays,
+    totalGross: item.totalGross,
+    totalSocialInsurance: item.totalSocialInsurance,
+    totalHealthInsurance: item.totalHealthInsurance,
+    totalUnemploymentInsurance: item.totalUnemploymentInsurance,
+    totalInsuranceEmp: item.totalInsuranceEmp,
+    totalTaxableIncome: item.totalTaxableIncome,
+    totalPit: item.totalPit,
+    totalOtherDeductions: item.totalOtherDeductions,
+    totalNet: item.totalNet,
+  }));
+
+  const columns: ExcelColumn<(typeof rows)[number]>[] = [
+    { header: 'STT', key: 'stt', width: 6, align: 'center' },
+    { header: 'Mã NV', key: 'employeeCode', width: 12 },
+    { header: 'Họ và tên', key: 'employeeName', width: 24 },
+    { header: 'Mã số thuế', key: 'taxCode', width: 16 },
+    { header: 'Số sổ BHXH', key: 'socialInsuranceNo', width: 16 },
+    { header: 'Chi nhánh', key: 'branchName', width: 20 },
+    { header: 'Phòng ban', key: 'departmentName', width: 22 },
+    { header: 'Số tháng', key: 'monthsPaid', width: 10, align: 'center' },
+    { header: 'Tổng công', key: 'totalPayableDays', width: 12, align: 'right', numFmt: '0.00' },
+    { header: 'Tổng Gross (VND)', key: 'totalGross', width: 18, align: 'right', numFmt: '#,##0' },
+    { header: 'BHXH NV (VND)', key: 'totalSocialInsurance', width: 16, align: 'right', numFmt: '#,##0' },
+    { header: 'BHYT NV (VND)', key: 'totalHealthInsurance', width: 16, align: 'right', numFmt: '#,##0' },
+    { header: 'BHTN NV (VND)', key: 'totalUnemploymentInsurance', width: 16, align: 'right', numFmt: '#,##0' },
+    { header: 'Tổng BH NV (VND)', key: 'totalInsuranceEmp', width: 18, align: 'right', numFmt: '#,##0' },
+    { header: 'Thu nhập tính thuế', key: 'totalTaxableIncome', width: 18, align: 'right', numFmt: '#,##0' },
+    { header: 'Thuế TNCN đã khấu trừ', key: 'totalPit', width: 20, align: 'right', numFmt: '#,##0' },
+    { header: 'Khấu trừ khác', key: 'totalOtherDeductions', width: 16, align: 'right', numFmt: '#,##0' },
+    { header: 'Tổng Thực lĩnh (Net)', key: 'totalNet', width: 20, align: 'right', numFmt: '#,##0' },
+  ];
+
+  const buffer = await buildExcelBuffer(rows, columns, {
+    sheetName: `Quyet_Toan_${result.year}`,
+    title: `TỔNG HỢP THU NHẬP & THUẾ TNCN NĂM ${result.year} — OPERON HUB`,
+    subtitle: `Tổng số nhân sự: ${result.totals.employeeCount} | Tổng Gross: ${result.totals.totalGross.toLocaleString('vi-VN')} ₫ | Tổng Thuế TNCN: ${result.totals.totalPit.toLocaleString('vi-VN')} ₫`,
+  });
+
+  return {
+    buffer,
+    filename: `quyet-toan-luong-tncn-${result.year}.xlsx`,
   };
 }

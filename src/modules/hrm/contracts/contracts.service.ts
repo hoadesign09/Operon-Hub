@@ -7,6 +7,10 @@ import { roundCurrency } from '@/lib/portable/currency-utils';
 import { formatDateVN } from '@/lib/portable/date-utils';
 import { buildExcelBuffer, type ExcelColumn } from '@/lib/portable/excel-exporter';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -89,6 +93,7 @@ export interface ContractListQuery {
   contractType?: string | null;
   status?: string | null;
   expiryAlert?: string | null;
+  year?: string | null;
 }
 
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
@@ -373,6 +378,19 @@ async function queryContractsWithScope(
       .where('c.status', '=', 'ACTIVE')
       .where('c.end_date', 'is not', null)
       .where('c.end_date', '<=', addDaysToIso(today, 30));
+  }
+
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null && !query.expiryAlert) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    baseQuery = baseQuery
+      .where('c.start_date', '<=', bounds.endDate)
+      .where((eb) =>
+        eb.or([
+          eb('c.end_date', 'is', null),
+          eb('c.end_date', '>=', bounds.startDate),
+        ]),
+      );
   }
 
   if (query.search && query.search.trim().length > 0) {

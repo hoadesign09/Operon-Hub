@@ -5,6 +5,8 @@ import { IconLoader2, IconX } from '@tabler/icons-react';
 import type { BranchOption } from '@/components/hrm/WorkShiftFormModal';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
+export type HolidayCalendarType = 'SOLAR_FIXED' | 'LUNAR_VARIABLE' | 'ONE_TIME';
+
 export interface HolidayRecord {
   id: number;
   branchId: number | null;
@@ -14,6 +16,7 @@ export interface HolidayRecord {
   name: string;
   nameEn?: string | null;
   isPaid: boolean;
+  calendarType?: HolidayCalendarType;
   note: string | null;
 }
 
@@ -43,6 +46,9 @@ export function HolidayFormModal({
     initialData?.branchId ? String(initialData.branchId) : '',
   );
   const [isPaid, setIsPaid] = useState(initialData?.isPaid ?? true);
+  const [calendarType, setCalendarType] = useState<HolidayCalendarType>(
+    initialData?.calendarType ?? 'SOLAR_FIXED',
+  );
   const [note, setNote] = useState(initialData?.note ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -66,6 +72,7 @@ export function HolidayFormModal({
           nameEn: nameEn.trim() || null,
           branchId: branchId ? Number(branchId) : null,
           isPaid,
+          calendarType,
           note: note.trim() || null,
         }),
       });
@@ -183,6 +190,28 @@ export function HolidayFormModal({
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              {tr('Loại lịch (phục vụ nhân bản sang năm mới)', 'Calendar Type (for year-end rollover)')}
+            </label>
+            <select
+              disabled={isSubmitting}
+              value={calendarType}
+              onChange={(e) => setCalendarType(e.target.value as HolidayCalendarType)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            >
+              <option value="SOLAR_FIXED">
+                {tr('Dương lịch cố định (tự động +1 năm)', 'Fixed Solar (auto +1 year)')}
+              </option>
+              <option value="LUNAR_VARIABLE">
+                {tr('Âm lịch thay đổi theo năm (nhắc HR rà soát)', 'Variable Lunar (flag HR to review)')}
+              </option>
+              <option value="ONE_TIME">
+                {tr('Nghỉ đặc biệt 1 lần (không nhân bản)', 'One-time Special (do not clone)')}
+              </option>
+            </select>
           </div>
 
           <div>

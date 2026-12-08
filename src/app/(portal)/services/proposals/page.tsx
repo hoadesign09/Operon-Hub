@@ -113,7 +113,7 @@ const ERR_NETWORK_PROPOSALS = '__ERR_NETWORK_PROPOSALS__';
 export default function ProposalsPage() {
   const router = useRouter();
   const { locale, tr, ln } = useI18n();
-  const { user, hasPermission } = usePortalAuth();
+  const { user, hasPermission, selectedYear } = usePortalAuth();
   const canCreate = hasPermission('proposals.create');
   const canManage = hasPermission('proposals.manage');
   const canExport = hasPermission('proposals.export');
@@ -220,13 +220,19 @@ export default function ProposalsPage() {
     if (categoryFilter) params.set('categoryId', categoryFilter);
     if (priorityFilter) params.set('priority', priorityFilter);
     if (branchFilter) params.set('branchId', branchFilter);
+    if (selectedYear !== null) params.set('year', String(selectedYear));
+
+    const summaryUrl =
+      selectedYear !== null
+        ? `/api/v1/proposals/summary?year=${selectedYear}`
+        : '/api/v1/proposals/summary';
 
     Promise.all([
       fetch(`/api/v1/proposals?${params.toString()}`, {
         cache: 'no-store',
         signal: controller.signal,
       }),
-      fetch('/api/v1/proposals/summary', {
+      fetch(summaryUrl, {
         cache: 'no-store',
         signal: controller.signal,
       }),
@@ -268,6 +274,7 @@ export default function ProposalsPage() {
     categoryFilter,
     priorityFilter,
     branchFilter,
+    selectedYear,
     page,
     reloadTick,
   ]);
@@ -379,6 +386,7 @@ export default function ProposalsPage() {
       if (categoryFilter) params.set('categoryId', categoryFilter);
       if (priorityFilter) params.set('priority', priorityFilter);
       if (branchFilter) params.set('branchId', branchFilter);
+      if (selectedYear !== null) params.set('year', String(selectedYear));
 
       const res = await fetch(`/api/v1/proposals/export/excel?${params.toString()}`);
       if (!res.ok) {

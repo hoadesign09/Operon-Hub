@@ -12,7 +12,11 @@ export const GET = withAuth(
       parsedBranch && Number.isInteger(parsedBranch) && parsedBranch > 0
         ? parsedBranch
         : undefined;
-    const summary = await getPaymentsSummary(auth, branchId);
+    const summary = await getPaymentsSummary(
+      auth,
+      branchId,
+      request.nextUrl.searchParams.get('year'),
+    );
     return ok(summary);
   },
   { permission: 'payments.read' },

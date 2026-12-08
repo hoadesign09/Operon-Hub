@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateLeaveDays,
+  calculateLeaveYearSplits,
   computeRemainingDays,
   computeSeniorityBonusDays,
   doLeaveRangesOverlap,
@@ -80,7 +81,7 @@ describe('hrm/leave-calculator', () => {
     ).toBe(0);
   });
 
-  it('chặn ngày ngược, nghỉ vắt năm và buổi PM -> AM trong cùng ngày', () => {
+  it('chặn ngày ngược và buổi PM -> AM trong cùng ngày', () => {
     expect(() =>
       calculateLeaveDays({
         startDate: '2026-11-25',
@@ -92,21 +93,55 @@ describe('hrm/leave-calculator', () => {
 
     expect(() =>
       calculateLeaveDays({
-        startDate: '2026-12-30',
-        endDate: '2027-01-02',
-        startSession: 'FULL',
-        endSession: 'FULL',
-      }),
-    ).toThrow(/cùng một năm dương lịch/);
-
-    expect(() =>
-      calculateLeaveDays({
         startDate: '2026-11-23',
         endDate: '2026-11-23',
         startSession: 'PM',
         endSession: 'AM',
       }),
     ).toThrow(/buổi kết thúc/);
+  });
+
+  it('hỗ trợ đơn nghỉ phép vắt qua 2 năm dương lịch và tách chính xác số ngày cho từng năm (Phương án A)', () => {
+    // 2026-12-30 (T4), 2026-12-31 (T5) -> 2027-01-01 (T6 - Lễ), 2027-01-02 (T7), 2027-01-03 (CN), 2027-01-04 (T2)
+    const splits = calculateLeaveYearSplits(
+      {
+        startDate: '2026-12-30',
+        endDate: '2027-01-04',
+        startSession: 'PM',
+        endSession: 'AM',
+      },
+      { holidays: ['2027-01-01'] },
+    );
+
+    expect(splits).toHaveLength(2);
+    expect(splits[0]).toMatchObject({
+      year: 2026,
+      startDate: '2026-12-30',
+      endDate: '2026-12-31',
+      startSession: 'PM',
+      endSession: 'FULL',
+      days: 1.5,
+    });
+    expect(splits[1]).toMatchObject({
+      year: 2027,
+      startDate: '2027-01-01',
+      endDate: '2027-01-04',
+      startSession: 'FULL',
+      endSession: 'AM',
+      days: 0.5,
+    });
+
+    expect(
+      calculateLeaveDays(
+        {
+          startDate: '2026-12-30',
+          endDate: '2027-01-04',
+          startSession: 'PM',
+          endSession: 'AM',
+        },
+        { holidays: ['2027-01-01'] },
+      ),
+    ).toBe(2);
   });
 
   it('phát hiện trùng lịch chính xác kể cả biên nửa ngày AM/PM trong cùng ngày', () => {

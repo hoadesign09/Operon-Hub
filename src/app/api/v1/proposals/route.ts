@@ -16,6 +16,7 @@ export const GET = withAuth(
       branchId: sp.get('branchId'),
       departmentId: sp.get('departmentId'),
       budgetId: sp.get('budgetId'),
+      year: sp.get('year'),
       search: sp.get('search'),
       fromDate: sp.get('fromDate'),
       toDate: sp.get('toDate'),

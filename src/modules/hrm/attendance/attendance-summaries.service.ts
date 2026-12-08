@@ -13,6 +13,7 @@ import {
   canAccessBranch,
   getBranchScopeIds,
 } from '@/modules/auth/branch-scope';
+import { assertHrmFiscalYearMutable } from '@/modules/fiscal-years/fiscal-years.service';
 import {
   isEmployeeWithinScope,
   resolveEmployeeAccessScope,
@@ -508,7 +509,13 @@ export async function calculateMonthlyAttendanceSummaries(
   createdCount: number;
   updatedCount: number;
   skippedLockedCount: number;
+  warnings: string[];
 }> {
+  await assertHrmFiscalYearMutable(
+    input.year,
+    auth,
+    `bảng tổng hợp công tháng ${input.month}/${input.year}`,
+  );
   const scope = await resolveEmployeeAccessScope(auth);
   if (
     (scope.mode === 'OWN' && scope.selfEmployeeId === null) ||
@@ -524,6 +531,7 @@ export async function calculateMonthlyAttendanceSummaries(
       createdCount: 0,
       updatedCount: 0,
       skippedLockedCount: 0,
+      warnings: [],
     };
   }
 
@@ -584,6 +592,7 @@ export async function calculateMonthlyAttendanceSummaries(
       createdCount: 0,
       updatedCount: 0,
       skippedLockedCount: 0,
+      warnings: [],
     };
   }
 
@@ -906,6 +915,22 @@ export async function calculateMonthlyAttendanceSummaries(
     ipAddress,
   });
 
+  const warnings: string[] = [];
+  if (input.month === 1) {
+    const yearHolidayCountRow = await db
+      .selectFrom('holidays')
+      .select((eb) => eb.fn.count<number>('id').as('total'))
+      .where('deleted_at', 'is', null)
+      .where('holiday_date', '>=', `${input.year}-01-01`)
+      .where('holiday_date', '<=', `${input.year}-12-31`)
+      .executeTakeFirst();
+    if (Number(yearHolidayCountRow?.total ?? 0) === 0) {
+      warnings.push(
+        `Năm ${input.year} chưa có ngày lễ nào được thiết lập. Hãy vào tab Ngày lễ để nhân bản lịch lễ từ năm ${input.year - 1}.`,
+      );
+    }
+  }
+
   return {
     year: input.year,
     month: input.month,
@@ -913,6 +938,7 @@ export async function calculateMonthlyAttendanceSummaries(
     createdCount,
     updatedCount,
     skippedLockedCount,
+    warnings,
   };
 }
 
@@ -930,6 +956,8 @@ export async function updateAttendanceSummaryManual(
       'asum.id',
       'asum.employee_id',
       'asum.branch_id',
+      'asum.year',
+      'asum.month',
       'asum.standard_work_days',
       'asum.actual_work_days',
       'asum.business_trip_days',
@@ -955,6 +983,11 @@ export async function updateAttendanceSummaryManual(
   }
 
   assertBranchAccess(auth, Number(current.branch_id), 'Không tìm thấy bản ghi bảng công tháng.');
+  await assertHrmFiscalYearMutable(
+    Number(current.year),
+    auth,
+    `bảng công tháng ${Number(current.month)}/${Number(current.year)}`,
+  );
 
   const scope = await resolveEmployeeAccessScope(auth);
   const allowed = isEmployeeWithinScope(
@@ -1045,6 +1078,11 @@ export async function lockAttendanceSummaries(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<{ lockedCount: number }> {
+  await assertHrmFiscalYearMutable(
+    input.year,
+    auth,
+    `bảng công tháng ${input.month}/${input.year}`,
+  );
   const scope = await resolveEmployeeAccessScope(auth);
   const db = getDb();
 
@@ -1131,6 +1169,11 @@ export async function unlockAttendanceSummaries(
   auth: AuthContext,
   ipAddress: string | null,
 ): Promise<{ unlockedCount: number }> {
+  await assertHrmFiscalYearMutable(
+    input.year,
+    auth,
+    `bảng công tháng ${input.month}/${input.year}`,
+  );
   const scope = await resolveEmployeeAccessScope(auth);
   const db = getDb();
 

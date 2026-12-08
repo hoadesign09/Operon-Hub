@@ -15,6 +15,7 @@ export const GET = withAuth(
       status: sp.get('status'),
       readFilter: sp.get('readFilter'),
       pinnedOnly: sp.get('pinnedOnly'),
+      year: sp.get('year'),
       search: sp.get('search'),
       page: sp.get('page'),
       limit: sp.get('limit'),

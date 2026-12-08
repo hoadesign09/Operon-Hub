@@ -17,6 +17,7 @@ import {
   IconSettings,
   IconTrash,
 } from '@tabler/icons-react';
+import { AnnualPayrollSummaryTab } from '@/components/hrm/AnnualPayrollSummaryTab';
 import { PayrollPeriodFormModal } from '@/components/hrm/PayrollPeriodFormModal';
 import { PayslipDetailModal } from '@/components/hrm/PayslipDetailModal';
 import { usePortalAuth } from '@/components/portal/PortalAuthContext';
@@ -30,7 +31,7 @@ import type {
 } from '@/modules/hrm/payroll/payroll.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
-type ActiveTab = 'periods' | 'config';
+type ActiveTab = 'periods' | 'annual' | 'config';
 
 const STATUS_BADGES: Record<
   PayrollPeriodItem['status'],
@@ -49,7 +50,7 @@ export default function HrmPayrollPage() {
     trRef.current = tr;
   }, [tr]);
 
-  const { user, selectedBranchId } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear, fiscalYears } = usePortalAuth();
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth() + 1;
 
@@ -60,11 +61,31 @@ export default function HrmPayrollPage() {
     user?.isSuperAdmin || user?.permissions.includes('hrm.payroll.approve'),
   );
   const canExport = Boolean(
-    user?.isSuperAdmin || user?.permissions.includes('hrm.payroll.export'),
+    user?.isSuperAdmin ||
+      user?.permissions.includes('hrm.payroll.export') ||
+      user?.permissions.includes('hrm.payroll.annual_report'),
   );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('periods');
-  const [filterYear, setFilterYear] = useState<string>(String(currentYear));
+  const [filterYearOverride, setFilterYearOverride] = useState<{
+    base: number | null;
+    value: string;
+  } | null>(null);
+  const filterYear =
+    filterYearOverride && filterYearOverride.base === selectedYear
+      ? filterYearOverride.value
+      : selectedYear !== null
+        ? String(selectedYear)
+        : '';
+  const availableYears = Array.from(
+    new Set([
+      ...fiscalYears.map((fy) => fy.year),
+      currentYear + 1,
+      currentYear,
+      currentYear - 1,
+    ]),
+  ).sort((a, b) => b - a);
+  const annualSummaryYear = Number(filterYear) || selectedYear || currentYear;
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -466,6 +487,18 @@ export default function HrmPayrollPage() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('annual')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+              activeTab === 'annual'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <IconFileSpreadsheet size={16} />
+            <span>{tr('Tổng hợp năm & TNCN', 'Annual Summary & PIT')}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setActiveTab('config');
               setIsLoadingConfig(true);
@@ -493,13 +526,13 @@ export default function HrmPayrollPage() {
                 <select
                   value={filterYear}
                   onChange={(e) => {
-                    setFilterYear(e.target.value);
+                    setFilterYearOverride({ base: selectedYear, value: e.target.value });
                     setIsLoadingPeriods(true);
                   }}
                   className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="">{tr('Tất cả', 'All')}</option>
-                  {[currentYear + 1, currentYear, currentYear - 1].map((y) => (
+                  {availableYears.map((y) => (
                     <option key={y} value={y}>
                       {y}
                     </option>
@@ -990,8 +1023,18 @@ export default function HrmPayrollPage() {
             </div>
           )}
         </div>
+      ) : activeTab === 'annual' ? (
+        <AnnualPayrollSummaryTab
+          year={annualSummaryYear}
+          selectedBranchId={selectedBranchId}
+          canExport={canExport}
+          availableYears={availableYears}
+          onYearChange={(y) => {
+            setFilterYearOverride({ base: selectedYear, value: String(y) });
+          }}
+        />
       ) : (
-        /* Tab 2: Config BH & Tax */
+        /* Tab 3: Config BH & Tax */
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           {isLoadingConfig ? (
             <SkeletonFormFields fields={6} columns={2} showActions={canManage} />

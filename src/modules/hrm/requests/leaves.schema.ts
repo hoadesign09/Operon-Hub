@@ -39,11 +39,19 @@ export const initializeLeaveBalancesSchema = z.object({
   branchId: z.coerce.number().int().positive().nullable().optional(),
   includeCarryOver: z.boolean().default(true),
   includeSeniorityBonus: z.boolean().default(true),
+  carryOverExpiryDate: z
+    .union([z.string().trim().regex(ISO_DATE_REGEX, 'Ngày hết hạn phép tồn phải đúng định dạng YYYY-MM-DD'), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (!v ? null : v)),
 });
 
 export const updateLeaveBalanceSchema = z.object({
   entitledDays: z.coerce.number().min(0, 'Số ngày tiêu chuẩn không được âm').max(365),
   carriedOverDays: z.coerce.number().min(0, 'Số ngày kết chuyển không được âm').max(365),
+  carryOverExpiryDate: z
+    .union([z.string().trim().regex(ISO_DATE_REGEX, 'Ngày hết hạn phép tồn phải đúng định dạng YYYY-MM-DD'), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : !v ? null : v)),
   note: z.string().trim().max(255).nullable().optional(),
 });
 

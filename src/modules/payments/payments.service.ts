@@ -19,6 +19,11 @@ import {
   type SettlementDirection,
 } from '@/lib/portable/payment-calculator';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import { nextDocumentSequence } from '@/modules/fiscal-years/document-sequences.service';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -251,6 +256,7 @@ export interface ListPaymentsQuery {
   categoryId?: number;
   branchId?: number;
   budgetId?: number;
+  year?: number | string;
   fromDate?: string;
   toDate?: string;
   search?: string;
@@ -510,7 +516,8 @@ async function generateNextPaymentCode(trx: Transaction<DatabaseSchema>): Promis
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
-  const prefix = `PAY-${String(year).padStart(4, '0')}${String(month).padStart(2, '0')}-`;
+  const periodKey = `${String(year).padStart(4, '0')}${String(month).padStart(2, '0')}`;
+  const prefix = `PAY-${periodKey}-`;
 
   const lastRow = await trx
     .selectFrom('payment_requests')
@@ -520,13 +527,18 @@ async function generateNextPaymentCode(trx: Transaction<DatabaseSchema>): Promis
     .limit(1)
     .executeTakeFirst();
 
-  let nextSeq = 1;
+  let floorSeq = 0;
   if (lastRow?.code) {
     const suffix = Number(lastRow.code.slice(prefix.length));
     if (Number.isFinite(suffix) && suffix >= 1) {
-      nextSeq = suffix + 1;
+      floorSeq = suffix;
     }
   }
+  const nextSeq = await nextDocumentSequence(trx, {
+    docType: 'PAYMENT',
+    periodKey,
+    floorSeq,
+  });
   return formatPaymentCode(year, month, nextSeq);
 }
 
@@ -1154,6 +1166,40 @@ export async function listPayments(
     countQuery = countQuery.where('p.created_at', '<=', toDt);
   }
 
+  const parsedYear = parseOptionalYearParam(rawQuery.year);
+  const isActionableWorkQueue =
+    rawQuery.scope === 'pending_my_approval' ||
+    rawQuery.scope === 'ready_to_disburse' ||
+    rawQuery.scope === 'unsettled_advances' ||
+    rawQuery.scope === 'overdue';
+  if (parsedYear !== null && !isActionableWorkQueue) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    rowsQuery = rowsQuery.where((eb) =>
+      eb.or([
+        eb.and([
+          eb('p.created_at', '>=', bounds.startUtc),
+          eb('p.created_at', '<=', bounds.endUtc),
+        ]),
+        eb('bud.fiscal_year', '=', parsedYear),
+      ]),
+    );
+    countQuery = countQuery.where((eb) =>
+      eb.or([
+        eb.and([
+          eb('p.created_at', '>=', bounds.startUtc),
+          eb('p.created_at', '<=', bounds.endUtc),
+        ]),
+        eb.exists(
+          eb
+            .selectFrom('payment_budgets as pb_yr')
+            .select(['pb_yr.id'])
+            .whereRef('pb_yr.id', '=', 'p.budget_id')
+            .where('pb_yr.fiscal_year', '=', parsedYear),
+        ),
+      ]),
+    );
+  }
+
   if (keyword) {
     const like = `%${keyword}%`;
     rowsQuery = rowsQuery.where((eb) =>
@@ -1343,6 +1389,7 @@ export async function listPayments(
 export async function getPaymentsSummary(
   auth: AuthContext,
   branchId?: number,
+  year?: number | string | null,
 ): Promise<PaymentSummaryView> {
   const empCtx =
     auth.dataScope === 'DEPARTMENT' && !isFinanceManager(auth)
@@ -1359,6 +1406,19 @@ export async function getPaymentsSummary(
   let query = buildScopedPaymentsBaseQuery(auth, empCtx?.departmentId ?? null, actionableApprovalIds);
   if (branchId) {
     query = query.where('p.branch_id', '=', branchId);
+  }
+  const parsedYear = parseOptionalYearParam(year);
+  if (parsedYear !== null) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    query = query.where((eb) =>
+      eb.or([
+        eb.and([
+          eb('p.created_at', '>=', bounds.startUtc),
+          eb('p.created_at', '<=', bounds.endUtc),
+        ]),
+        eb('bud.fiscal_year', '=', parsedYear),
+      ]),
+    );
   }
 
   const rows = await query

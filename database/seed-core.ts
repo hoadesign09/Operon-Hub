@@ -68,6 +68,8 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'core', code: 'core.audit_logs.export', name: 'Xuất báo cáo nhật ký và phiên bản', nameEn: 'Export audit logs and version history' },
   { moduleCode: 'core', code: 'core.settings.read', name: 'Xem cấu hình hệ thống', nameEn: 'View system settings' },
   { moduleCode: 'core', code: 'core.settings.update', name: 'Cập nhật cấu hình hệ thống', nameEn: 'Update system settings' },
+  { moduleCode: 'core', code: 'core.fiscal_years.read', name: 'Xem danh mục năm làm việc và trạng thái chốt năm', nameEn: 'View fiscal years and closing status' },
+  { moduleCode: 'core', code: 'core.fiscal_years.manage', name: 'Quản trị năm làm việc, chuyển năm và khóa/mở khóa sổ năm', nameEn: 'Manage fiscal years, rollover and year locking' },
   { moduleCode: 'core', code: 'core.approvals.read', name: 'Xem hộp thư phê duyệt & luồng duyệt', nameEn: 'View approval inbox & workflows' },
   { moduleCode: 'core', code: 'core.approvals.act', name: 'Phê duyệt hoặc từ chối đơn yêu cầu', nameEn: 'Approve or reject requests' },
   { moduleCode: 'core', code: 'core.approvals.workflow_manage', name: 'Cấu hình quy trình duyệt đa cấp', nameEn: 'Configure multi-step approval workflows' },
@@ -95,6 +97,7 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'hrm', code: 'hrm.payroll.manage', name: 'Tạo kỳ lương, chạy tính lương, chỉnh thưởng/khấu trừ & cấu hình lương', nameEn: 'Run payroll, adjust bonuses/deductions & config' },
   { moduleCode: 'hrm', code: 'hrm.payroll.approve', name: 'Phê duyệt, mở lại & xác nhận chi trả kỳ lương', nameEn: 'Approve, reopen & confirm payroll payout' },
   { moduleCode: 'hrm', code: 'hrm.payroll.export', name: 'Xuất bảng lương tổng Excel & phiếu lương PDF', nameEn: 'Export payroll Excel & payslip PDF' },
+  { moduleCode: 'hrm', code: 'hrm.payroll.annual_report', name: 'Xem & xuất báo cáo tổng hợp thu nhập và thuế TNCN cả năm', nameEn: 'View & export annual payroll & PIT summary' },
   { moduleCode: 'hrm', code: 'hrm.assets.read', name: 'Xem kho tài sản & lịch sử cấp phát theo Data Scope', nameEn: 'View asset inventory & assignment history' },
   { moduleCode: 'hrm', code: 'hrm.assets.manage', name: 'Quản trị danh mục tài sản, cấp phát, thu hồi & bảo trì', nameEn: 'Manage assets, handovers, returns & maintenance' },
   { moduleCode: 'hrm', code: 'hrm.assets.export', name: 'Xuất danh sách tài sản Excel & biên bản bàn giao PDF', nameEn: 'Export asset Excel & handover PDF' },
@@ -135,6 +138,7 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'payments', code: 'payments.export', name: 'Xuất bảng kê thanh toán Excel và phiếu đề nghị thanh toán PDF', nameEn: 'Export payment ledger to Excel and vouchers to PDF' },
   { moduleCode: 'payments', code: 'payments.budgets.read', name: 'Xem danh sách quỹ ngân sách, số dư khả dụng và sổ cái biến động', nameEn: 'View budget funds, available balances & budget ledger' },
   { moduleCode: 'payments', code: 'payments.budgets.manage', name: 'Tạo, chỉnh sửa, điều chỉnh hạn mức, điều chuyển và đóng mở quỹ ngân sách', nameEn: 'Create, edit, adjust, transfer & freeze/close budget funds' },
+  { moduleCode: 'payments', code: 'payments.budgets.rollover', name: 'Nhân bản và kết chuyển quỹ ngân sách sang năm tài chính mới', nameEn: 'Rollover and clone budget funds to next fiscal year' },
   { moduleCode: 'car_booking', code: 'car_booking.read', name: 'Xem lịch điều xe, danh sách đội xe và phiếu đặt xe trong phạm vi', nameEn: 'View fleet schedule, vehicles & car bookings within scope' },
   { moduleCode: 'car_booking', code: 'car_booking.create', name: 'Tạo, sửa nháp, gửi duyệt, hủy và đánh giá phiếu đặt xe cá nhân', nameEn: 'Create, edit draft, submit, cancel & rate own car bookings' },
   { moduleCode: 'car_booking', code: 'car_booking.dispatch', name: 'Điều phối gán/đổi xe & tài xế, xác nhận xuất phát và chốt công-tơ-mét hoàn thành', nameEn: 'Dispatch vehicles & drivers, start trips and record trip completion' },
@@ -146,6 +150,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
   SUPER_ADMIN: BASELINE_PERMISSIONS.map((p) => p.code),
   EXECUTIVE: [
     'core.branches.read',
+    'core.fiscal_years.read',
+    'core.fiscal_years.manage',
     'core.users.read',
     'core.roles.read',
     'core.audit_logs.read',
@@ -163,6 +169,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'hrm.payroll.read',
     'hrm.payroll.approve',
     'hrm.payroll.export',
+    'hrm.payroll.annual_report',
     'hrm.assets.read',
     'hrm.rooms.read',
     'hrm.rooms.book',
@@ -181,6 +188,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'payments.budgets.rollover',
     'car_booking.read',
     'car_booking.create',
     'car_booking.export',
@@ -212,6 +220,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'hrm.attendance.lock',
     'hrm.attendance.export',
     'hrm.payroll.read',
+    'hrm.payroll.annual_report',
     'hrm.assets.read',
     'hrm.rooms.read',
     'hrm.rooms.book',
@@ -290,6 +299,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'hrm.payroll.manage',
     'hrm.payroll.approve',
     'hrm.payroll.export',
+    'hrm.payroll.annual_report',
     'hrm.assets.read',
     'hrm.rooms.read',
     'hrm.rooms.book',
@@ -307,6 +317,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'payments.budgets.rollover',
     'car_booking.read',
     'car_booking.create',
   ],
@@ -477,6 +488,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'payments.export',
     'payments.budgets.read',
     'payments.budgets.manage',
+    'payments.budgets.rollover',
     'car_booking.read',
     'car_booking.create',
     'car_booking.export',
@@ -530,6 +542,16 @@ async function seedRolesAndPermissions(conn: Connection): Promise<Map<string, nu
       await conn.execute(
         'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
         [roleId, permId],
+      );
+    }
+  }
+
+  const fiscalReadPermId = permMap.get('core.fiscal_years.read');
+  if (fiscalReadPermId) {
+    for (const roleId of roleMap.values()) {
+      await conn.execute(
+        'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
+        [roleId, fiscalReadPermId],
       );
     }
   }
@@ -3582,6 +3604,25 @@ async function seedDefaultCarBookingModule(
   }
 }
 
+async function seedDefaultFiscalYears(conn: Connection): Promise<void> {
+  const currentYear = new Date().getFullYear();
+  await conn.execute(
+    `INSERT IGNORE INTO fiscal_years (
+       year, code, name, name_en, start_date, end_date, status, is_default, note
+     )
+     VALUES (?, ?, ?, ?, ?, ?, 'OPEN', 1, ?)`,
+    [
+      currentYear,
+      `FY${currentYear}`,
+      `Năm làm việc ${currentYear}`,
+      `Fiscal Year ${currentYear}`,
+      `${currentYear}-01-01`,
+      `${currentYear}-12-31`,
+      'Khởi tạo mặc định theo năm dương lịch',
+    ],
+  );
+}
+
 export async function runCoreSeed(): Promise<void> {
   assertLocalDevEnvironment(process.env);
   const env = parseServerEnv(process.env);
@@ -3597,6 +3638,7 @@ export async function runCoreSeed(): Promise<void> {
 
   try {
     await seedDefaultBranch(conn);
+    await seedDefaultFiscalYears(conn);
     const roleMap = await seedRolesAndPermissions(conn);
     const superAdminRoleId = roleMap.get('SUPER_ADMIN');
     if (!superAdminRoleId) {

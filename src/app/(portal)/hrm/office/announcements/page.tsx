@@ -55,7 +55,7 @@ export default function AnnouncementsPage() {
     trRef.current = tr;
   }, [tr]);
 
-  const { user, selectedBranchId, hasPermission } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear, hasPermission } = usePortalAuth();
   const canManage = hasPermission('hrm.announcements.manage');
 
   const [items, setItems] = useState<AnnouncementItem[]>([]);
@@ -116,6 +116,9 @@ export default function AnnouncementsPage() {
         if (debouncedSearch) {
           sp.set('search', debouncedSearch);
         }
+        if (selectedYear !== null) {
+          sp.set('year', String(selectedYear));
+        }
 
         const res = await fetch(`/api/v1/hrm/admin-ops/announcements?${sp.toString()}`, {
           signal: controller.signal,
@@ -156,7 +159,7 @@ export default function AnnouncementsPage() {
     })();
 
     return () => controller.abort();
-  }, [canManage, categoryFilter, debouncedSearch, readFilter, reloadTick, selectedBranchId, statusFilter]);
+  }, [canManage, categoryFilter, debouncedSearch, readFilter, reloadTick, selectedBranchId, selectedYear, statusFilter]);
 
   async function handlePublish(item: AnnouncementItem) {
     setActionBusyId(item.id);

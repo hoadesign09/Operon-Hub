@@ -85,6 +85,7 @@ function renderNavItemIcon(href: string) {
   if (href.includes('approvals')) return <IconChecklist size={15} />;
   if (href.includes('workflows')) return <IconGitBranch size={15} />;
   if (href.includes('branches')) return <IconBuilding size={15} />;
+  if (href.includes('fiscal-years')) return <IconCalendarStats size={15} />;
   if (href.includes('users-roles')) return <IconUsers size={15} />;
   return <IconShieldLock size={15} />;
 }
@@ -115,6 +116,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const {
     user,
     modules,
+    fiscalYears,
+    selectedYear,
+    setSelectedYear,
+    activeFiscalYear,
     isLoading,
     error,
     selectedBranchId,
@@ -331,6 +336,43 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+            <label className="flex min-w-0 items-center gap-1 text-xs text-slate-600">
+              <select
+                value={selectedYear === null ? 'ALL' : String(selectedYear)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedYear(val === 'ALL' ? null : Number(val));
+                }}
+                aria-label={t('common.workingYearLabel')}
+                className="h-8 max-w-[104px] truncate rounded border border-[#BFC8D4] bg-white px-1.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-[#1D4E89] sm:max-w-[140px] sm:px-2"
+              >
+                <option value="ALL">{t('common.allYears')}</option>
+                {fiscalYears.map((fy) => (
+                  <option key={fy.year} value={String(fy.year)}>
+                    {t('common.fiscalYearShort', { year: fy.year })}
+                  </option>
+                ))}
+                {selectedYear !== null && !fiscalYears.some((fy) => fy.year === selectedYear) && (
+                  <option value={String(selectedYear)}>
+                    {t('common.fiscalYearShort', { year: selectedYear })}
+                  </option>
+                )}
+              </select>
+              {activeFiscalYear && activeFiscalYear.status !== 'OPEN' && (
+                <span
+                  className={`hidden rounded px-1.5 py-0.5 text-[10px] font-bold uppercase sm:inline-block ${
+                    activeFiscalYear.status === 'LOCKED'
+                      ? 'border border-slate-300 bg-slate-100 text-slate-700'
+                      : 'border border-amber-300 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  {activeFiscalYear.status === 'LOCKED'
+                    ? t('common.fiscalStatusLocked')
+                    : t('common.fiscalStatusSoftClosed')}
+                </span>
+              )}
+            </label>
+
             <label className="flex min-w-0 items-center text-xs text-slate-600">
               <select
                 value={selectedBranchId ?? ''}

@@ -113,8 +113,30 @@ export const changeBudgetStatusSchema = z.object({
   reason: z.string().trim().max(500).nullable().optional(),
 });
 
+export const BUDGET_ROLLOVER_ALLOCATION_MODES = [
+  'SAME_ALLOCATION',
+  'CARRY_OVER_ONLY',
+  'ALLOCATION_PLUS_CARRY_OVER',
+] as const;
+
+export const rolloverBudgetsSchema = z
+  .object({
+    sourceYear: z.coerce.number().int().min(2020).max(2100),
+    targetYear: z.coerce.number().int().min(2020).max(2100),
+    branchId: z.coerce.number().int().positive().nullable().optional(),
+    budgetIds: z.array(z.coerce.number().int().positive()).max(100).optional(),
+    allocationMode: z.enum(BUDGET_ROLLOVER_ALLOCATION_MODES).default('SAME_ALLOCATION'),
+    carryOverRemaining: z.boolean().default(false),
+    closeSourceBudgets: z.boolean().default(false),
+  })
+  .refine((data) => data.targetYear !== data.sourceYear, {
+    message: 'Năm đích phải khác năm nguồn.',
+    path: ['targetYear'],
+  });
+
 export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
 export type UpdateBudgetInput = z.infer<typeof updateBudgetSchema>;
 export type AdjustBudgetInput = z.infer<typeof adjustBudgetSchema>;
 export type TransferBudgetInput = z.infer<typeof transferBudgetSchema>;
 export type ChangeBudgetStatusInput = z.infer<typeof changeBudgetStatusSchema>;
+export type RolloverBudgetsInput = z.infer<typeof rolloverBudgetsSchema>;

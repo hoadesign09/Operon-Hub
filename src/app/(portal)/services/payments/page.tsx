@@ -59,7 +59,7 @@ const SCOPE_TABS: ReadonlyArray<{ key: PaymentScope; vi: string; en: string }> =
 
 export default function PaymentsListPage() {
   const { locale, tr, ln } = useI18n();
-  const { hasPermission, selectedBranchId } = usePortalAuth();
+  const { hasPermission, selectedBranchId, selectedYear } = usePortalAuth();
   const canCreate = hasPermission('payments.create');
   const canManage = hasPermission('payments.manage');
   const canExport = hasPermission('payments.export');
@@ -166,11 +166,13 @@ export default function PaymentsListPage() {
     if (budgetIdFilter) params.set('budgetId', budgetIdFilter);
     if (fromDate) params.set('fromDate', fromDate);
     if (toDate) params.set('toDate', toDate);
+    if (selectedYear !== null) params.set('year', String(selectedYear));
     if (debouncedSearch) params.set('search', debouncedSearch);
     if (selectedBranchId) params.set('branchId', String(selectedBranchId));
 
     const sumParams = new URLSearchParams();
     if (selectedBranchId) sumParams.set('branchId', String(selectedBranchId));
+    if (selectedYear !== null) sumParams.set('year', String(selectedYear));
     const sumQuery = sumParams.toString();
     const summaryUrl = sumQuery
       ? `/api/v1/payments/summary?${sumQuery}`
@@ -227,6 +229,7 @@ export default function PaymentsListPage() {
     toDate,
     debouncedSearch,
     selectedBranchId,
+    selectedYear,
     page,
     reloadTick,
     tr,
@@ -266,6 +269,7 @@ export default function PaymentsListPage() {
       if (categoryId) params.set('categoryId', categoryId);
       if (fromDate) params.set('fromDate', fromDate);
       if (toDate) params.set('toDate', toDate);
+      if (selectedYear !== null) params.set('year', String(selectedYear));
       if (debouncedSearch) params.set('search', debouncedSearch);
       if (selectedBranchId) params.set('branchId', String(selectedBranchId));
 

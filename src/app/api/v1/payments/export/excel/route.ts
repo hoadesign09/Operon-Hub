@@ -21,6 +21,7 @@ export const GET = withAuth(
       categoryId: toPositiveInt(sp.get('categoryId')),
       branchId: toPositiveInt(sp.get('branchId')),
       budgetId: toPositiveInt(sp.get('budgetId')),
+      year: sp.get('year') ?? undefined,
       fromDate: sp.get('fromDate') ?? undefined,
       toDate: sp.get('toDate') ?? undefined,
       search: sp.get('search') ?? undefined,

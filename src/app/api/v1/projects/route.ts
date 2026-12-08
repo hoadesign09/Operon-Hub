@@ -18,6 +18,7 @@ export const GET = withAuth(
       methodology: sp.get('methodology'),
       onlyMine: sp.get('onlyMine'),
       includeArchived: sp.get('includeArchived'),
+      year: sp.get('year'),
     });
     return ok({ items: result.items, summary: result.summary }, result.meta);
   },

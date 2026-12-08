@@ -8,6 +8,10 @@ import {
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
+import {
+  assertHrmFiscalYearMutable,
+  recordRolloverLog,
+} from '@/modules/fiscal-years/fiscal-years.service';
 import { resolveHrmRequestAccessScope } from '@/modules/hrm/employees/employees.scope';
 import {
   computeRemainingDays,
@@ -38,10 +42,16 @@ export interface LeaveBalanceItem {
   year: number;
   entitledDays: number;
   carriedOverDays: number;
+  carryOverExpiryDate: string | null;
   usedDays: number;
   pendingDays: number;
   remainingDays: number;
   note: string | null;
+}
+
+function toIsoDateOrNull(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  return val instanceof Date ? dayjs(val).format('YYYY-MM-DD') : String(val).slice(0, 10);
 }
 
 export async function listLeaveBalances(
@@ -197,6 +207,7 @@ export async function listLeaveBalances(
         'lb.year',
         'lb.entitled_days',
         'lb.carried_over_days',
+        'lb.carry_over_expiry_date',
         'lb.used_days',
         'lb.pending_days',
         'lb.note',
@@ -233,6 +244,7 @@ export async function listLeaveBalances(
       year: Number(row.year),
       entitledDays,
       carriedOverDays,
+      carryOverExpiryDate: toIsoDateOrNull(row.carry_over_expiry_date),
       usedDays,
       pendingDays,
       remainingDays: computeRemainingDays({
@@ -257,6 +269,7 @@ export async function initializeLeaveBalancesForYear(
   actor: AuthContext,
   ipAddress: string | null,
 ): Promise<{ year: number; createdCount: number; skippedCount: number }> {
+  await assertHrmFiscalYearMutable(input.year, actor, `quỹ phép năm ${input.year}`);
   const db = getDb();
 
   const leaveTypes = await db
@@ -354,6 +367,7 @@ export async function initializeLeaveBalancesForYear(
     year: number;
     entitled_days: number;
     carried_over_days: number;
+    carry_over_expiry_date: string | null;
     used_days: number;
     pending_days: number;
     note: string;
@@ -395,6 +409,7 @@ export async function initializeLeaveBalancesForYear(
         year: input.year,
         entitled_days: entitledDays,
         carried_over_days: carriedOverDays,
+        carry_over_expiry_date: carriedOverDays > 0 ? (input.carryOverExpiryDate ?? null) : null,
         used_days: 0,
         pending_days: 0,
         note:
@@ -412,6 +427,22 @@ export async function initializeLeaveBalancesForYear(
       await trx.insertInto('leave_balances').values(rowsToInsert).execute();
     });
   }
+
+  await recordRolloverLog({
+    sourceYear: input.year - 1,
+    targetYear: input.year,
+    moduleCode: 'leave_balances',
+    branchId: input.branchId ?? null,
+    status: 'COMPLETED',
+    summary: {
+      createdCount: rowsToInsert.length,
+      skippedCount,
+      includeCarryOver: input.includeCarryOver,
+      includeSeniorityBonus: input.includeSeniorityBonus,
+      carryOverExpiryDate: input.carryOverExpiryDate ?? null,
+    },
+    actorUserId: actor.userId,
+  });
 
   await recordAuditLog({
     userId: actor.userId,
@@ -468,6 +499,7 @@ export async function updateLeaveBalance(
       'lb.year',
       'lb.entitled_days',
       'lb.carried_over_days',
+      'lb.carry_over_expiry_date',
       'lb.used_days',
       'lb.pending_days',
       'lb.note',
@@ -481,6 +513,7 @@ export async function updateLeaveBalance(
   }
 
   assertBranchAccess(actor, Number(existing.branch_id), 'Không tìm thấy bản ghi quỹ phép năm.');
+  await assertHrmFiscalYearMutable(Number(existing.year), actor, `quỹ phép năm ${Number(existing.year)}`);
 
   const usedDays = Number(existing.used_days);
   const pendingDays = Number(existing.pending_days);
@@ -496,12 +529,17 @@ export async function updateLeaveBalance(
   }
 
   const nextNote = input.note !== undefined ? input.note?.trim() || null : existing.note;
+  const nextCarryOverExpiry =
+    input.carryOverExpiryDate !== undefined
+      ? input.carryOverExpiryDate
+      : toIsoDateOrNull(existing.carry_over_expiry_date);
 
   await db
     .updateTable('leave_balances')
     .set({
       entitled_days: nextEntitled,
       carried_over_days: nextCarried,
+      carry_over_expiry_date: nextCarryOverExpiry,
       note: nextNote,
       updated_by: actor.userId,
     })
@@ -545,6 +583,7 @@ export async function updateLeaveBalance(
     year: Number(existing.year),
     entitledDays: nextEntitled,
     carriedOverDays: nextCarried,
+    carryOverExpiryDate: nextCarryOverExpiry,
     usedDays,
     pendingDays,
     remainingDays: computeRemainingDays({

@@ -44,9 +44,27 @@ export interface ClientAuthUser {
   branches: ClientBranch[];
 }
 
+export interface ClientFiscalYear {
+  id: number;
+  year: number;
+  code: string;
+  name: string;
+  nameEn?: string | null;
+  startDate: string;
+  endDate: string;
+  status: 'OPEN' | 'SOFT_CLOSED' | 'LOCKED';
+  isDefault: boolean;
+}
+
 interface PortalAuthContextValue {
   user: ClientAuthUser | null;
   modules: PortalModuleDefinition[];
+  fiscalYears: ClientFiscalYear[];
+  defaultFiscalYear: number;
+  selectedYear: number | null;
+  setSelectedYear: (year: number | null) => void;
+  activeFiscalYear: ClientFiscalYear | null;
+  refreshFiscalYears: () => Promise<void>;
   isLoading: boolean;
   error: string | null;
   selectedBranchId: number | null;
@@ -63,14 +81,42 @@ interface MeApiResponse {
   data?: {
     user?: ClientAuthUser;
     modules?: PortalModuleDefinition[];
+    fiscalYears?: ClientFiscalYear[];
+    defaultFiscalYear?: number;
   };
   error?: { message?: string };
+}
+
+const WORKING_YEAR_STORAGE_KEY = 'operon.workingYear';
+
+function readStoredWorkingYear(fallbackYear: number): number | null {
+  if (typeof window === 'undefined') {
+    return fallbackYear;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(WORKING_YEAR_STORAGE_KEY);
+    if (raw === null) {
+      return fallbackYear;
+    }
+    if (raw === 'ALL') {
+      return null;
+    }
+    const parsed = Number(raw);
+    if (Number.isInteger(parsed) && parsed >= 2020 && parsed <= 2100) {
+      return parsed;
+    }
+    return fallbackYear;
+  } catch {
+    return fallbackYear;
+  }
 }
 
 async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
   status: 'ok' | 'unauthenticated' | 'error';
   user: ClientAuthUser | null;
   modules: PortalModuleDefinition[];
+  fiscalYears: ClientFiscalYear[];
+  defaultFiscalYear: number | null;
   error: string | null;
 }> {
   let response = await fetch('/api/v1/auth/me', {
@@ -86,7 +132,14 @@ async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
       signal,
     });
     if (!refreshRes.ok) {
-      return { status: 'unauthenticated', user: null, modules: [], error: null };
+      return {
+        status: 'unauthenticated',
+        user: null,
+        modules: [],
+        fiscalYears: [],
+        defaultFiscalYear: null,
+        error: null,
+      };
     }
     response = await fetch('/api/v1/auth/me', {
       method: 'GET',
@@ -96,7 +149,14 @@ async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
   }
 
   if (response.status === 401) {
-    return { status: 'unauthenticated', user: null, modules: [], error: null };
+    return {
+      status: 'unauthenticated',
+      user: null,
+      modules: [],
+      fiscalYears: [],
+      defaultFiscalYear: null,
+      error: null,
+    };
   }
 
   const json = (await response.json().catch(() => null)) as MeApiResponse | null;
@@ -105,6 +165,8 @@ async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
       status: 'error',
       user: null,
       modules: [],
+      fiscalYears: [],
+      defaultFiscalYear: null,
       error: json?.error?.message ?? '__SESSION_LOAD_ERROR__',
     };
   }
@@ -113,6 +175,8 @@ async function fetchMeWithRefresh(signal: AbortSignal): Promise<{
     status: 'ok',
     user: json.data.user,
     modules: json.data.modules ?? [],
+    fiscalYears: json.data.fiscalYears ?? [],
+    defaultFiscalYear: json.data.defaultFiscalYear ?? null,
     error: null,
   };
 }
@@ -121,18 +185,28 @@ export interface PortalAuthProviderProps {
   children: ReactNode;
   initialUser?: ClientAuthUser | null;
   initialModules?: PortalModuleDefinition[];
+  initialFiscalYears?: ClientFiscalYear[];
+  initialDefaultFiscalYear?: number | null;
 }
 
 export function PortalAuthProvider({
   children,
   initialUser = null,
   initialModules = [],
+  initialFiscalYears = [],
+  initialDefaultFiscalYear = null,
 }: PortalAuthProviderProps) {
   const router = useRouter();
   const hasInitialSession = initialUser !== null;
+  const fallbackYear = initialDefaultFiscalYear ?? new Date().getFullYear();
   const [user, setUser] = useState<ClientAuthUser | null>(initialUser);
   const [modules, setModules] = useState<PortalModuleDefinition[]>(
     hasInitialSession ? initialModules : [],
+  );
+  const [fiscalYears, setFiscalYears] = useState<ClientFiscalYear[]>(initialFiscalYears);
+  const [defaultFiscalYear, setDefaultFiscalYear] = useState<number>(fallbackYear);
+  const [selectedYear, setSelectedYearState] = useState<number | null>(() =>
+    readStoredWorkingYear(fallbackYear),
   );
   const [isLoading, setIsLoading] = useState<boolean>(!hasInitialSession);
   const [error, setError] = useState<string | null>(null);
@@ -143,23 +217,64 @@ export function PortalAuthProvider({
     return null;
   });
 
+  const setSelectedYear = useCallback((year: number | null) => {
+    setSelectedYearState(year);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(
+          WORKING_YEAR_STORAGE_KEY,
+          year === null ? 'ALL' : String(year),
+        );
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
+    }
+  }, []);
+
+  const refreshFiscalYears = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/core/fiscal-years', { cache: 'no-store' });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        data?: { items?: ClientFiscalYear[]; defaultYear?: number };
+      } | null;
+      if (res.ok && json?.success && json.data?.items) {
+        setFiscalYears(json.data.items);
+        if (typeof json.data.defaultYear === 'number') {
+          setDefaultFiscalYear(json.data.defaultYear);
+        }
+      }
+    } catch {
+      // Keep current cached fiscal years on transient network errors
+    }
+  }, []);
+
   const applySessionResult = useCallback(
     (result: {
       status: 'ok' | 'unauthenticated' | 'error';
       user: ClientAuthUser | null;
       modules: PortalModuleDefinition[];
+      fiscalYears: ClientFiscalYear[];
+      defaultFiscalYear: number | null;
       error: string | null;
     }) => {
       if (result.status === 'unauthenticated') {
         invalidateReferenceCache();
         setUser(null);
         setModules([]);
+        setFiscalYears([]);
         setIsLoading(false);
         router.replace('/login');
         return;
       }
       setUser(result.user);
       setModules(result.modules);
+      if (result.fiscalYears.length > 0) {
+        setFiscalYears(result.fiscalYears);
+      }
+      if (typeof result.defaultFiscalYear === 'number') {
+        setDefaultFiscalYear(result.defaultFiscalYear);
+      }
       setError(result.error);
       if (result.user && !result.user.hasAllBranches && result.user.branches.length > 0) {
         setSelectedBranchId((prev) => prev ?? result.user?.branches[0]?.id ?? null);
@@ -230,10 +345,23 @@ export function PortalAuthProvider({
     [user],
   );
 
+  const activeFiscalYear = useMemo<ClientFiscalYear | null>(() => {
+    if (selectedYear === null) {
+      return null;
+    }
+    return fiscalYears.find((fy) => fy.year === selectedYear) ?? null;
+  }, [fiscalYears, selectedYear]);
+
   const value = useMemo<PortalAuthContextValue>(
     () => ({
       user,
       modules,
+      fiscalYears,
+      defaultFiscalYear,
+      selectedYear,
+      setSelectedYear,
+      activeFiscalYear,
+      refreshFiscalYears,
       isLoading,
       error,
       selectedBranchId,
@@ -245,6 +373,12 @@ export function PortalAuthProvider({
     [
       user,
       modules,
+      fiscalYears,
+      defaultFiscalYear,
+      selectedYear,
+      setSelectedYear,
+      activeFiscalYear,
+      refreshFiscalYears,
       isLoading,
       error,
       selectedBranchId,

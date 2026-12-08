@@ -3860,6 +3860,228 @@
       "status": "PASS",
       "last_task_id": "TASK-20261203-RBAC-RETEST",
       "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-FY-001",
+      "module": "core",
+      "feature": "Portable Fiscal Year Utils (Calendar bounds, cross-year split, overlap, leap-year shift, lock guard)",
+      "spec_ref": "TASK-20261208-MY01 [FR-01]",
+      "target_files": [
+        "src/lib/portable/fiscal-year-utils.ts",
+        "tests/unit/fiscal-year-utils.test.ts"
+      ],
+      "type": "unit",
+      "preconditions": "None (pure portable module)",
+      "steps": "Run vitest tests/unit/fiscal-year-utils.test.ts covering bounds, optional year parse, cross-year split 2026-12-30..2027-01-03, overlap, leap year 2028-02-29 -> 2029-02-28, and OPEN/SOFT_CLOSED/LOCKED guards",
+      "expected_result": "All 6 unit tests pass with deterministic output",
+      "actual_result": "6/6 unit tests PASS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261208-MY01",
+      "last_tested_at": "2026-12-08"
+    },
+    {
+      "tc_id": "TC-FY-002",
+      "module": "core",
+      "feature": "Fiscal Years & Document Sequences Migration + Core Seed",
+      "spec_ref": "TASK-20261208-MY01 [DB-01] [API-01..05]",
+      "target_files": [
+        "database/migrations/20261208_000029_init_fiscal_years_and_sequences.sql",
+        "src/modules/fiscal-years/fiscal-years.service.ts",
+        "src/modules/fiscal-years/document-sequences.service.ts"
+      ],
+      "type": "integration",
+      "preconditions": "Local MySQL dev environment",
+      "steps": "Run npm run db:migrate && npm run db:seed:core and verify fiscal_years, fiscal_year_rollover_logs, document_sequences tables and permissions",
+      "expected_result": "Migration UP OK, default calendar year FY2026 seeded as OPEN & is_default=1, permissions core.fiscal_years.read & manage seeded",
+      "actual_result": "[UP OK] 20261208_000029_init_fiscal_years_and_sequences.sql & [SEED CORE OK]",
+      "status": "PASS",
+      "last_task_id": "TASK-20261208-MY01",
+      "last_tested_at": "2026-12-08"
+    },
+    {
+      "tc_id": "TC-FY-003",
+      "module": "core",
+      "feature": "Topbar Global Working Year Selector & /settings/fiscal-years Bilingual UI",
+      "spec_ref": "TASK-20261208-MY01 [UI-01] [UI-02]",
+      "target_files": [
+        "src/layouts/PortalShell.tsx",
+        "src/components/portal/PortalAuthContext.tsx",
+        "src/app/(portal)/settings/fiscal-years/page.tsx"
+      ],
+      "type": "ui",
+      "preconditions": "App builds cleanly and i18n AST audit runs across all UI files",
+      "steps": "Run typecheck, eslint, i18n.test.ts, portal-shell-navigation.test.ts, loading-ui-consistency.test.ts, and next build",
+      "expected_result": "0 TypeScript errors, 0 ESLint errors, 0 untranslated Vietnamese strings in EN mode, 61/61 Next.js build pages PASS",
+      "actual_result": "typecheck PASS, eslint PASS, i18n AST audit PASS, next build 61/61 PASS",
+      "status": "PASS",
+      "last_task_id": "TASK-20261208-MY01",
+      "last_tested_at": "2026-12-08"
+    },
+    {
+      "id": "TC-FY-004",
+      "module": "hrm",
+      "title": "Đơn nghỉ phép vắt năm (31/12 -> 02/01) tự tách ngày và trừ/hoàn đồng thời 2 năm",
+      "spec_ref": "FR-MY02-01",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/hrm/requests/leave-calculator.ts",
+        "src/modules/hrm/requests/leave-requests.service.ts",
+        "src/modules/hrm/requests/leave-approval-hook.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-005",
+      "module": "hrm",
+      "title": "Nhân bản ngày lễ sang năm mới (SOLAR_FIXED + cảnh báo LUNAR_VARIABLE & tháng 1)",
+      "spec_ref": "FR-MY02-02",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/hrm/attendance/holidays.service.ts",
+        "src/modules/hrm/attendance/attendance-summaries.service.ts",
+        "src/app/api/v1/hrm/attendance/holidays/rollover/route.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-006",
+      "module": "hrm",
+      "title": "Khóa năm HRM (LOCKED/SOFT_CLOSED) & Báo cáo Tổng hợp Thu nhập + Thuế TNCN năm + Excel",
+      "spec_ref": "FR-MY02-03, FR-MY02-04",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/hrm/payroll/payroll.service.ts",
+        "src/app/api/v1/hrm/payroll/annual-summary/route.ts",
+        "src/app/api/v1/hrm/payroll/annual-summary/export/route.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-007",
+      "module": "payments",
+      "title": "Budget Rollover sang năm mới (nhân bản + tùy chọn kết chuyển số dư & đóng/mở gói cũ) + dùng tiếp quỹ ACTIVE năm trước",
+      "spec_ref": "FR-MY03-01, FR-MY03-02",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/payments/budgets.service.ts",
+        "src/modules/payments/budgets.schema.ts",
+        "src/app/api/v1/payments/budgets/rollover/route.ts",
+        "src/components/payments/BudgetRolloverModal.tsx"
+      ]
+    },
+    {
+      "id": "TC-FY-008",
+      "module": "proposals",
+      "title": "Lọc theo năm (optional) cho Payments & Proposals (list, summary, export) và đồng bộ Global selectedYear",
+      "spec_ref": "FR-MY03-03, FR-MY03-04",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/payments/payments.service.ts",
+        "src/modules/proposals/proposals.service.ts",
+        "src/app/(portal)/services/payments/page.tsx",
+        "src/app/(portal)/services/proposals/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-FY-009",
+      "module": "projects",
+      "title": "Projects & HRM Contracts lọc theo năm dùng quy tắc overlap (không ẩn dự án/HĐ vắt năm)",
+      "spec_ref": "FR-MY04-01, FR-MY04-04",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/projects/projects.service.ts",
+        "src/modules/projects/reports.service.ts",
+        "src/modules/hrm/contracts/contracts.service.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-010",
+      "module": "it-requests",
+      "title": "IT Requests, Car Booking, Meeting Rooms & Announcements hỗ trợ lọc year (giữ nguyên hàng đợi xử lý & thông báo ghim xuyên năm)",
+      "spec_ref": "FR-MY04-02, FR-MY04-03, FR-MY04-04",
+      "type": "Integration",
+      "priority": "P1",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/it-requests/it-requests.service.ts",
+        "src/modules/car-booking/car-bookings.service.ts",
+        "src/modules/hrm/office/announcements.service.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-011",
+      "module": "approvals",
+      "title": "Approvals Inbox giữ tab chờ duyệt xuyên năm, hỗ trợ lọc year cho tab đã gửi/lịch sử",
+      "spec_ref": "FR-MY05-01",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/approvals/approvals.service.ts",
+        "src/app/api/v1/approvals/inbox/route.ts",
+        "src/app/(portal)/approvals/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-FY-012",
+      "module": "core",
+      "title": "Audit Logs & Entity Versions hỗ trợ lọc nhanh theo year (kèm Export Excel)",
+      "spec_ref": "FR-MY05-02",
+      "type": "Integration",
+      "priority": "P1",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/audit/audit.service.ts",
+        "src/modules/audit/entity-versions.service.ts",
+        "src/app/(portal)/settings/audit-logs/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-FY-013",
+      "module": "core",
+      "title": "Chuẩn hóa document_sequences cho Proposals/Payments/IT/Car Booking & Year-End Rollover Wizard 4 bước",
+      "spec_ref": "FR-MY05-03, FR-MY05-04",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/fiscal-years/document-sequences.service.ts",
+        "src/components/settings/YearEndRolloverWizard.tsx",
+        "src/app/(portal)/settings/fiscal-years/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-FY-014",
+      "module": "core",
+      "title": "Time-Travel Multi-Year (2026 -> 2027 -> 2028 Leap Year): tách phép vắt năm, overlap dự án/HĐ, dịch 29/02 -> 28/02 & khóa năm HRM",
+      "spec_ref": "TASK-MY-06",
+      "type": "Unit",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "tests/unit/multi-year-time-travel.test.ts"
+      ]
+    },
+    {
+      "id": "TC-FY-015",
+      "module": "core",
+      "title": "Live DB Integration Đa năm: fiscal_years readiness, document_sequences reset theo năm, quỹ ACTIVE năm cũ & Annual Payroll/PIT Summary",
+      "spec_ref": "TASK-MY-06",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "tests/api/multi-year-live-integration.test.ts"
+      ]
     }
   ],
   "runs": [
@@ -4396,6 +4618,60 @@
       ],
       "test_log_file": ".agents/logs/test/2026-12-03_RBAC-RETEST.test.log.md",
       "notes": "Loop 2 verification for TC-RBAC-010 fix: 28/28 live API checks PASS across leaves/overtimes/business-trips/leave-balances for specialist & management roles; 0 FAIL cases remaining across all 189 master test cases."
+    },
+    {
+      "run_id": "RUN-20261208-MY01",
+      "task_id": "TASK-20261208-MY01",
+      "executed_at": "2026-12-08",
+      "total_cases": 192,
+      "passed": 192,
+      "failed": 0,
+      "notes": "TASK-MY-01: Fiscal years foundation, document_sequences, portable/fiscal-year-utils, Global Year Selector & /settings/fiscal-years"
+    },
+    {
+      "run_id": "RUN-20261208-MY02",
+      "task_id": "TASK-20261208-MY02",
+      "date": "2026-12-08",
+      "total": 195,
+      "passed": 195,
+      "failed": 0,
+      "notes": "HRM Multi-Year: 95/95 Vitest suites (339/339 tests), typecheck, eslint, next build PASS"
+    },
+    {
+      "run_id": "RUN-20261208-MY03",
+      "task_id": "TASK-20261208-MY03",
+      "date": "2026-12-08",
+      "total": 197,
+      "passed": 197,
+      "failed": 0,
+      "notes": "Payments/Proposals/Budgets Multi-Year: 95/95 Vitest suites (339/339 tests), typecheck, eslint PASS"
+    },
+    {
+      "run_id": "RUN-20261208-MY04",
+      "task_id": "TASK-20261208-MY04",
+      "date": "2026-12-08",
+      "total": 199,
+      "passed": 199,
+      "failed": 0,
+      "notes": "Projects, IT, Car Booking & Office Multi-Year: 95/95 Vitest suites (339/339 tests), typecheck, eslint PASS"
+    },
+    {
+      "run_id": "RUN-20261208-MY05",
+      "task_id": "TASK-20261208-MY05",
+      "date": "2026-12-08",
+      "total": 202,
+      "passed": 202,
+      "failed": 0,
+      "notes": "Approvals, Audit, Document Sequences & 4-Step Wizard: 95/95 Vitest suites (339/339 tests), typecheck, eslint PASS"
+    },
+    {
+      "run_id": "RUN-20261208-MY06",
+      "task_id": "TASK-20261208-MY06",
+      "date": "2026-12-08",
+      "total": 204,
+      "passed": 204,
+      "failed": 0,
+      "notes": "BP-OPERON-HUB-MULTI-YEAR-01 COMPLETE (6/6 Tasks): 97/97 Vitest suites (346/346 tests), typecheck, eslint, i18n AST audit PASS"
     }
   ]
 }

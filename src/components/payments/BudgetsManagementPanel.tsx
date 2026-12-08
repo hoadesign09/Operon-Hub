@@ -7,6 +7,7 @@ import {
   IconAlertTriangle,
   IconArrowRight,
   IconArrowsExchange,
+  IconArrowsTransferUp,
   IconCheck,
   IconCoins,
   IconEdit,
@@ -29,6 +30,7 @@ import { formatDateVN } from '@/lib/portable/date-utils';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import { BudgetAdjustModal } from './BudgetAdjustModal';
 import { BudgetFormModal } from './BudgetFormModal';
+import { BudgetRolloverModal } from './BudgetRolloverModal';
 import { BudgetTransferModal } from './BudgetTransferModal';
 import {
   BUDGET_ENFORCEMENT_META,
@@ -60,12 +62,34 @@ export function BudgetsManagementPanel({
   onBudgetsChanged,
 }: BudgetsManagementPanelProps) {
   const { locale, tr, ln } = useI18n();
-  const { hasPermission, selectedBranchId } = usePortalAuth();
+  const { hasPermission, selectedBranchId, selectedYear, fiscalYears } = usePortalAuth();
   const canManage =
     hasPermission('payments.budgets.manage') || hasPermission('payments.manage');
+  const canRollover = canManage || hasPermission('payments.budgets.rollover');
   const canExport = hasPermission('payments.export') || canManage;
 
-  const [fiscalYear, setFiscalYear] = useState<string>('2026');
+  const currentYear = new Date().getFullYear();
+  const [fiscalYearOverride, setFiscalYearOverride] = useState<{
+    base: number | null;
+    value: string;
+  } | null>(null);
+  const fiscalYear =
+    fiscalYearOverride && fiscalYearOverride.base === selectedYear
+      ? fiscalYearOverride.value
+      : selectedYear !== null
+        ? String(selectedYear)
+        : '';
+  const setFiscalYear = (nextVal: string) =>
+    setFiscalYearOverride({ base: selectedYear, value: nextVal });
+  const fiscalYearOptions = Array.from(
+    new Set([
+      ...fiscalYears.map((fy) => fy.year),
+      currentYear + 1,
+      currentYear,
+      currentYear - 1,
+    ]),
+  ).sort((a, b) => b - a);
+  const [isRolloverOpen, setIsRolloverOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [healthFilter, setHealthFilter] = useState<string>('');
   const [searchInput, setSearchInput] = useState('');
@@ -398,6 +422,16 @@ export function BudgetsManagementPanel({
                 </button>
               </>
             )}
+            {canRollover && (
+              <button
+                type="button"
+                onClick={() => setIsRolloverOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-100"
+              >
+                <IconArrowsTransferUp size={15} />
+                <span>{tr('Kết chuyển sang năm mới', 'Rollover to New Year')}</span>
+              </button>
+            )}
             {canExport && (
               <button
                 type="button"
@@ -467,9 +501,11 @@ export function BudgetsManagementPanel({
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
           >
             <option value="">{tr('Tất cả năm tài chính', 'All Fiscal Years')}</option>
-            <option value="2027">FY 2027</option>
-            <option value="2026">FY 2026</option>
-            <option value="2025">FY 2025</option>
+            {fiscalYearOptions.map((y) => (
+              <option key={y} value={String(y)}>
+                FY {y}
+              </option>
+            ))}
           </select>
 
           <select
@@ -882,6 +918,18 @@ export function BudgetsManagementPanel({
           refreshAll();
         }}
       />
+
+      {isRolloverOpen && (
+        <BudgetRolloverModal
+          defaultSourceYear={Number(fiscalYear) || selectedYear || currentYear}
+          selectedBranchId={selectedBranchId}
+          onClose={() => setIsRolloverOpen(false)}
+          onCompleted={(targetYear) => {
+            setFiscalYear(String(targetYear));
+            refreshAll();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -24,6 +24,11 @@ export const ATTENDANCE_STATUS_VALUES = [
 ] as const;
 
 export const ATTENDANCE_SOURCE_VALUES = ['WEB', 'IMPORT', 'MANUAL'] as const;
+export const HOLIDAY_CALENDAR_TYPE_VALUES = [
+  'SOLAR_FIXED',
+  'LUNAR_VARIABLE',
+  'ONE_TIME',
+] as const;
 
 export const createWorkShiftSchema = z.object({
   branchId: z.coerce.number().int().positive().nullable().optional(),
@@ -108,6 +113,7 @@ export const createHolidaySchema = z.object({
     .max(160, 'Tên ngày lễ tối đa 160 ký tự.'),
   nameEn: z.string().trim().max(180).nullable().optional(),
   isPaid: z.boolean().default(true),
+  calendarType: z.enum(HOLIDAY_CALENDAR_TYPE_VALUES).default('SOLAR_FIXED'),
   note: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -122,8 +128,21 @@ export const updateHolidaySchema = z.object({
     .optional(),
   nameEn: z.string().trim().max(180).nullable().optional(),
   isPaid: z.boolean().optional(),
+  calendarType: z.enum(HOLIDAY_CALENDAR_TYPE_VALUES).optional(),
   note: z.string().trim().max(500).nullable().optional(),
 });
+
+export const rolloverHolidaysSchema = z
+  .object({
+    sourceYear: z.coerce.number().int().min(2020).max(2100),
+    targetYear: z.coerce.number().int().min(2020).max(2100),
+    branchId: z.coerce.number().int().positive().nullable().optional(),
+    includeLunarDrafts: z.boolean().default(false),
+  })
+  .refine((data) => data.targetYear !== data.sourceYear, {
+    message: 'Năm đích phải khác năm nguồn.',
+    path: ['targetYear'],
+  });
 
 export const checkInOutSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
@@ -160,6 +179,7 @@ export type UpdateWorkShiftInput = z.infer<typeof updateWorkShiftSchema>;
 export type CreateShiftAssignmentInput = z.infer<typeof createShiftAssignmentSchema>;
 export type CreateHolidayInput = z.infer<typeof createHolidaySchema>;
 export type UpdateHolidayInput = z.infer<typeof updateHolidaySchema>;
+export type RolloverHolidaysInput = z.infer<typeof rolloverHolidaysSchema>;
 export type CheckInOutInput = z.infer<typeof checkInOutSchema>;
 export type UpsertManualAttendanceInput = z.infer<typeof upsertManualAttendanceSchema>;
 export type UpdateManualAttendanceInput = z.infer<typeof updateManualAttendanceSchema>;

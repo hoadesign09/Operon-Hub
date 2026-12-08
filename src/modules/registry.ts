@@ -75,6 +75,11 @@ export const PORTAL_MODULES: readonly PortalModuleDefinition[] = [
         href: '/settings/audit-logs',
         requiredPermission: 'core.audit_logs.read',
       },
+      {
+        label: 'Năm tài chính & Chuyển năm',
+        href: '/settings/fiscal-years',
+        requiredPermission: 'core.fiscal_years.manage',
+      },
     ],
   },
   {

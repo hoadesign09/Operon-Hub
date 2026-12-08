@@ -10,6 +10,10 @@ import {
   type TaskStatusCategory,
 } from '@/config/database';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -229,6 +233,7 @@ export async function listProjects(
     methodology?: string | null;
     onlyMine?: string | null;
     includeArchived?: string | null;
+    year?: string | null;
   },
 ): Promise<{
   items: ProjectListItem[];
@@ -339,6 +344,26 @@ export async function listProjects(
   }
   if (query.methodology) {
     base = base.where('projects.methodology', '=', query.methodology as ProjectMethodology);
+  }
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    base = base.where((eb) =>
+      eb.or([
+        eb('projects.status', 'in', ['ACTIVE', 'ON_HOLD']),
+        eb.and([
+          eb('projects.start_date', '<=', bounds.endDate),
+          eb.or([
+            eb('projects.target_end_date', 'is', null),
+            eb('projects.target_end_date', '>=', bounds.startDate),
+          ]),
+        ]),
+        eb.and([
+          eb('projects.created_at', '>=', bounds.startUtc),
+          eb('projects.created_at', '<=', bounds.endUtc),
+        ]),
+      ]),
+    );
   }
   if (query.search && query.search.trim().length > 0) {
     const keyword = `%${query.search.trim()}%`;

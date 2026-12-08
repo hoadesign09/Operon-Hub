@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   IconCalendarHeart,
+  IconCalendarPlus,
   IconClipboardCheck,
   IconClockHour8,
   IconDownload,
@@ -17,6 +18,7 @@ import {
 import { AttendanceImportModal } from '@/components/hrm/AttendanceImportModal';
 import { AttendanceSummariesPanel } from '@/components/hrm/AttendanceSummariesPanel';
 import { HolidayFormModal, type HolidayRecord } from '@/components/hrm/HolidayFormModal';
+import { HolidayRolloverModal } from '@/components/hrm/HolidayRolloverModal';
 import {
   ManualAttendanceModal,
   type AttendanceLogRecord,
@@ -107,7 +109,7 @@ export default function HrmAttendancePage() {
     trRef.current = tr;
   }, [tr]);
 
-  const { user, selectedBranchId } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear, fiscalYears } = usePortalAuth();
   const perms = new Set(user?.permissions ?? []);
   const canManage = Boolean(user?.isSuperAdmin || perms.has('hrm.attendance.manage'));
   const canLock = Boolean(user?.isSuperAdmin || perms.has('hrm.attendance.lock'));
@@ -163,7 +165,25 @@ export default function HrmAttendancePage() {
   const [holidays, setHolidays] = useState<HolidayRecord[]>([]);
   const [holidaysLoading, setHolidaysLoading] = useState(false);
   const [holidaysError, setHolidaysError] = useState<string | null>(null);
-  const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
+  const currentCalYear = new Date().getFullYear();
+  const [holidayYearOverride, setHolidayYearOverride] = useState<{
+    base: number | null;
+    value: number;
+  } | null>(null);
+  const holidayYear =
+    holidayYearOverride && holidayYearOverride.base === selectedYear
+      ? holidayYearOverride.value
+      : (selectedYear ?? currentCalYear);
+  const holidayYearOptions = Array.from(
+    new Set([
+      ...fiscalYears.map((fy) => fy.year),
+      currentCalYear - 1,
+      currentCalYear,
+      currentCalYear + 1,
+      currentCalYear + 2,
+    ]),
+  ).sort((a, b) => a - b);
+  const [rolloverModalOpen, setRolloverModalOpen] = useState(false);
 
   // Modals & reload ticks
   const [reloadTick, setReloadTick] = useState(0);
@@ -1238,27 +1258,39 @@ export default function HrmAttendancePage() {
       {/* TAB 4: HOLIDAYS */}
       {activeTab === 'holidays' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="text-xs font-medium text-slate-600">
               {tr(
                 'Danh mục ngày nghỉ lễ áp dụng tính công, đơn nghỉ phép và hệ số OT 300%.',
                 'Public holidays applied to attendance calculation, leave requests, and 300% OT rate.',
               )}
             </div>
-            <select
-              value={holidayYear}
-              onChange={(e) => {
-                setHolidayYear(Number(e.target.value));
-                setHolidaysLoading(true);
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
-            >
-              {[2025, 2026, 2027, 2028].map((y) => (
-                <option key={y} value={y}>
-                  {tr(`Năm ${y}`, `Year ${y}`)}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setRolloverModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                >
+                  <IconCalendarPlus size={15} />
+                  <span>{tr('Nhân bản sang năm mới', 'Rollover to New Year')}</span>
+                </button>
+              )}
+              <select
+                value={holidayYear}
+                onChange={(e) => {
+                  setHolidayYearOverride({ base: selectedYear, value: Number(e.target.value) });
+                  setHolidaysLoading(true);
+                }}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+              >
+                {holidayYearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {tr(`Năm ${y}`, `Year ${y}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -1297,6 +1329,7 @@ export default function HrmAttendancePage() {
                       <th className="px-4 py-3 font-semibold">{tr('Ngày lễ', 'Date')}</th>
                       <th className="px-4 py-3 font-semibold">{tr('Tên ngày lễ', 'Holiday Name')}</th>
                       <th className="px-4 py-3 font-semibold">{tr('Phạm vi áp dụng', 'Scope')}</th>
+                      <th className="px-4 py-3 text-center font-semibold">{tr('Loại lịch', 'Calendar')}</th>
                       <th className="px-4 py-3 text-center font-semibold">{tr('Hưởng lương', 'Paid')}</th>
                       <th className="px-4 py-3 font-semibold">{tr('Ghi chú', 'Note')}</th>
                       {canManage && <th className="px-4 py-3 text-right font-semibold">{tr('Thao tác', 'Actions')}</th>}
@@ -1315,6 +1348,23 @@ export default function HrmAttendancePage() {
                           {item.branchName
                             ? ln(item.branchName, item.branchNameEn)
                             : tr('Toàn công ty', 'Company-wide')}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                              item.calendarType === 'LUNAR_VARIABLE'
+                                ? 'bg-amber-50 text-amber-700'
+                                : item.calendarType === 'ONE_TIME'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-sky-50 text-sky-700'
+                            }`}
+                          >
+                            {item.calendarType === 'LUNAR_VARIABLE'
+                              ? tr('Âm lịch', 'Lunar')
+                              : item.calendarType === 'ONE_TIME'
+                                ? tr('Một lần', 'One-time')
+                                : tr('Dương lịch', 'Solar')}
+                          </span>
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span
@@ -1410,6 +1460,23 @@ export default function HrmAttendancePage() {
           onSuccess={() => {
             setHolidayModalState({ open: false, data: null });
             triggerRefresh(tr('Đã lưu ngày lễ thành công.', 'Holiday saved successfully.'));
+          }}
+        />
+      )}
+
+      {rolloverModalOpen && (
+        <HolidayRolloverModal
+          defaultSourceYear={holidayYear}
+          selectedBranchId={selectedBranchId}
+          onClose={() => setRolloverModalOpen(false)}
+          onCompleted={(targetYear) => {
+            setHolidayYearOverride({ base: selectedYear, value: targetYear });
+            triggerRefresh(
+              tr(
+                `Đã nhân bản lịch ngày lễ sang năm ${targetYear}.`,
+                `Holidays rolled over to ${targetYear}.`,
+              ),
+            );
           }}
         />
       )}

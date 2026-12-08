@@ -6,6 +6,11 @@ import {
   type ItRequestStatus,
 } from '@/config/database';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import { nextDocumentSequence } from '@/modules/fiscal-years/document-sequences.service';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -195,6 +200,7 @@ export interface ListItRequestsQuery {
   categoryId?: number;
   branchId?: number;
   assignedToUserId?: number;
+  year?: number | string;
   search?: string;
   page?: number;
   limit?: number;
@@ -426,21 +432,29 @@ async function generateNextItRequestCode(): Promise<string> {
   const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
   const prefix = `${IT_REQUEST_CODE_PREFIX}-${yearMonth}-`;
 
-  const latest = await db
-    .selectFrom('it_requests')
-    .select(['code'])
-    .where('code', 'like', `${prefix}%`)
-    .orderBy('id', 'desc')
-    .limit(1)
-    .executeTakeFirst();
+  const seq = await db.transaction().execute(async (trx) => {
+    const latest = await trx
+      .selectFrom('it_requests')
+      .select(['code'])
+      .where('code', 'like', `${prefix}%`)
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
 
-  let seq = 1;
-  if (latest?.code) {
-    const rawSeq = Number(latest.code.slice(prefix.length));
-    if (Number.isFinite(rawSeq) && rawSeq > 0) {
-      seq = rawSeq + 1;
+    let floorSeq = 0;
+    if (latest?.code) {
+      const rawSeq = Number(latest.code.slice(prefix.length));
+      if (Number.isFinite(rawSeq) && rawSeq > 0) {
+        floorSeq = rawSeq;
+      }
     }
-  }
+    return nextDocumentSequence(trx, {
+      docType: 'IT_REQUEST',
+      periodKey: yearMonth,
+      floorSeq,
+    });
+  });
+
   return formatTicketCode(IT_REQUEST_CODE_PREFIX, yearMonth, seq);
 }
 
@@ -974,6 +988,18 @@ export async function listItRequests(
   if (query.assignedToUserId) {
     base = base.where('r.assigned_to_user_id', '=', query.assignedToUserId);
   }
+  const parsedYear = parseOptionalYearParam(query.year);
+  const isWorkQueueScope =
+    query.scope === 'assigned_to_me' ||
+    query.scope === 'unassigned' ||
+    query.scope === 'pending_my_approval' ||
+    query.scope === 'sla_breached';
+  if (parsedYear !== null && !isWorkQueueScope) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    base = base
+      .where('r.created_at', '>=', bounds.startUtc)
+      .where('r.created_at', '<=', bounds.endUtc);
+  }
   if (query.search && query.search.trim().length > 0) {
     const like = `%${query.search.trim()}%`;
     base = base.where((eb) =>
@@ -1080,8 +1106,15 @@ export async function listItRequests(
   };
 }
 
-export async function getItRequestsSummary(auth: AuthContext): Promise<ItRequestsSummaryView> {
-  const { items } = await listItRequests(auth, { page: 1, limit: 5000 });
+export async function getItRequestsSummary(
+  auth: AuthContext,
+  year?: string | number | null,
+): Promise<ItRequestsSummaryView> {
+  const { items } = await listItRequests(auth, {
+    year: year ?? undefined,
+    page: 1,
+    limit: 5000,
+  });
   const pendingApprovalIds = await getPendingApprovalEntityIdsForUser(auth);
   const pendingSet = new Set(pendingApprovalIds);
 

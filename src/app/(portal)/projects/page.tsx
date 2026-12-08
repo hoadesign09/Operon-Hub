@@ -43,7 +43,7 @@ interface ProjectsResponse {
 
 export default function ProjectsPortfolioPage() {
   const router = useRouter();
-  const { user, selectedBranchId, hasPermission } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear, hasPermission } = usePortalAuth();
   const { locale, tr, ln } = useI18n();
   const trRef = useRef(tr);
   useEffect(() => {
@@ -86,6 +86,7 @@ export default function ProjectsPortfolioPage() {
       try {
         const sp = new URLSearchParams({ limit: '60' });
         if (selectedBranchId) sp.set('branchId', String(selectedBranchId));
+        if (selectedYear !== null) sp.set('year', String(selectedYear));
         if (debouncedSearch) sp.set('search', debouncedSearch);
         if (statusFilter) sp.set('status', statusFilter);
         if (healthFilter) sp.set('healthStatus', healthFilter);
@@ -123,6 +124,7 @@ export default function ProjectsPortfolioPage() {
   }, [
     debouncedSearch,
     healthFilter,
+    selectedYear,
     includeArchived,
     methodologyFilter,
     onlyMine,

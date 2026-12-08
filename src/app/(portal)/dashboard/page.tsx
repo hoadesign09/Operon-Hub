@@ -74,7 +74,12 @@ const ANNOUNCEMENT_CAT_STYLES: Record<string, { key: TranslationKey; cls: string
 };
 
 export default function DashboardPage() {
-  const { user, selectedBranchId, hasPermission } = usePortalAuth();
+  const {
+    user,
+    selectedBranchId,
+    selectedYear: globalSelectedYear,
+    hasPermission,
+  } = usePortalAuth();
   const { locale, t, ln } = useI18n();
   const canReadDashboard = hasPermission('hrm.dashboard.read');
 
@@ -82,7 +87,13 @@ export default function DashboardPage() {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() + 1 };
   });
-  const [selectedYear, setSelectedYear] = useState<number>(initialPeriod.year);
+  const [yearOverride, setYearOverride] = useState<{ base: number | null; value: number } | null>(null);
+  const selectedYear =
+    yearOverride && yearOverride.base === globalSelectedYear
+      ? yearOverride.value
+      : (globalSelectedYear ?? initialPeriod.year);
+  const setSelectedYear = (nextYear: number) =>
+    setYearOverride({ base: globalSelectedYear, value: nextYear });
   const [selectedMonth, setSelectedMonth] = useState<number>(initialPeriod.month);
 
   const [data, setData] = useState<DashboardSummaryData | null>(null);

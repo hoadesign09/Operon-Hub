@@ -19,6 +19,11 @@ import {
 } from '@/lib/portable/car-booking-calculator';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import { nextDocumentSequence } from '@/modules/fiscal-years/document-sequences.service';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -208,6 +213,7 @@ export interface ListCarBookingsQuery {
   driverId?: string | null;
   fromDate?: string | null;
   toDate?: string | null;
+  year?: string | null;
   search?: string | null;
   mineOnly?: string | null;
   pendingDispatchOnly?: string | null;
@@ -309,17 +315,21 @@ async function generateNextBookingCode(
     .where('booking_code', 'like', `${prefix}%`)
     .orderBy('id', 'desc')
     .limit(1)
-    .forUpdate()
     .executeTakeFirst();
 
-  let seq = 1;
+  let floorSeq = 0;
   if (latest?.booking_code) {
     const suffix = latest.booking_code.slice(prefix.length);
     const parsed = Number.parseInt(suffix, 10);
     if (Number.isInteger(parsed) && parsed > 0) {
-      seq = parsed + 1;
+      floorSeq = parsed;
     }
   }
+  const seq = await nextDocumentSequence(trx, {
+    docType: 'CAR_BOOKING',
+    periodKey: ym,
+    floorSeq,
+  });
   return formatCarBookingCode(ym, seq);
 }
 
@@ -1024,6 +1034,16 @@ export async function listCarBookings(
       throw new AppError('INVALID_DATE_FILTER', 'Ngày kết thúc lọc (toDate) phải có định dạng YYYY-MM-DD.', 400);
     }
     baseQuery = baseQuery.where('cb.start_time', '<=', `${cleanTo} 23:59:59`);
+  }
+
+  const parsedYear = parseOptionalYearParam(query.year);
+  const isPendingDispatch =
+    query.pendingDispatchOnly === 'true' || query.pendingDispatchOnly === '1';
+  if (parsedYear !== null && !isPendingDispatch && !query.fromDate && !query.toDate) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    baseQuery = baseQuery
+      .where('cb.end_time', '>=', `${bounds.startDate} 00:00:00`)
+      .where('cb.start_time', '<=', `${bounds.endDate} 23:59:59`);
   }
 
   if (query.search && query.search.trim().length > 0) {

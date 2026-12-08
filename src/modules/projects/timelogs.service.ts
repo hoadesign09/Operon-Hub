@@ -1,5 +1,9 @@
 import { getDb, type TimeLogApprovalStatus } from '@/config/database';
 import { roundCurrency } from '@/lib/portable/currency-utils';
+import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
 import { getBranchScopeIds } from '@/modules/auth/branch-scope';
@@ -380,6 +384,7 @@ export async function listTimeLogs(
     employeeId?: number;
     startDate?: string;
     endDate?: string;
+    year?: string | number | null;
     status?: TimeLogApprovalStatus;
     mineOnly?: boolean;
   } = {},
@@ -454,6 +459,14 @@ export async function listTimeLogs(
   }
   if (filters.endDate) {
     query = query.where('l.logged_date', '<=', filters.endDate);
+  } else if (!filters.startDate) {
+    const parsedYear = parseOptionalYearParam(filters.year);
+    if (parsedYear !== null) {
+      const bounds = getCalendarYearBounds(parsedYear);
+      query = query
+        .where('l.logged_date', '>=', bounds.startDate)
+        .where('l.logged_date', '<=', bounds.endDate);
+    }
   }
   if (filters.status) {
     query = query.where('l.approval_status', '=', filters.status);

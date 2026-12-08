@@ -8,6 +8,11 @@ import {
 } from '@/config/database';
 import { roundCurrency } from '@/lib/portable/currency-utils';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import { nextDocumentSequence } from '@/modules/fiscal-years/document-sequences.service';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -373,7 +378,8 @@ async function generateNextProposalCode(trx: Transaction<DatabaseSchema>): Promi
   const now = dayjs();
   const year = now.year();
   const month = now.month() + 1;
-  const prefix = `PROP-${year}${String(month).padStart(2, '0')}-`;
+  const periodKey = `${year}${String(month).padStart(2, '0')}`;
+  const prefix = `PROP-${periodKey}-`;
 
   const latest = await trx
     .selectFrom('proposals')
@@ -381,17 +387,21 @@ async function generateNextProposalCode(trx: Transaction<DatabaseSchema>): Promi
     .where('proposal_code', 'like', `${prefix}%`)
     .orderBy('id', 'desc')
     .limit(1)
-    .forUpdate()
     .executeTakeFirst();
 
-  let nextSeq = 1;
+  let floorSeq = 0;
   if (latest?.proposal_code) {
     const suffix = latest.proposal_code.slice(prefix.length);
     const parsed = Number.parseInt(suffix, 10);
     if (Number.isFinite(parsed) && parsed > 0) {
-      nextSeq = parsed + 1;
+      floorSeq = parsed;
     }
   }
+  const nextSeq = await nextDocumentSequence(trx, {
+    docType: 'PROPOSAL',
+    periodKey,
+    floorSeq,
+  });
   return formatProposalCode('PROP', year, month, nextSeq);
 }
 
@@ -827,6 +837,7 @@ export interface ListProposalsQuery {
   branchId?: string | null;
   departmentId?: string | null;
   budgetId?: string | null;
+  year?: string | number | null;
   search?: string | null;
   fromDate?: string | null;
   toDate?: string | null;
@@ -925,6 +936,19 @@ export async function listProposals(
   }
   if (query.toDate && /^\d{4}-\d{2}-\d{2}$/.test(query.toDate)) {
     baseQuery = baseQuery.where('p.created_at', '<=', new Date(`${query.toDate}T23:59:59Z`));
+  }
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null && query.scope !== 'pending_my_approval') {
+    const bounds = getCalendarYearBounds(parsedYear);
+    baseQuery = baseQuery.where((eb) =>
+      eb.or([
+        eb.and([
+          eb('p.created_at', '>=', bounds.startUtc),
+          eb('p.created_at', '<=', bounds.endUtc),
+        ]),
+        eb('bud.fiscal_year', '=', parsedYear),
+      ]),
+    );
   }
   if (query.search && query.search.trim().length > 0) {
     const keyword = `%${query.search.trim()}%`;
@@ -1046,8 +1070,16 @@ export async function listProposals(
   };
 }
 
-export async function getProposalsSummary(auth: AuthContext): Promise<ProposalsSummaryView> {
-  const { items } = await listProposals(auth, { scope: 'all', page: '1', limit: '100' });
+export async function getProposalsSummary(
+  auth: AuthContext,
+  year?: string | number | null,
+): Promise<ProposalsSummaryView> {
+  const { items } = await listProposals(auth, {
+    scope: 'all',
+    year: year ?? undefined,
+    page: '1',
+    limit: '100',
+  });
   const { meta: pendingMyMeta } = await listProposals(auth, {
     scope: 'pending_my_approval',
     page: '1',

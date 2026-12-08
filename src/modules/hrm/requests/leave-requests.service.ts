@@ -23,6 +23,7 @@ import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
+import { assertHrmFiscalYearMutable } from '@/modules/fiscal-years/fiscal-years.service';
 import {
   isEmployeeWithinScope,
   resolveHrmRequestAccessScope,
@@ -30,6 +31,7 @@ import {
 import { LEAVE_REQUEST_ENTITY_TYPE } from '@/modules/hrm/requests/leave-approval-hook';
 import {
   calculateLeaveDays,
+  calculateLeaveYearSplits,
   computeRemainingDays,
   doLeaveRangesOverlap,
   roundLeaveDays,
@@ -84,6 +86,20 @@ const STATUS_LABELS: Record<LeaveRequestStatus, string> = {
 
 function toIsoDate(value: Date | string): string {
   return value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : String(value).slice(0, 10);
+}
+
+async function assertLeaveRangeYearsMutable(
+  startDate: string,
+  endDate: string,
+  auth: AuthContext,
+): Promise<void> {
+  const startYear = dayjs(startDate).year();
+  const endYear = dayjs(endDate).year();
+  const minYear = Math.min(startYear, endYear);
+  const maxYear = Math.max(startYear, endYear);
+  for (let y = minYear; y <= maxYear; y += 1) {
+    await assertHrmFiscalYearMutable(y, auth, `đơn nghỉ phép năm ${y}`);
+  }
 }
 
 async function fetchLeaveRequestSnapshot(
@@ -270,50 +286,102 @@ async function lockBalanceAndSubmitApprovalInTrx(
     params.leaveRequestId,
   );
 
-  const leaveYear = dayjs(params.startDate).year();
+  const yearSplits = calculateLeaveYearSplits({
+    startDate: params.startDate,
+    endDate: params.endDate,
+    startSession: params.startSession,
+    endSession: params.endSession,
+  }).filter((seg) => seg.days > 0);
+
   if (params.defaultDaysPerYear > 0) {
-    const balanceRow = await trx
-      .selectFrom('leave_balances')
-      .select(['id', 'entitled_days', 'carried_over_days', 'used_days', 'pending_days'])
-      .where('employee_id', '=', params.employeeId)
-      .where('leave_type_id', '=', params.leaveTypeId)
-      .where('year', '=', leaveYear)
-      .where('deleted_at', 'is', null)
-      .forUpdate()
-      .executeTakeFirst();
+    const sortedSplits = [...yearSplits].sort((a, b) => a.year - b.year);
+    const lockedUpdates: Array<{
+      balanceId: number;
+      year: number;
+      days: number;
+      nextPending: number;
+    }> = [];
 
-    if (!balanceRow) {
-      throw new AppError(
-        'LEAVE_BALANCE_NOT_INITIALIZED',
-        `Quỹ "${params.leaveTypeName}" năm ${leaveYear} của bạn chưa được khởi tạo. Vui lòng liên hệ Phòng Nhân sự.`,
-        400,
-      );
+    for (const split of sortedSplits) {
+      const balanceRow = await trx
+        .selectFrom('leave_balances')
+        .select([
+          'id',
+          'entitled_days',
+          'carried_over_days',
+          'carry_over_expiry_date',
+          'used_days',
+          'pending_days',
+        ])
+        .where('employee_id', '=', params.employeeId)
+        .where('leave_type_id', '=', params.leaveTypeId)
+        .where('year', '=', split.year)
+        .where('deleted_at', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+
+      if (!balanceRow) {
+        throw new AppError(
+          'LEAVE_BALANCE_NOT_INITIALIZED',
+          `Quỹ "${params.leaveTypeName}" năm ${split.year} của bạn chưa được khởi tạo. Vui lòng liên hệ Phòng Nhân sự.`,
+          400,
+        );
+      }
+
+      const expiryIso = balanceRow.carry_over_expiry_date
+        ? toIsoDate(balanceRow.carry_over_expiry_date)
+        : null;
+      const effectiveCarriedOver =
+        expiryIso && split.startDate > expiryIso ? 0 : Number(balanceRow.carried_over_days);
+
+      const remaining = computeRemainingDays({
+        entitledDays: Number(balanceRow.entitled_days),
+        carriedOverDays: effectiveCarriedOver,
+        usedDays: Number(balanceRow.used_days),
+        pendingDays: Number(balanceRow.pending_days),
+      });
+
+      if (remaining < split.days) {
+        throw new AppError(
+          'INSUFFICIENT_LEAVE_BALANCE',
+          `Số dư "${params.leaveTypeName}" năm ${split.year} còn lại (${remaining} ngày) không đủ cho phần nghỉ năm ${split.year} (${split.days} ngày).`,
+          400,
+        );
+      }
+
+      lockedUpdates.push({
+        balanceId: Number(balanceRow.id),
+        year: split.year,
+        days: split.days,
+        nextPending: roundLeaveDays(Number(balanceRow.pending_days) + split.days),
+      });
     }
 
-    const remaining = computeRemainingDays({
-      entitledDays: Number(balanceRow.entitled_days),
-      carriedOverDays: Number(balanceRow.carried_over_days),
-      usedDays: Number(balanceRow.used_days),
-      pendingDays: Number(balanceRow.pending_days),
-    });
-
-    if (remaining < params.totalDays) {
-      throw new AppError(
-        'INSUFFICIENT_LEAVE_BALANCE',
-        `Số dư "${params.leaveTypeName}" còn lại (${remaining} ngày) không đủ cho đơn xin nghỉ (${params.totalDays} ngày).`,
-        400,
-      );
-    }
-
-    const nextPending = roundLeaveDays(Number(balanceRow.pending_days) + params.totalDays);
     await trx
-      .updateTable('leave_balances')
-      .set({
-        pending_days: nextPending,
-        updated_by: params.requesterUserId,
-      })
-      .where('id', '=', Number(balanceRow.id))
+      .deleteFrom('leave_request_year_splits')
+      .where('leave_request_id', '=', params.leaveRequestId)
       .execute();
+
+    for (const item of lockedUpdates) {
+      await trx
+        .updateTable('leave_balances')
+        .set({
+          pending_days: item.nextPending,
+          updated_by: params.requesterUserId,
+        })
+        .where('id', '=', item.balanceId)
+        .execute();
+
+      await trx
+        .insertInto('leave_request_year_splits')
+        .values({
+          leave_request_id: params.leaveRequestId,
+          leave_balance_id: item.balanceId,
+          year: item.year,
+          days: item.days,
+        })
+        .execute();
+    }
   }
 
   let directManagerUserId: number | null = null;
@@ -515,8 +583,8 @@ export async function listLeaveRequests(
   const parsedYear = Number(query.year);
   if (Number.isInteger(parsedYear) && parsedYear >= 2020 && parsedYear <= 2100) {
     baseQuery = baseQuery
-      .where('lr.start_date', '>=', `${parsedYear}-01-01`)
-      .where('lr.start_date', '<=', `${parsedYear}-12-31`);
+      .where('lr.start_date', '<=', `${parsedYear}-12-31`)
+      .where('lr.end_date', '>=', `${parsedYear}-01-01`);
   }
 
   if (
@@ -702,6 +770,8 @@ export async function createLeaveRequest(
     );
   }
 
+  await assertLeaveRangeYearsMutable(input.startDate, input.endDate, auth);
+
   const leaveYear = dayjs(input.startDate).year();
   const tempCode = `NP-${leaveYear}-TMP-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
@@ -880,6 +950,8 @@ export async function updateLeaveRequest(
     );
   }
 
+  await assertLeaveRangeYearsMutable(nextStartDate, nextEndDate, auth);
+
   await db.transaction().execute(async (trx) => {
     const before = await fetchLeaveRequestSnapshot(id, trx);
 
@@ -997,6 +1069,8 @@ export async function submitLeaveRequest(
       );
     }
 
+    await assertLeaveRangeYearsMutable(toIsoDate(row.start_date), toIsoDate(row.end_date), auth);
+
     const before = await fetchLeaveRequestSnapshot(id, trx);
     const submitRes = await lockBalanceAndSubmitApprovalInTrx(trx, {
       leaveRequestId: Number(row.id),
@@ -1061,6 +1135,8 @@ export async function cancelLeaveRequest(
     .select([
       'lr.id',
       'lr.status',
+      'lr.start_date',
+      'lr.end_date',
       'lr.approval_request_id',
       'e.user_id',
       'e.branch_id',
@@ -1080,6 +1156,8 @@ export async function cancelLeaveRequest(
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn nghỉ phép này.', 403);
   }
+
+  await assertLeaveRangeYearsMutable(toIsoDate(row.start_date), toIsoDate(row.end_date), auth);
 
   const before = await fetchLeaveRequestSnapshot(id, db);
 
@@ -1138,7 +1216,7 @@ export async function softDeleteLeaveRequest(
   const row = await db
     .selectFrom('leave_requests as lr')
     .innerJoin('employees as e', 'e.id', 'lr.employee_id')
-    .select(['lr.id', 'lr.request_code', 'lr.status', 'e.user_id', 'e.branch_id'])
+    .select(['lr.id', 'lr.request_code', 'lr.status', 'lr.start_date', 'lr.end_date', 'e.user_id', 'e.branch_id'])
     .where('lr.id', '=', id)
     .where('lr.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -1162,6 +1240,8 @@ export async function softDeleteLeaveRequest(
       409,
     );
   }
+
+  await assertLeaveRangeYearsMutable(toIsoDate(row.start_date), toIsoDate(row.end_date), auth);
 
   await db.transaction().execute(async (trx) => {
     const before = await fetchLeaveRequestSnapshot(id, trx);

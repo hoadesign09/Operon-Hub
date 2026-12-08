@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react';
 import type { AttendanceSummaryRecord } from '@/components/hrm/AttendanceSummaryEditModal';
 import type { AttendanceLogRecord } from '@/components/hrm/ManualAttendanceModal';
+import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import {
   Skeleton,
   SkeletonKpiGrid,
@@ -129,8 +130,15 @@ export default function MyAttendancePage() {
     trRef.current = tr;
   }, [tr]);
 
+  const { selectedYear: globalSelectedYear } = usePortalAuth();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
+  const [yearOverride, setYearOverride] = useState<{ base: number | null; value: number } | null>(null);
+  const year =
+    yearOverride && yearOverride.base === globalSelectedYear
+      ? yearOverride.value
+      : (globalSelectedYear ?? now.getFullYear());
+  const setYear = (nextYear: number) =>
+    setYearOverride({ base: globalSelectedYear, value: nextYear });
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [reloadTick, setReloadTick] = useState(0);
 

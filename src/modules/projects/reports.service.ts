@@ -55,9 +55,11 @@ export interface PortfolioDashboardSummary {
 export async function getPortfolioDashboardSummary(
   auth: AuthContext,
   branchId?: number,
+  year?: string | number | null,
 ): Promise<PortfolioDashboardSummary> {
   const { items: projects } = await listProjects(auth, {
     branchId: branchId !== undefined ? String(branchId) : undefined,
+    year: year !== undefined && year !== null ? String(year) : undefined,
     limit: '200',
     page: '1',
   });

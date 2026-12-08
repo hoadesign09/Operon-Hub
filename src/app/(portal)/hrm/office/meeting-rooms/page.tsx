@@ -315,7 +315,7 @@ export default function MeetingRoomsPage() {
     trRef.current = tr;
   }, [tr]);
 
-  const { user, selectedBranchId, hasPermission } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear, hasPermission } = usePortalAuth();
   const canManageRooms = hasPermission('hrm.rooms.manage');
   const canBookRooms = hasPermission('hrm.rooms.book');
 
@@ -417,6 +417,9 @@ export default function MeetingRoomsPage() {
         if (mineStatusFilter !== 'ALL') {
           mineParams.set('status', mineStatusFilter);
         }
+        if (selectedYear !== null) {
+          mineParams.set('year', String(selectedYear));
+        }
 
         const [roomsRes, calRes, mineRes] = await Promise.all([
           fetch(`/api/v1/hrm/admin-ops/meeting-rooms?${roomParams.toString()}`, {
@@ -485,6 +488,7 @@ export default function MeetingRoomsPage() {
     reloadTick,
     selectedBranchId,
     selectedRoomFilter,
+    selectedYear,
   ]);
 
   function openNewBookingModal(preset?: { roomId?: number | null; date?: string; startHour?: string }) {

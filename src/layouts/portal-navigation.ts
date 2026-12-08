@@ -49,6 +49,7 @@ const NAV_HREF_TRANSLATION_KEYS: Record<string, TranslationKey> = {
   '/settings/users-roles': 'nav.item.settingsUsersRoles',
   '/settings/workflows': 'nav.item.settingsWorkflows',
   '/settings/audit-logs': 'nav.item.settingsAuditLogs',
+  '/settings/fiscal-years': 'nav.item.settingsFiscalYears',
   '/hrm/organization': 'nav.item.hrmOrganization',
   '/hrm/employees': 'nav.item.hrmEmployees',
   '/hrm/contracts': 'nav.item.hrmContracts',

@@ -138,7 +138,7 @@ const STATUS_BADGE: Record<RequestStatus, { vi: string; en: string; className: s
 };
 
 export default function HrmRequestsPage() {
-  const { user, selectedBranchId } = usePortalAuth();
+  const { user, selectedBranchId, selectedYear: globalSelectedYear } = usePortalAuth();
   const { locale, tr, ln } = useI18n();
   const trRef = useRef(tr);
   useEffect(() => {
@@ -153,7 +153,13 @@ export default function HrmRequestsPage() {
 
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState<ActiveTab>('LEAVES');
-  const [year, setYear] = useState<number>(currentYear);
+  const [yearOverride, setYearOverride] = useState<{ base: number | null; value: number } | null>(null);
+  const year =
+    yearOverride && yearOverride.base === globalSelectedYear
+      ? yearOverride.value
+      : (globalSelectedYear ?? currentYear);
+  const setYear = (nextYear: number) =>
+    setYearOverride({ base: globalSelectedYear, value: nextYear });
   const [searchInput, setSearchInput] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');

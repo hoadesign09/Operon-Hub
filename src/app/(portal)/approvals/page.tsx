@@ -11,6 +11,7 @@ import {
   IconSend,
   IconX,
 } from '@tabler/icons-react';
+import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { Spinner } from '@/components/ui/Loading';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
@@ -108,6 +109,7 @@ function formatRequestTypeLabel(
 }
 
 export default function ApprovalsInboxPage() {
+  const { selectedYear } = usePortalAuth();
   const { locale, tr, ln } = useI18n();
   const [scope, setScope] = useState<'pending_my_action' | 'sent_by_me'>('pending_my_action');
   const [statusFilter, setStatusFilter] = useState('');
@@ -129,6 +131,9 @@ export default function ApprovalsInboxPage() {
     const params = new URLSearchParams({ scope, page: String(page), limit: '20' });
     if (statusFilter) {
       params.set('status', statusFilter);
+    }
+    if (selectedYear !== null && scope !== 'pending_my_action') {
+      params.set('year', String(selectedYear));
     }
 
     fetch(`/api/v1/approvals/inbox?${params.toString()}`, {
@@ -164,7 +169,7 @@ export default function ApprovalsInboxPage() {
       });
 
     return () => controller.abort();
-  }, [scope, statusFilter, page, reloadTick]);
+  }, [scope, statusFilter, selectedYear, page, reloadTick]);
 
   function triggerReload() {
     setViewState('loading');

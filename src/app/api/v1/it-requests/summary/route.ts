@@ -6,8 +6,8 @@ import { ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async (_request, _context, auth) => {
-    const summary = await getItRequestsSummary(auth);
+  async (request, _context, auth) => {
+    const summary = await getItRequestsSummary(auth, request.nextUrl.searchParams.get('year'));
     return ok(summary);
   },
   { permission: IT_REQUEST_PERMISSIONS.READ },

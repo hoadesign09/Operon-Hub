@@ -116,7 +116,7 @@ const MODULE_OPTIONS = [
 
 export default function AuditLogsSettingsPage() {
   const { locale, tr } = useI18n();
-  const { user } = usePortalAuth();
+  const { user, selectedYear } = usePortalAuth();
 
   const [activeTab, setActiveTab] = useState<AuditTabMode>('versions');
   const [latestOnly, setLatestOnly] = useState(true);
@@ -206,6 +206,7 @@ export default function AuditLogsSettingsPage() {
     if (debouncedEntityRef) params.set('entityRef', debouncedEntityRef);
     if (dateFrom) params.set('dateFrom', dateFrom);
     if (dateTo) params.set('dateTo', dateTo);
+    if (selectedYear !== null && !dateFrom && !dateTo) params.set('year', String(selectedYear));
     if (debouncedSearch) params.set('search', debouncedSearch);
 
     const endpoint =
@@ -257,6 +258,7 @@ export default function AuditLogsSettingsPage() {
     debouncedEntityRef,
     dateFrom,
     dateTo,
+    selectedYear,
     debouncedSearch,
     reloadTick,
   ]);
@@ -307,6 +309,7 @@ export default function AuditLogsSettingsPage() {
       if (debouncedEntityRef) params.set('entityRef', debouncedEntityRef);
       if (dateFrom) params.set('dateFrom', dateFrom);
       if (dateTo) params.set('dateTo', dateTo);
+      if (selectedYear !== null && !dateFrom && !dateTo) params.set('year', String(selectedYear));
       if (debouncedSearch) params.set('search', debouncedSearch);
 
       const res = await fetch(`/api/v1/core/audit-logs/export?${params.toString()}`, {

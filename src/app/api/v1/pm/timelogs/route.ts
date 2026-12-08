@@ -13,6 +13,7 @@ export const GET = withAuth(
     const employeeId = sp.get('employeeId') ? Number(sp.get('employeeId')) : undefined;
     const startDate = sp.get('startDate') ?? undefined;
     const endDate = sp.get('endDate') ?? undefined;
+    const year = sp.get('year') ?? undefined;
     const status = (sp.get('status') as TimeLogApprovalStatus | null) ?? undefined;
     const mineOnly = sp.get('mineOnly') === 'true';
 
@@ -23,6 +24,7 @@ export const GET = withAuth(
         employeeId,
         startDate,
         endDate,
+        year,
         status,
         mineOnly,
       }),

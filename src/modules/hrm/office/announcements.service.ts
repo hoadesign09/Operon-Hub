@@ -5,6 +5,10 @@ import {
   type EmploymentStatus,
 } from '@/config/database';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -199,6 +203,7 @@ export async function listAnnouncements(
     status?: string | null;
     readFilter?: string | null;
     pinnedOnly?: string | null;
+    year?: string | null;
     search?: string | null;
     page?: string | null;
     limit?: string | null;
@@ -260,6 +265,20 @@ export async function listAnnouncements(
 
   if (query.pinnedOnly === 'true' || query.pinnedOnly === '1') {
     visibleQuery = visibleQuery.where('announcements.is_pinned', '=', 1);
+  }
+
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    visibleQuery = visibleQuery.where((eb) =>
+      eb.or([
+        eb('announcements.is_pinned', '=', 1),
+        eb.and([
+          eb('announcements.created_at', '>=', bounds.startUtc),
+          eb('announcements.created_at', '<=', bounds.endUtc),
+        ]),
+      ]),
+    );
   }
 
   const keyword = query.search?.trim();

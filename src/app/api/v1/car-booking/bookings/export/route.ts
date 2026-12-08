@@ -15,6 +15,7 @@ export const GET = withAuth(
       driverId: sp.get('driverId'),
       fromDate: sp.get('fromDate'),
       toDate: sp.get('toDate'),
+      year: sp.get('year'),
       search: sp.get('search'),
       mineOnly: sp.get('mineOnly'),
       pendingDispatchOnly: sp.get('pendingDispatchOnly'),

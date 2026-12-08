@@ -70,7 +70,7 @@ const STATUS_BADGES: Record<
 };
 
 export default function ContractsPage() {
-  const { selectedBranchId, hasPermission } = usePortalAuth();
+  const { selectedBranchId, selectedYear, hasPermission } = usePortalAuth();
   const { locale, tr, ln } = useI18n();
   const trRef = useRef(tr);
   useEffect(() => {
@@ -142,6 +142,7 @@ export default function ContractsPage() {
     if (typeFilter) params.set('contractType', typeFilter);
     if (statusFilter) params.set('status', statusFilter);
     if (expiryAlertFilter) params.set('expiryAlert', expiryAlertFilter);
+    if (selectedYear !== null && !expiryAlertFilter) params.set('year', String(selectedYear));
 
     const expParams = new URLSearchParams();
     expParams.set('days', '30');
@@ -192,6 +193,7 @@ export default function ContractsPage() {
     page,
     debouncedSearch,
     selectedBranchId,
+    selectedYear,
     typeFilter,
     statusFilter,
     expiryAlertFilter,

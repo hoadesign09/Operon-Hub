@@ -148,7 +148,7 @@ function formatDurationShort(minutes: number, isEn: boolean): string {
 export default function ItRequestsPage() {
   const router = useRouter();
   const { locale, tr, ln } = useI18n();
-  const { hasPermission } = usePortalAuth();
+  const { hasPermission, selectedYear } = usePortalAuth();
   const isEn = locale === 'en';
 
   const canCreate = hasPermission('it_requests.create');
@@ -188,8 +188,12 @@ export default function ItRequestsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const summaryUrl =
+      selectedYear !== null
+        ? `/api/v1/it-requests/summary?year=${selectedYear}`
+        : '/api/v1/it-requests/summary';
     Promise.all([
-      fetch('/api/v1/it-requests/summary', { cache: 'no-store', signal: controller.signal }),
+      fetch(summaryUrl, { cache: 'no-store', signal: controller.signal }),
       fetch('/api/v1/it-requests/categories?includeInactive=true', {
         cache: 'no-store',
         signal: controller.signal,
@@ -208,7 +212,7 @@ export default function ItRequestsPage() {
         // Non-fatal metadata fetch
       });
     return () => controller.abort();
-  }, [reloadTick]);
+  }, [reloadTick, selectedYear]);
 
   useEffect(() => {
     if (tab === 'categories') {
@@ -225,6 +229,7 @@ export default function ItRequestsPage() {
     if (priorityFilter) params.set('priority', priorityFilter);
     if (categoryFilter) params.set('categoryId', categoryFilter);
     if (searchDebounced) params.set('search', searchDebounced);
+    if (selectedYear !== null) params.set('year', String(selectedYear));
 
     fetch(`/api/v1/it-requests?${params.toString()}`, {
       cache: 'no-store',
@@ -255,7 +260,7 @@ export default function ItRequestsPage() {
       });
 
     return () => controller.abort();
-  }, [tab, statusFilter, priorityFilter, categoryFilter, searchDebounced, page, reloadTick]);
+  }, [tab, statusFilter, priorityFilter, categoryFilter, searchDebounced, selectedYear, page, reloadTick]);
 
   function refreshAll() {
     if (tab !== 'categories') {
@@ -273,6 +278,7 @@ export default function ItRequestsPage() {
       if (priorityFilter) params.set('priority', priorityFilter);
       if (categoryFilter) params.set('categoryId', categoryFilter);
       if (searchDebounced) params.set('search', searchDebounced);
+      if (selectedYear !== null) params.set('year', String(selectedYear));
 
       const res = await fetch(`/api/v1/it-requests/export/excel?${params.toString()}`);
       if (!res.ok) return;

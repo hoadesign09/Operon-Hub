@@ -5,6 +5,10 @@ import { evaluateComplianceAlert } from '@/lib/portable/car-booking-calculator';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { formatDateTimeVN, formatDateVN } from '@/lib/portable/date-utils';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildStructuredPdfDocument,
   generatePdfBuffer,
   type PdfSignatureSlot,
@@ -61,6 +65,7 @@ const TRIP_TYPE_LABELS_VI: Record<string, string> = {
 export async function getCarBookingSummary(
   auth: AuthContext,
   branchIdParam?: string | null,
+  yearParam?: string | null,
 ): Promise<CarBookingSummaryStats> {
   const db = getDb();
   let filterBranchId: number | null = null;
@@ -125,6 +130,14 @@ export async function getCarBookingSummary(
       sql<number>`COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND start_time >= ${monthStart} THEN COALESCE(total_cost, 0) ELSE 0 END), 0)`.as('month_cost'),
     ])
     .where('deleted_at', 'is', null);
+
+  const parsedYear = parseOptionalYearParam(yearParam);
+  if (parsedYear !== null) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    bookingAgg = bookingAgg
+      .where('end_time', '>=', `${bounds.startDate} 00:00:00`)
+      .where('start_time', '<=', `${bounds.endDate} 23:59:59`);
+  }
 
   let vehiclesList = db
     .selectFrom('company_vehicles')

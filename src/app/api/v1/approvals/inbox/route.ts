@@ -11,6 +11,7 @@ export const GET = withAuth(
       scope: sp.get('scope'),
       moduleCode: sp.get('moduleCode'),
       status: sp.get('status'),
+      year: sp.get('year'),
       page: sp.get('page'),
       limit: sp.get('limit'),
     });

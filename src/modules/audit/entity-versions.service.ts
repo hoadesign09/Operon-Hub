@@ -6,6 +6,10 @@ import {
   type EntityVersionActionType,
 } from '@/config/database';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -106,6 +110,7 @@ export interface EntityVersionListFilter {
   search?: string | null;
   dateFrom?: string | null;
   dateTo?: string | null;
+  year?: string | null;
 }
 
 export interface EntityHistoryResponse {
@@ -479,8 +484,10 @@ export async function listEntityVersions(
   const trimmedEntityCode = filter.entityCode?.trim() || null;
   const normalizedAction = filter.actionType?.trim().toUpperCase() as EntityVersionActionType | undefined;
   const parsedActor = filter.actorId?.trim() ? Number(filter.actorId.trim()) : NaN;
-  const fromDate = parseDateBoundary(filter.dateFrom, false);
-  const toDate = parseDateBoundary(filter.dateTo, true);
+  const parsedYear = parseOptionalYearParam(filter.year);
+  const yearBounds = parsedYear !== null ? getCalendarYearBounds(parsedYear) : null;
+  const fromDate = parseDateBoundary(filter.dateFrom, false) ?? yearBounds?.startUtc ?? null;
+  const toDate = parseDateBoundary(filter.dateTo, true) ?? yearBounds?.endUtc ?? null;
   const searchKeyword = filter.search?.trim() ? `%${filter.search.trim()}%` : null;
 
   if (isLatestOnly) {

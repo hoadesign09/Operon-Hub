@@ -8,6 +8,7 @@ import {
   IconRefresh,
 } from '@tabler/icons-react';
 import { PayslipDetailModal } from '@/components/hrm/PayslipDetailModal';
+import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { SkeletonKpiGrid, SkeletonTable } from '@/components/ui/Skeleton';
 import { formatVND } from '@/lib/portable/currency-utils';
 import type { PayslipRowItem } from '@/modules/hrm/payroll/payroll.service';
@@ -32,8 +33,17 @@ export default function MyPayslipsPage() {
     trRef.current = tr;
   }, [tr]);
 
+  const { selectedYear: globalSelectedYear } = usePortalAuth();
   const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
+  const [yearOverride, setYearOverride] = useState<{ base: number | null; value: string } | null>(null);
+  const selectedYear =
+    yearOverride && yearOverride.base === globalSelectedYear
+      ? yearOverride.value
+      : globalSelectedYear !== null
+        ? String(globalSelectedYear)
+        : '';
+  const setSelectedYear = (nextYear: string) =>
+    setYearOverride({ base: globalSelectedYear, value: nextYear });
   const [data, setData] = useState<MyPayslipsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

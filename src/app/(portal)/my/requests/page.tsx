@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import {
   IconAlertCircle,
   IconBriefcase,
@@ -134,9 +135,16 @@ export default function MyRequestsPage() {
     trRef.current = tr;
   }, [tr]);
 
+  const { selectedYear: globalSelectedYear } = usePortalAuth();
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState<RequestTab>('LEAVE');
-  const [year, setYear] = useState<number>(currentYear);
+  const [yearOverride, setYearOverride] = useState<{ base: number | null; value: number } | null>(null);
+  const year =
+    yearOverride && yearOverride.base === globalSelectedYear
+      ? yearOverride.value
+      : (globalSelectedYear ?? currentYear);
+  const setYear = (nextYear: number) =>
+    setYearOverride({ base: globalSelectedYear, value: nextYear });
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [reloadTick, setReloadTick] = useState<number>(0);
 

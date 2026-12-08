@@ -5,6 +5,10 @@ import {
   type ApprovalRequestStatus,
   type DatabaseSchema,
 } from '@/config/database';
+import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
 import { dispatchApprovalCompletionHook } from '@/modules/approvals/approval-hooks';
 import {
   computeApprovalTransition,
@@ -506,6 +510,7 @@ export async function listApprovalInbox(
     scope?: string | null;
     moduleCode?: string | null;
     status?: string | null;
+    year?: string | null;
     page?: string | null;
     limit?: string | null;
   },
@@ -565,6 +570,15 @@ export async function listApprovalInbox(
     ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(query.status)
   ) {
     baseQuery = baseQuery.where('ar.status', '=', query.status as ApprovalRequestStatus);
+  }
+
+  // Pending-my-action tab MUST stay cross-year so Dec requests approved in Jan are never hidden
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null && scope !== 'pending_my_action') {
+    const bounds = getCalendarYearBounds(parsedYear);
+    baseQuery = baseQuery
+      .where('ar.created_at', '>=', bounds.startUtc)
+      .where('ar.created_at', '<=', bounds.endUtc);
   }
 
   const [countRow, rows] = await Promise.all([

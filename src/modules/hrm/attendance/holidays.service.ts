@@ -1,4 +1,5 @@
-import { getDb } from '@/config/database';
+import { getDb, type HolidayCalendarType } from '@/config/database';
+import { getCalendarYearBounds, shiftIsoDateByYears } from '@/lib/portable/fiscal-year-utils';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
 import {
@@ -6,9 +7,14 @@ import {
   canAccessBranch,
   getBranchScopeIds,
 } from '@/modules/auth/branch-scope';
+import {
+  assertHrmFiscalYearMutable,
+  recordRolloverLog,
+} from '@/modules/fiscal-years/fiscal-years.service';
 import { extractIsoDate } from '@/modules/hrm/attendance/attendance-calculator';
 import type {
   CreateHolidayInput,
+  RolloverHolidaysInput,
   UpdateHolidayInput,
 } from '@/modules/hrm/attendance/attendance.schema';
 import { AppError } from '@/shared/api-response';
@@ -22,7 +28,25 @@ export interface HolidayItem {
   name: string;
   nameEn: string | null;
   isPaid: boolean;
+  calendarType: HolidayCalendarType;
   note: string | null;
+}
+
+export interface HolidayRolloverResult {
+  sourceYear: number;
+  targetYear: number;
+  createdCount: number;
+  skippedCount: number;
+  ignoredOneTimeCount: number;
+  lunarHolidaysToReview: Array<{
+    sourceHolidayId: number;
+    sourceDate: string;
+    suggestedDate: string;
+    name: string;
+    nameEn: string | null;
+    branchId: number | null;
+    draftCreated: boolean;
+  }>;
 }
 
 export async function listHolidays(
@@ -53,6 +77,7 @@ export async function listHolidays(
       'h.name',
       'h.name_en',
       'h.is_paid',
+      'h.calendar_type',
       'h.note',
     ])
     .where('h.deleted_at', 'is', null);
@@ -88,6 +113,7 @@ export async function listHolidays(
     name: String(row.name),
     nameEn: row.name_en ? String(row.name_en) : null,
     isPaid: Number(row.is_paid) === 1,
+    calendarType: (row.calendar_type ?? 'SOLAR_FIXED') as HolidayCalendarType,
     note: row.note ? String(row.note) : null,
   }));
 }
@@ -145,6 +171,11 @@ export async function createHoliday(
   const db = getDb();
   const branchId = input.branchId ?? null;
   assertHolidayBranchWriteAllowed(auth, branchId);
+  await assertHrmFiscalYearMutable(
+    Number(input.holidayDate.slice(0, 4)),
+    auth,
+    `lịch ngày lễ năm ${input.holidayDate.slice(0, 4)}`,
+  );
 
   if (branchId !== null) {
     const branch = await db
@@ -168,6 +199,7 @@ export async function createHoliday(
       name: input.name,
       name_en: input.nameEn?.trim() || null,
       is_paid: input.isPaid ? 1 : 0,
+      calendar_type: input.calendarType ?? 'SOLAR_FIXED',
       note: input.note ?? null,
       created_by: auth.userId,
       updated_by: auth.userId,
@@ -202,7 +234,7 @@ export async function updateHoliday(
   const db = getDb();
   const current = await db
     .selectFrom('holidays')
-    .select(['id', 'branch_id', 'holiday_date', 'name', 'name_en', 'is_paid', 'note'])
+    .select(['id', 'branch_id', 'holiday_date', 'name', 'name_en', 'is_paid', 'calendar_type', 'note'])
     .where('id', '=', id)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -219,7 +251,15 @@ export async function updateHoliday(
       ? input.branchId
       : currentBranchId;
   assertHolidayBranchWriteAllowed(auth, nextBranchId);
-  const nextDate = input.holidayDate ?? extractIsoDate(current.holiday_date) ?? '';
+  const currentDateIso = extractIsoDate(current.holiday_date) ?? '';
+  const nextDate = input.holidayDate ?? currentDateIso;
+
+  const yearsToCheck = new Set<number>();
+  if (currentDateIso.length >= 4) yearsToCheck.add(Number(currentDateIso.slice(0, 4)));
+  if (nextDate.length >= 4) yearsToCheck.add(Number(nextDate.slice(0, 4)));
+  for (const y of yearsToCheck) {
+    await assertHrmFiscalYearMutable(y, auth, `lịch ngày lễ năm ${y}`);
+  }
 
   await assertNoDuplicateHoliday(nextBranchId, nextDate, id);
 
@@ -231,6 +271,7 @@ export async function updateHoliday(
       name: input.name ?? String(current.name),
       name_en: input.nameEn !== undefined ? input.nameEn?.trim() || null : current.name_en ?? null,
       is_paid: input.isPaid !== undefined ? (input.isPaid ? 1 : 0) : Number(current.is_paid),
+      calendar_type: input.calendarType ?? current.calendar_type,
       note:
         input.note !== undefined
           ? input.note
@@ -287,6 +328,14 @@ export async function deleteHoliday(
     auth,
     current.branch_id !== null ? Number(current.branch_id) : null,
   );
+  const currentYearStr = (extractIsoDate(current.holiday_date) ?? '').slice(0, 4);
+  if (/^\d{4}$/.test(currentYearStr)) {
+    await assertHrmFiscalYearMutable(
+      Number(currentYearStr),
+      auth,
+      `lịch ngày lễ năm ${currentYearStr}`,
+    );
+  }
 
   await db
     .updateTable('holidays')
@@ -322,4 +371,206 @@ export async function isHolidayDate(workDate: string, branchId: number): Promise
     .executeTakeFirst();
 
   return Boolean(found);
+}
+
+export async function rolloverHolidaysToYear(
+  input: RolloverHolidaysInput,
+  auth: AuthContext,
+  ipAddress: string | null,
+): Promise<HolidayRolloverResult> {
+  await assertHrmFiscalYearMutable(
+    input.targetYear,
+    auth,
+    `lịch ngày lễ năm ${input.targetYear}`,
+  );
+
+  const db = getDb();
+  const branchFilter = input.branchId ?? null;
+  if (branchFilter !== null) {
+    assertBranchAccess(auth, branchFilter, 'Chi nhánh không tồn tại.');
+  }
+
+  const branchScopeIds = getBranchScopeIds(auth);
+  const sourceBounds = getCalendarYearBounds(input.sourceYear);
+  const targetBounds = getCalendarYearBounds(input.targetYear);
+
+  let sourceQuery = db
+    .selectFrom('holidays')
+    .select([
+      'id',
+      'branch_id',
+      'holiday_date',
+      'name',
+      'name_en',
+      'is_paid',
+      'calendar_type',
+      'note',
+    ])
+    .where('deleted_at', 'is', null)
+    .where('holiday_date', '>=', sourceBounds.startDate)
+    .where('holiday_date', '<=', sourceBounds.endDate);
+
+  if (branchFilter !== null) {
+    sourceQuery = sourceQuery.where('branch_id', '=', branchFilter);
+  } else if (branchScopeIds) {
+    sourceQuery = sourceQuery.where('branch_id', 'in', branchScopeIds);
+  }
+
+  const [sourceRows, existingTargetRows] = await Promise.all([
+    sourceQuery.orderBy('holiday_date', 'asc').execute(),
+    db
+      .selectFrom('holidays')
+      .select(['branch_id', 'holiday_date'])
+      .where('deleted_at', 'is', null)
+      .where('holiday_date', '>=', targetBounds.startDate)
+      .where('holiday_date', '<=', targetBounds.endDate)
+      .execute(),
+  ]);
+
+  const existingKeys = new Set(
+    existingTargetRows.map(
+      (r) => `${r.branch_id === null ? 'ALL' : Number(r.branch_id)}:${extractIsoDate(r.holiday_date) ?? ''}`,
+    ),
+  );
+
+  const deltaYears = input.targetYear - input.sourceYear;
+  let createdCount = 0;
+  let skippedCount = 0;
+  let ignoredOneTimeCount = 0;
+  const lunarHolidaysToReview: HolidayRolloverResult['lunarHolidaysToReview'] = [];
+  const rowsToInsert: Array<{
+    branch_id: number | null;
+    holiday_date: string;
+    name: string;
+    name_en: string | null;
+    is_paid: number;
+    calendar_type: HolidayCalendarType;
+    note: string | null;
+    created_by: number;
+    updated_by: number;
+  }> = [];
+
+  for (const row of sourceRows) {
+    const rowBranchId = row.branch_id !== null ? Number(row.branch_id) : null;
+    if (rowBranchId === null && !auth.hasAllBranches) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const calendarType = (row.calendar_type ?? 'SOLAR_FIXED') as HolidayCalendarType;
+    if (calendarType === 'ONE_TIME') {
+      ignoredOneTimeCount += 1;
+      continue;
+    }
+
+    const sourceDate = extractIsoDate(row.holiday_date) ?? '';
+    const shiftedDate = shiftIsoDateByYears(sourceDate, deltaYears);
+    if (!shiftedDate) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const dupKey = `${rowBranchId === null ? 'ALL' : rowBranchId}:${shiftedDate}`;
+
+    if (calendarType === 'LUNAR_VARIABLE') {
+      let draftCreated = false;
+      if (input.includeLunarDrafts && !existingKeys.has(dupKey)) {
+        existingKeys.add(dupKey);
+        rowsToInsert.push({
+          branch_id: rowBranchId,
+          holiday_date: shiftedDate,
+          name: String(row.name),
+          name_en: row.name_en ? String(row.name_en) : null,
+          is_paid: Number(row.is_paid),
+          calendar_type: 'LUNAR_VARIABLE',
+          note: `[Cần rà soát ngày Âm lịch ${input.targetYear}] ${row.note ?? ''}`.trim(),
+          created_by: auth.userId,
+          updated_by: auth.userId,
+        });
+        createdCount += 1;
+        draftCreated = true;
+      } else if (existingKeys.has(dupKey)) {
+        skippedCount += 1;
+      }
+
+      lunarHolidaysToReview.push({
+        sourceHolidayId: Number(row.id),
+        sourceDate,
+        suggestedDate: shiftedDate,
+        name: String(row.name),
+        nameEn: row.name_en ? String(row.name_en) : null,
+        branchId: rowBranchId,
+        draftCreated,
+      });
+      continue;
+    }
+
+    if (existingKeys.has(dupKey)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    existingKeys.add(dupKey);
+    rowsToInsert.push({
+      branch_id: rowBranchId,
+      holiday_date: shiftedDate,
+      name: String(row.name),
+      name_en: row.name_en ? String(row.name_en) : null,
+      is_paid: Number(row.is_paid),
+      calendar_type: 'SOLAR_FIXED',
+      note: row.note ? String(row.note) : null,
+      created_by: auth.userId,
+      updated_by: auth.userId,
+    });
+    createdCount += 1;
+  }
+
+  if (rowsToInsert.length > 0) {
+    await db.transaction().execute(async (trx) => {
+      await trx.insertInto('holidays').values(rowsToInsert).execute();
+    });
+  }
+
+  await recordRolloverLog({
+    sourceYear: input.sourceYear,
+    targetYear: input.targetYear,
+    moduleCode: 'holidays',
+    branchId: branchFilter,
+    status: lunarHolidaysToReview.length > 0 ? 'PARTIAL' : 'COMPLETED',
+    summary: {
+      createdCount,
+      skippedCount,
+      ignoredOneTimeCount,
+      lunarToReviewCount: lunarHolidaysToReview.length,
+      includeLunarDrafts: input.includeLunarDrafts,
+    },
+    actorUserId: auth.userId,
+  });
+
+  await recordAuditLog({
+    userId: auth.userId,
+    moduleCode: 'hrm',
+    action: 'HOLIDAYS_ROLLOVER',
+    entityType: 'holidays',
+    entityId: `${input.sourceYear}->${input.targetYear}`,
+    newValues: {
+      sourceYear: input.sourceYear,
+      targetYear: input.targetYear,
+      branchId: branchFilter,
+      createdCount,
+      skippedCount,
+      ignoredOneTimeCount,
+      lunarToReviewCount: lunarHolidaysToReview.length,
+    },
+    ipAddress,
+  });
+
+  return {
+    sourceYear: input.sourceYear,
+    targetYear: input.targetYear,
+    createdCount,
+    skippedCount,
+    ignoredOneTimeCount,
+    lunarHolidaysToReview,
+  };
 }

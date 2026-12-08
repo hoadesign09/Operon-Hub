@@ -16,6 +16,7 @@ export const GET = withAuth(
       contractType: sp.get('contractType'),
       status: sp.get('status'),
       expiryAlert: sp.get('expiryAlert'),
+      year: sp.get('year'),
     });
     return ok(result.items, result.meta);
   },

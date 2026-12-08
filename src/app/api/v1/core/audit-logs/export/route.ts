@@ -25,6 +25,7 @@ export const GET = withAuth(
         search: sp.get('search'),
         dateFrom: sp.get('dateFrom'),
         dateTo: sp.get('dateTo'),
+        year: sp.get('year'),
       },
     });
 

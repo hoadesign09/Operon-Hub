@@ -159,7 +159,7 @@ function overlapsDay(startIso: string, endIso: string, dayStr: string): boolean 
 
 export default function CarBookingPage() {
   const { locale, tr, ln } = useI18n();
-  const { hasPermission, selectedBranchId } = usePortalAuth();
+  const { hasPermission, selectedBranchId, selectedYear } = usePortalAuth();
 
   const canCreate = hasPermission('car_booking.create');
   const canDispatch = hasPermission('car_booking.dispatch');
@@ -269,7 +269,10 @@ export default function CarBookingPage() {
   // Load KPI summary (single-flight deduplicated — zero StrictMode canceled fetches)
   useEffect(() => {
     let active = true;
-    const qs = branchFilter ? `?branchId=${branchFilter}` : '';
+    const sumParams = new URLSearchParams();
+    if (branchFilter) sumParams.set('branchId', branchFilter);
+    if (selectedYear !== null) sumParams.set('year', String(selectedYear));
+    const qs = sumParams.toString() ? `?${sumParams.toString()}` : '';
     const url = `/api/v1/car-booking/summary${qs}`;
 
     fetchCachedJson<{ success?: boolean; data?: CarBookingSummaryStats }>(url, {
@@ -290,7 +293,7 @@ export default function CarBookingPage() {
     return () => {
       active = false;
     };
-  }, [branchFilter, reloadTick]);
+  }, [branchFilter, selectedYear, reloadTick]);
 
   const fleetSearch = activeTab === 'vehicles' || activeTab === 'drivers' ? debouncedSearch : '';
   const isFleetTab = activeTab === 'vehicles' || activeTab === 'drivers';
@@ -382,6 +385,7 @@ export default function CarBookingPage() {
       if (vehicleFilter) params.set('vehicleId', vehicleFilter);
       if (fromDate) params.set('fromDate', fromDate);
       if (toDate) params.set('toDate', toDate);
+      if (selectedYear !== null && !fromDate && !toDate) params.set('year', String(selectedYear));
       if (pendingDispatchOnly && activeTab === 'bookings') {
         params.set('pendingDispatchOnly', '1');
       }
@@ -421,6 +425,7 @@ export default function CarBookingPage() {
     activeTab,
     isFleetTab,
     branchFilter,
+    selectedYear,
     calendarRange.from,
     calendarRange.to,
     page,
@@ -520,6 +525,7 @@ export default function CarBookingPage() {
     if (vehicleFilter) p.set('vehicleId', vehicleFilter);
     if (fromDate) p.set('fromDate', fromDate);
     if (toDate) p.set('toDate', toDate);
+    if (selectedYear !== null && !fromDate && !toDate) p.set('year', String(selectedYear));
     if (debouncedSearch) p.set('search', debouncedSearch);
     if (activeTab === 'mine') p.set('mineOnly', '1');
     if (pendingDispatchOnly && activeTab === 'bookings') p.set('pendingDispatchOnly', '1');
@@ -527,6 +533,7 @@ export default function CarBookingPage() {
     return `/api/v1/car-booking/bookings/export${qs ? `?${qs}` : ''}`;
   }, [
     branchFilter,
+    selectedYear,
     statusFilter,
     scopeFilter,
     vehicleFilter,

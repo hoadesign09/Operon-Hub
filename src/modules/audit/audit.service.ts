@@ -1,6 +1,10 @@
 import { sql } from 'kysely';
 import { getDb, type AuditLogActionType } from '@/config/database';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -73,6 +77,7 @@ export interface ListAuditLogsQuery {
   search?: string | null;
   dateFrom?: string | null;
   dateTo?: string | null;
+  year?: string | null;
 }
 
 const VALID_AUDIT_ACTION_TYPES = new Set<AuditLogActionType>([
@@ -222,8 +227,10 @@ export async function listAuditLogs(
   const trimmedEntityId = query.entityId?.trim() || null;
   const trimmedEntityCode = query.entityCode?.trim() || null;
   const parsedActor = query.actorId?.trim() ? Number(query.actorId.trim()) : NaN;
-  const fromDate = parseDateBoundary(query.dateFrom, false);
-  const toDate = parseDateBoundary(query.dateTo, true);
+  const parsedYear = parseOptionalYearParam(query.year);
+  const yearBounds = parsedYear !== null ? getCalendarYearBounds(parsedYear) : null;
+  const fromDate = parseDateBoundary(query.dateFrom, false) ?? yearBounds?.startUtc ?? null;
+  const toDate = parseDateBoundary(query.dateTo, true) ?? yearBounds?.endUtc ?? null;
   const searchKw = query.search?.trim() ? `%${query.search.trim()}%` : null;
 
   if (isLatestOnly) {

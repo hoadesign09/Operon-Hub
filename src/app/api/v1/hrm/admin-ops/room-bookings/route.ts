@@ -15,6 +15,7 @@ export const GET = withAuth(
       status: sp.get('status'),
       dateFrom: sp.get('dateFrom'),
       dateTo: sp.get('dateTo'),
+      year: sp.get('year'),
       mineOnly: sp.get('mineOnly'),
       search: sp.get('search'),
       page: sp.get('page'),

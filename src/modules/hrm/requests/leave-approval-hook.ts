@@ -52,6 +52,54 @@ export async function handleLeaveApprovalCompletion(
     return;
   }
 
+  const splitRows = await trx
+    .selectFrom('leave_request_year_splits')
+    .select(['leave_balance_id', 'year', 'days'])
+    .where('leave_request_id', '=', Number(leaveRow.id))
+    .orderBy('year', 'asc')
+    .execute();
+
+  if (splitRows.length > 0) {
+    for (const split of splitRows) {
+      const splitDays = Number(split.days);
+      if (splitDays <= 0) {
+        continue;
+      }
+
+      const balanceRow = await trx
+        .selectFrom('leave_balances')
+        .select(['id', 'used_days', 'pending_days'])
+        .where('id', '=', Number(split.leave_balance_id))
+        .where('deleted_at', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+
+      if (!balanceRow) {
+        continue;
+      }
+
+      const currentPending = Number(balanceRow.pending_days);
+      const currentUsed = Number(balanceRow.used_days);
+      const nextPending = roundLeaveDays(Math.max(0, currentPending - splitDays));
+      const nextUsed =
+        payload.nextStatus === 'APPROVED'
+          ? roundLeaveDays(currentUsed + splitDays)
+          : currentUsed;
+
+      await trx
+        .updateTable('leave_balances')
+        .set({
+          pending_days: nextPending,
+          used_days: nextUsed,
+          updated_by: payload.actorUserId,
+        })
+        .where('id', '=', Number(balanceRow.id))
+        .execute();
+    }
+    return;
+  }
+
+  // Fallback for historical leave requests created before leave_request_year_splits existed
   const leaveYear = toYear(leaveRow.start_date);
   const totalDays = Number(leaveRow.total_days);
 

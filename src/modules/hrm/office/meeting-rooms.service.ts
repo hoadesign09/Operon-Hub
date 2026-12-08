@@ -6,6 +6,10 @@ import {
 } from '@/config/database';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import {
+  getCalendarYearBounds,
+  parseOptionalYearParam,
+} from '@/lib/portable/fiscal-year-utils';
+import {
   buildPaginationMeta,
   parsePaginationParams,
   type PaginationMeta,
@@ -1051,6 +1055,7 @@ export async function listRoomBookings(
     status?: string | null;
     dateFrom?: string | null;
     dateTo?: string | null;
+    year?: string | null;
     mineOnly?: string | null;
     search?: string | null;
     page?: string | null;
@@ -1129,6 +1134,14 @@ export async function listRoomBookings(
 
   if (query.dateTo && /^\d{4}-\d{2}-\d{2}$/.test(query.dateTo.trim())) {
     baseQuery = baseQuery.where('room_bookings.start_time', '<=', `${query.dateTo.trim()} 23:59:59`);
+  }
+
+  const parsedYear = parseOptionalYearParam(query.year);
+  if (parsedYear !== null && !query.dateFrom && !query.dateTo) {
+    const bounds = getCalendarYearBounds(parsedYear);
+    baseQuery = baseQuery
+      .where('room_bookings.end_time', '>=', `${bounds.startDate} 00:00:00`)
+      .where('room_bookings.start_time', '<=', `${bounds.endDate} 23:59:59`);
   }
 
   if (mineOnly && selfEmployee) {
