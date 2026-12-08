@@ -710,7 +710,11 @@ export default function ProposalsPage() {
       ) : (
         <>
           {/* Filter Bar */}
-          <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:grid-cols-2 lg:grid-cols-5">
+          <div
+            className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:grid-cols-2 ${
+              branches.length > 1 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+            }`}
+          >
             <div className="relative lg:col-span-2">
               <IconSearch
                 size={15}
@@ -771,50 +775,48 @@ export default function ProposalsPage() {
               ))}
             </select>
 
-            <div className="flex gap-2">
+            <select
+              id="proposals-priority"
+              name="priority"
+              value={priorityFilter}
+              onChange={(e) => {
+                setPriorityFilter(e.target.value);
+                setPage(1);
+                setViewState('loading');
+              }}
+              aria-label={tr('Lọc theo độ ưu tiên', 'Filter by priority')}
+              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
+            >
+              <option value="">{tr('Mọi ưu tiên', 'All priorities')}</option>
+              {(Object.keys(PROPOSAL_PRIORITY_META) as ProposalPriorityKey[]).map((key) => (
+                <option key={key} value={key}>
+                  {locale === 'en'
+                    ? PROPOSAL_PRIORITY_META[key].en
+                    : PROPOSAL_PRIORITY_META[key].vi}
+                </option>
+              ))}
+            </select>
+            {branches.length > 1 && (
               <select
-                id="proposals-priority"
-                name="priority"
-                value={priorityFilter}
+                id="proposals-branch"
+                name="branchId"
+                value={branchFilter}
                 onChange={(e) => {
-                  setPriorityFilter(e.target.value);
+                  setBranchFilter(e.target.value);
                   setPage(1);
                   setViewState('loading');
                 }}
-                aria-label={tr('Lọc theo độ ưu tiên', 'Filter by priority')}
-                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
+                aria-label={tr('Lọc theo chi nhánh', 'Filter by branch')}
+                className="w-full min-w-[140px] rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
               >
-                <option value="">{tr('Mọi ưu tiên', 'All priorities')}</option>
-                {(Object.keys(PROPOSAL_PRIORITY_META) as ProposalPriorityKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {locale === 'en'
-                      ? PROPOSAL_PRIORITY_META[key].en
-                      : PROPOSAL_PRIORITY_META[key].vi}
+                <option value="">{tr('Mọi chi nhánh', 'All branches')}</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {ln(b.name, b.nameEn)}
                   </option>
                 ))}
               </select>
-              {branches.length > 1 && (
-                <select
-                  id="proposals-branch"
-                  name="branchId"
-                  value={branchFilter}
-                  onChange={(e) => {
-                    setBranchFilter(e.target.value);
-                    setPage(1);
-                    setViewState('loading');
-                  }}
-                  aria-label={tr('Lọc theo chi nhánh', 'Filter by branch')}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
-                >
-                  <option value="">{tr('Mọi chi nhánh', 'All branches')}</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {ln(b.name, b.nameEn)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+            )}
           </div>
 
           {/* 4 Mandatory States */}

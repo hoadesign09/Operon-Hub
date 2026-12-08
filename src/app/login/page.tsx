@@ -14,6 +14,8 @@ import {
 } from '@tabler/icons-react';
 import { LanguageSwitcher } from '@/components/portal/LanguageSwitcher';
 import { ThemeToggle } from '@/components/portal/ThemeToggle';
+import { Spinner } from '@/components/ui/Loading';
+import { useActionLock } from '@/lib/portable/use-action-lock';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 export default function LoginPage() {
@@ -22,38 +24,37 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isLocked: isSubmitting, runLocked } = useActionLock();
   const [errorMessage, setErrorMessage] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorMessage('');
-    setIsSubmitting(true);
+    await runLocked(async () => {
+      setErrorMessage('');
 
-    try {
-      const response = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
+      try {
+        const response = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
 
-      const json = (await response.json().catch(() => null)) as {
-        success?: boolean;
-        error?: { message?: string };
-      } | null;
+        const json = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          error?: { message?: string };
+        } | null;
 
-      if (!response.ok || !json?.success) {
-        setErrorMessage(json?.error?.message ?? t('login.failedError'));
-        return;
+        if (!response.ok || !json?.success) {
+          setErrorMessage(json?.error?.message ?? t('login.failedError'));
+          return;
+        }
+
+        router.replace('/dashboard');
+        router.refresh();
+      } catch {
+        setErrorMessage(t('login.networkError'));
       }
-
-      router.replace('/dashboard');
-      router.refresh();
-    } catch {
-      setErrorMessage(t('login.networkError'));
-    } finally {
-      setIsSubmitting(false);
-    }
+    }, 'login');
   }
 
   return (
@@ -205,9 +206,11 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded bg-[#1D4E89] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#163D6B] disabled:cursor-not-allowed disabled:opacity-60"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading mt-1 inline-flex w-full items-center justify-center gap-2 rounded bg-[#1D4E89] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#163D6B] disabled:cursor-not-allowed disabled:opacity-65"
             >
-              <IconLogin size={16} />
+              {isSubmitting ? <Spinner size="sm" tone="current" /> : <IconLogin size={16} />}
               <span>{isSubmitting ? t('login.submitting') : t('login.submit')}</span>
             </button>
           </form>

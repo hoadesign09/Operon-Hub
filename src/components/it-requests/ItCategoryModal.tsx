@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { ItRequestKind, ItRequestPriority } from '@/config/database';
 import type { ItCategoryOption } from '@/components/it-requests/ItRequestFormModal';
 import { useI18n } from '@/shared/i18n/I18nContext';
@@ -313,9 +314,12 @@ function ItCategoryModalBody({ editing, onClose, onSaved }: ItCategoryModalProps
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              {isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu danh mục', 'Save Category')}
+              {isSaving && <Spinner size="xs" tone="current" />}
+              <span>{isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu danh mục', 'Save Category')}</span>
             </button>
           </div>
         </form>

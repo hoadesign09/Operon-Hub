@@ -24,7 +24,7 @@ export const PATCH = withAuth<{ id: string }>(
     }
 
     const input = updateWorkflowSchema.parse(rawBody);
-    const updated = await updateWorkflow(workflowId, input, auth.userId, getRequestIp(request));
+    const updated = await updateWorkflow(workflowId, input, auth, getRequestIp(request));
     return ok(updated);
   },
   { permission: 'core.approvals.workflow_manage' },
@@ -35,7 +35,7 @@ export const DELETE = withAuth<{ id: string }>(
     const { id: rawId } = await context.params;
     const workflowId = parseWorkflowId(rawId);
 
-    await softDeleteWorkflow(workflowId, auth.userId, getRequestIp(request));
+    await softDeleteWorkflow(workflowId, auth, getRequestIp(request));
     return ok({ deleted: true, id: workflowId });
   },
   { permission: 'core.approvals.workflow_manage' },

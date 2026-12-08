@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconArrowsExchange, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import type { BudgetListItemDto } from './budget-ui.helpers';
@@ -227,11 +228,16 @@ export function BudgetTransferModal({
             <button
               type="submit"
               disabled={isSubmitting || exceedsSource || !fromBudget || !toBudget || numericAmount <= 0}
-              className="rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:opacity-50"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:opacity-50"
             >
-              {isSubmitting
-                ? tr('Đang điều chuyển...', 'Transferring...')
-                : tr('Xác nhận Điều chuyển', 'Confirm Transfer')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang điều chuyển...', 'Transferring...')
+                  : tr('Xác nhận Điều chuyển', 'Confirm Transfer')}
+              </span>
             </button>
           </div>
         </form>

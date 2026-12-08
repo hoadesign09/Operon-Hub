@@ -22,9 +22,10 @@ import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   isEmployeeWithinScope,
-  resolveEmployeeAccessScope,
+  resolveHrmRequestAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
 import { OVERTIME_REQUEST_ENTITY_TYPE } from '@/modules/hrm/requests/ot-trip-approval-hooks';
 import {
@@ -369,7 +370,11 @@ export async function listOvertimeRequests(
     if (!auth.isSuperAdmin && !auth.permissions.includes('hrm.requests.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem danh sách đơn tăng ca.', 403);
     }
-    const scope = await resolveEmployeeAccessScope(auth);
+    const branchScopeIds = getBranchScopeIds(auth);
+    if (branchScopeIds !== null) {
+      baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+    }
+    const scope = await resolveHrmRequestAccessScope(auth);
     if (scope.mode === 'BRANCH') {
       if (scope.branchIds.length === 0) {
         return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
@@ -515,10 +520,11 @@ export async function getOvertimeRequestDetail(
 
   const isOwner = empRow.user_id !== null && Number(empRow.user_id) === auth.userId;
   if (!isOwner) {
+    assertBranchAccess(auth, Number(empRow.branch_id), 'Không tìm thấy đơn tăng ca.');
     if (!auth.isSuperAdmin && !auth.permissions.includes('hrm.requests.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem đơn tăng ca này.', 403);
     }
-    const scope = await resolveEmployeeAccessScope(auth);
+    const scope = await resolveHrmRequestAccessScope(auth);
     const allowed = isEmployeeWithinScope(
       scope,
       {
@@ -647,6 +653,7 @@ export async function updateOvertimeRequest(
       'ot.id',
       'ot.employee_id',
       'e.user_id',
+      'e.branch_id',
       'ot.work_date',
       'ot.start_time',
       'ot.end_time',
@@ -663,6 +670,9 @@ export async function updateOvertimeRequest(
   }
 
   const isOwner = existing.user_id !== null && Number(existing.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(existing.branch_id), 'Không tìm thấy đơn tăng ca.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn chỉ có thể sửa đơn tăng ca của chính mình.', 403);
   }
@@ -773,6 +783,9 @@ export async function submitOvertimeRequest(
     }
 
     const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+    if (!isOwner) {
+      assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn tăng ca.');
+    }
     if (!isOwner && !auth.isSuperAdmin) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền gửi duyệt đơn tăng ca này.', 403);
     }
@@ -837,7 +850,7 @@ export async function cancelOvertimeRequest(
   const row = await db
     .selectFrom('overtime_requests as ot')
     .innerJoin('employees as e', 'e.id', 'ot.employee_id')
-    .select(['ot.id', 'ot.status', 'ot.approval_request_id', 'e.user_id'])
+    .select(['ot.id', 'ot.status', 'ot.approval_request_id', 'e.user_id', 'e.branch_id'])
     .where('ot.id', '=', id)
     .where('ot.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -847,6 +860,9 @@ export async function cancelOvertimeRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn tăng ca.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn tăng ca này.', 403);
   }
@@ -908,7 +924,7 @@ export async function softDeleteOvertimeRequest(
   const row = await db
     .selectFrom('overtime_requests as ot')
     .innerJoin('employees as e', 'e.id', 'ot.employee_id')
-    .select(['ot.id', 'ot.request_code', 'ot.status', 'e.user_id'])
+    .select(['ot.id', 'ot.request_code', 'ot.status', 'e.user_id', 'e.branch_id'])
     .where('ot.id', '=', id)
     .where('ot.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -918,6 +934,9 @@ export async function softDeleteOvertimeRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn tăng ca.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền xóa đơn tăng ca này.', 403);
   }

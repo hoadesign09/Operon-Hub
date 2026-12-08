@@ -18,6 +18,20 @@ const SENSITIVE_VIEWER_ROLES = new Set([
   'PAYROLL_ACCOUNTANT',
 ]);
 
+const HRM_REQUEST_MANAGEMENT_ROLES = new Set([
+  'SUPER_ADMIN',
+  'EXECUTIVE',
+  'HR_MANAGER',
+  'HR_STAFF',
+  'PAYROLL_ACCOUNTANT',
+  'DEPT_MANAGER',
+]);
+
+const HRM_REQUEST_MANAGEMENT_PERMISSIONS = [
+  'hrm.requests.approve',
+  'hrm.employees.update',
+] as const;
+
 export function canViewSensitiveEmployeeFields(
   auth: Pick<AuthContext, 'isSuperAdmin' | 'roles' | 'permissions' | 'userId'>,
   targetUserId: number | null,
@@ -32,6 +46,43 @@ export function canViewSensitiveEmployeeFields(
     return true;
   }
   return auth.roles.some((role) => SENSITIVE_VIEWER_ROLES.has(role.code));
+}
+
+export function canReadCrossEmployeeHrmRequests(
+  auth: Pick<AuthContext, 'isSuperAdmin' | 'roles' | 'permissions'>,
+): boolean {
+  if (auth.isSuperAdmin) {
+    return true;
+  }
+  if (auth.roles.some((role) => HRM_REQUEST_MANAGEMENT_ROLES.has(role.code))) {
+    return true;
+  }
+  return HRM_REQUEST_MANAGEMENT_PERMISSIONS.some((permission) =>
+    auth.permissions.includes(permission),
+  );
+}
+
+export async function resolveHrmRequestAccessScope(
+  auth: AuthContext,
+): Promise<EmployeeAccessScope> {
+  if (!canReadCrossEmployeeHrmRequests(auth)) {
+    const db = getDb();
+    const selfEmployee = await db
+      .selectFrom('employees')
+      .select(['id'])
+      .where('user_id', '=', auth.userId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+
+    return {
+      mode: 'OWN',
+      branchIds: [],
+      departmentIds: [],
+      selfEmployeeId: selfEmployee ? Number(selfEmployee.id) : null,
+    };
+  }
+
+  return resolveEmployeeAccessScope(auth);
 }
 
 export async function resolveEmployeeAccessScope(

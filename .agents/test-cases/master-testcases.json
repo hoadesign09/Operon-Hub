@@ -2813,10 +2813,10 @@
         "Đăng nhập manager.tech tạo đề xuất và gọi POST /approvals/[own-id]/action APPROVE"
       ],
       "expected_result": "Trưởng phòng ban/chi nhánh khác không thấy & nhận 403; không cho phép tự phê duyệt đề xuất của chính mình",
-      "actual_result": "FAIL (CRITICAL/HIGH) — Cả manager.tech và manager.hcm đều thấy và mở HTTP 200 đơn phòng FIN (xác nhận cả trên Chrome /approvals); manager.tech tự duyệt thành công HTTP 200",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — manager.tech & manager.hcm: /approvals/inbox=0 đơn FIN, /proposals/12 & /payments/12 & /approvals/16/history đều bị chặn 403/404; manager.tech tự APPROVE đơn của chính mình bị chặn 403 FORBIDDEN (self-CANCEL=200); Vitest rbac-security-hardening 6/6 PASS.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-RBAC-005",
@@ -2836,10 +2836,10 @@
         "HR_MANAGER gọi GET /payments/budgets/export/excel"
       ],
       "expected_result": "Không lộ PRJ-SECRET-01/đề xuất người khác; DEPT_MANAGER bị chặn 403 ngân sách phòng khác; HR_MANAGER bị chặn 403 xuất Excel ngân sách",
-      "actual_result": "FAIL (HIGH) — /payments/options lộ PRJ-SECRET-01 & 3 đề xuất & 5 quỹ ngân sách; DEPT_MANAGER đọc HTTP 200 ngân sách HR + chứng từ liên kết; HR_MANAGER tải được Excel 8362 bytes",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — employee.tech1: /payments/options trả projects=[]/proposals=0/budgets=0, /payments/budgets/options chỉ trả quỹ HQ không gắn phòng ban và mask toàn bộ số tiền về 0; manager.tech bị chặn 404 trên quỹ HR/MKT/OPS; hr.manager bị chặn 403 khi xuất Excel ngân sách.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-RBAC-006",
@@ -2856,10 +2856,10 @@
         "Gọi GET /hrm/employees/14/documents/1/download từ it.support, finance, pmo và /13/documents/2/download từ manager.tech"
       ],
       "expected_result": "Trả 403 FORBIDDEN cho mọi vai trò bị ẩn sensitive fields",
-      "actual_result": "FAIL (HIGH) — Cả 4 vai trò (IT_SUPPORT, FINANCE_ACCOUNTANT, PMO_MANAGER, DEPT_MANAGER) đều tải thành công HTTP 200 file CCCD PDF (45 bytes)",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — Cả 4 vai trò (it.support, finance, pmo, manager.tech) đều bị chặn 403 FORBIDDEN khi tải file CCCD PDF của nhân viên.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-RBAC-007",
@@ -2879,10 +2879,10 @@
         "manager.tech gọi GET /hrm/dashboard/summary so sánh kpis.assets với /admin-ops/assets"
       ],
       "expected_result": "hr.staff.hq bị chặn 403 khi ghi sang HCM; dashboard.kpis.assets chỉ đếm tài sản phòng TECH",
-      "actual_result": "FAIL (HIGH/MEDIUM) — hr.staff.hq tạo thành công HTTP 201 quyết định chuyển sang HCM & ngày lễ HCM; dashboard trả 5 tài sản toàn HQ thay vì 1 của TECH",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — hr.staff.hq bị chặn 404 khi ghi work-histories/holidays/shifts sang HCM và 403 khi tạo holiday toàn công ty (branchId=null); manager.tech dashboard.kpis.assets.total=1 khớp 100% với /hrm/admin-ops/assets của phòng TECH.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-RBAC-008",
@@ -2901,10 +2901,10 @@
         "employee.tech1 (non-member) gửi POST /tasks/1/comments trên dự án PUBLIC_COMPANY"
       ],
       "expected_result": "Chặn 403 toàn bộ PRIVATE_INVITE, BRANCH khác chi nhánh và chặn non-member comment/log time",
-      "actual_result": "FAIL (MEDIUM) — Chặn chuẩn 403 trên PRJ-SECRET-01 & PRJ-HCM-01, nhưng non-member EMPLOYEE vẫn tạo được comment HTTP 201 trên task của dự án PUBLIC_COMPANY",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — employee.tech1 bị chặn 403 trên PRJ-SECRET-01, 404 trên PRJ-HCM-01, và 403 PROJECT_CONTRIBUTE_DENIED khi non-member gửi POST /tasks/1/comments và POST /pm/timelogs.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-RBAC-009",
@@ -2921,10 +2921,10 @@
         "Gọi POST /api/v1/hrm/requests/leaves tạo đơn nghỉ phép cá nhân từ 3 tài khoản trên"
       ],
       "expected_result": "HTTP 201 — mọi nhân sự nội bộ đều tạo được đơn nghỉ phép cá nhân tại ESS",
-      "actual_result": "FAIL (MEDIUM Logic) — Cả 3 vai trò đều nhận 403 do thiếu quyền hrm.requests.create trong ROLE_DEFAULT_PERMISSIONS",
-      "status": "FAIL",
-      "last_task_id": "TASK-20261128-04",
-      "last_tested_at": "2026-11-28"
+      "actual_result": "PASS (Retest 2026-12-03) — Cả 3 tài khoản đơn vai trò it.support, finance, pmo đều tạo thành công đơn nghỉ phép cá nhân (HTTP 201). Lưu ý: phát hiện hệ quả rò rỉ quyền đọc đơn nghỉ phép của người khác, tách theo dõi tại TC-RBAC-010.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     },
     {
       "tc_id": "TC-AUD-001",
@@ -3485,6 +3485,381 @@
       "status": "PASS",
       "last_task_id": "TASK-20261129-04",
       "last_tested_at": "2026-11-29"
+    },
+    {
+      "tc_id": "TC-UXUI-001",
+      "module": "auth",
+      "feature": "ThemeToggle trên Mobile /login không hiển thị trùng lặp",
+      "spec_ref": "UX-001",
+      "target_files": [
+        "src/components/portal/ThemeToggle.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Viewport Mobile 390x844 tại /login",
+      "steps": [
+        "Mở /login ở 390x844",
+        "Kiểm tra nút ThemeToggle góc phải trên"
+      ],
+      "expected_result": "Chỉ hiển thị 1 nút ThemeToggle đơn",
+      "actual_result": "Trước fix: FAIL (trùng 2 bộ). Sau fix: PASS (visibleThemeBtns = 1)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-002",
+      "module": "core",
+      "feature": "Việt hóa trạng thái hệ thống & DB trên Dashboard",
+      "spec_ref": "UX-002",
+      "target_files": [
+        "src/components/system/SystemStatusCard.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Đã đăng nhập, ngôn ngữ VI tại /dashboard",
+      "steps": [
+        "Mở /dashboard ở 1440x900",
+        "Kiểm tra khối Trạng thái Ứng dụng & MySQL"
+      ],
+      "expected_result": "Hiển thị tiếng Việt (Hoạt động ổn định, Đang kết nối)",
+      "actual_result": "Trước fix: FAIL (HEALTHY/UP). Sau fix: PASS (Hoạt động ổn định, Đang kết nối)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-003",
+      "module": "core",
+      "feature": "Sidebar có tooltip title cho mục bị cắt chữ",
+      "spec_ref": "UX-003",
+      "target_files": [
+        "src/layouts/PortalShell.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900",
+      "steps": [
+        "Kiểm tra thuộc tính title trên các link & tiêu đề nhóm Sidebar bị truncate"
+      ],
+      "expected_result": "Đầy đủ thuộc tính title",
+      "actual_result": "Trước fix: FAIL (thiếu title). Sau fix: PASS (đủ title trên group & item)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-004",
+      "module": "core",
+      "feature": "Global Topbar Mobile 390x844 không tràn ngang & không đè nút Menu",
+      "spec_ref": "UX-004",
+      "target_files": [
+        "src/layouts/PortalShell.tsx",
+        "src/components/portal/ThemeToggle.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Mobile 390x844 sau đăng nhập",
+      "steps": [
+        "Đo scrollWidth của header & document",
+        "Kiểm tra nút Hamburger Menu"
+      ],
+      "expected_result": "scrollWidth <= 390px, nút Hamburger không bị đè",
+      "actual_result": "Trước fix: FAIL (471px > 390px, đè Hamburger). Sau fix: PASS (390px, thoáng hoàn toàn)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-005",
+      "module": "core",
+      "feature": "Hộp thư Phê duyệt Việt hóa loại đơn & có empty state timeline",
+      "spec_ref": "UX-005",
+      "target_files": [
+        "src/app/(portal)/approvals/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /approvals",
+      "steps": [
+        "Kiểm tra cột Yêu cầu",
+        "Mở modal chi tiết kiểm tra timeline & nút đóng"
+      ],
+      "expected_result": "Hiển thị tiếng Việt thân thiện, có empty state timeline & aria-label",
+      "actual_result": "Trước fix: FAIL (mã payments/PAYMENT_STANDARD). Sau fix: PASS (Thanh toán • Thanh toán tiêu chuẩn)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-006",
+      "module": "core",
+      "feature": "Phân quyền hệ thống Việt hóa phạm vi dữ liệu & tên phân hệ",
+      "spec_ref": "UX-006",
+      "target_files": [
+        "src/app/(portal)/settings/users-roles/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /settings/users-roles Tab Vai trò",
+      "steps": [
+        "Kiểm tra nhãn Phạm vi & tiêu đề nhóm quyền"
+      ],
+      "expected_result": "Hiển thị tiếng Việt (Toàn công ty, Theo chi nhánh, tên phân hệ)",
+      "actual_result": "Trước fix: FAIL (ALL/BRANCH, MODULE: CORE). Sau fix: PASS (100% tiếng Việt)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-007",
+      "module": "core",
+      "feature": "Luồng phê duyệt Việt hóa badge, dropdown Module & aria-label modal",
+      "spec_ref": "UX-007",
+      "target_files": [
+        "src/app/(portal)/settings/workflows/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /settings/workflows",
+      "steps": [
+        "Kiểm tra badge thẻ luồng, dropdown lọc & nút X modal"
+      ],
+      "expected_result": "100% tiếng Việt & có aria-label",
+      "actual_result": "Trước fix: FAIL (mã thô & dropdown lẫn tiếng Anh). Sau fix: PASS",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-008",
+      "module": "core",
+      "feature": "Bảng Nhật ký & Lịch sử Phiên bản không tràn ngang trên Desktop 1440px",
+      "spec_ref": "UX-008",
+      "target_files": [
+        "src/app/(portal)/settings/audit-logs/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /settings/audit-logs",
+      "steps": [
+        "Đo tableScrollWidth so với container",
+        "Kiểm tra cột SHA-256 & Lịch sử"
+      ],
+      "expected_result": "Bảng vừa khít 1155px, thấy đủ SHA-256 & Lịch sử",
+      "actual_result": "Trước fix: FAIL (1369px > 1155px, cắt cột). Sau fix: PASS (tableScrollW = 1155px)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-009",
+      "module": "core",
+      "feature": "Header nút & 2 ô chọn ngày trang Audit Logs căn chỉnh chuẩn",
+      "spec_ref": "UX-009",
+      "target_files": [
+        "src/app/(portal)/settings/audit-logs/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /settings/audit-logs",
+      "steps": [
+        "Kiểm tra hàng ngang 3 nút header",
+        "Kiểm tra nhãn 2 ô ngày"
+      ],
+      "expected_result": "3 nút cùng 1 hàng, 2 ô ngày có nhãn Từ ngày / Đến ngày",
+      "actual_result": "Trước fix: FAIL (rớt nút Tải lại, thiếu nhãn ngày). Sau fix: PASS (sameRow: true, đủ nhãn)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-010",
+      "module": "hrm",
+      "feature": "Banner & Toolbar 5 chế độ xem Cơ cấu tổ chức cân đối 1 hàng",
+      "spec_ref": "UX-010",
+      "target_files": [
+        "src/app/(portal)/hrm/organization/page.tsx",
+        "src/components/hrm/OrgChartTree.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /hrm/organization",
+      "steps": [
+        "Kiểm tra tương phản nút + Thêm phòng ban & 5 nút chế độ xem"
+      ],
+      "expected_result": "Nút CTA nền trắng tương phản, 2 nút banner & 5 nút Org Chart nằm 1 hàng",
+      "actual_result": "Trước fix: FAIL (chìm nền, rớt hàng). Sau fix: PASS (nền trắng, 1 hàng)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-011",
+      "module": "hrm",
+      "feature": "Badge trạng thái & nút Chi tiết bảng Nhân viên không rớt 2 dòng",
+      "spec_ref": "UX-011",
+      "target_files": [
+        "src/app/(portal)/hrm/employees/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /hrm/employees",
+      "steps": [
+        "Kiểm tra chiều cao badge Chính thức & nút Chi tiết"
+      ],
+      "expected_result": "Hiển thị gọn 1 dòng (whitespace-nowrap)",
+      "actual_result": "Trước fix: FAIL (rớt 2 dòng). Sau fix: PASS (badge 20px, nút 30px, 1 dòng)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-012",
+      "module": "hrm",
+      "feature": "Badge Đang cấp phát bảng Tài sản không rớt 2 dòng",
+      "spec_ref": "UX-012",
+      "target_files": [
+        "src/app/(portal)/hrm/office/assets/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /hrm/office/assets",
+      "steps": [
+        "Kiểm tra badge trạng thái Đang cấp phát"
+      ],
+      "expected_result": "Hiển thị gọn 1 dòng",
+      "actual_result": "Trước fix: FAIL (rớt 2 dòng). Sau fix: PASS (20px, 1 dòng)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-013",
+      "module": "hrm",
+      "feature": "Lịch tháng Phòng họp responsive 7 cột trên Mobile & sạch tiếng Anh",
+      "spec_ref": "UX-013",
+      "target_files": [
+        "src/app/(portal)/hrm/office/meeting-rooms/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Mobile 390x844 tại /hrm/office/meeting-rooms",
+      "steps": [
+        "Kiểm tra 7 cột T2-CN vừa khít 390px",
+        "Kiểm tra dropdown trạng thái"
+      ],
+      "expected_result": "Đủ 7 cột <= 390px, dropdown 100% tiếng Việt",
+      "actual_result": "Trước fix: FAIL (cắt T5-CN, lẫn Pending/Done). Sau fix: PASS (cnRight 357px <= 390px)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-014",
+      "module": "projects",
+      "feature": "Timesheets hiển thị thứ tiếng Việt T2-CN & đơn vị giờ",
+      "spec_ref": "UX-014",
+      "target_files": [
+        "src/app/(portal)/projects/timesheets/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /projects/timesheets",
+      "steps": [
+        "Kiểm tra 7 thẻ ngày & ô nhập số giờ"
+      ],
+      "expected_result": "T2-CN tiếng Việt & hậu tố giờ",
+      "actual_result": "Trước fix: FAIL (Mon..Sun, thiếu đơn vị). Sau fix: PASS",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-015",
+      "module": "projects",
+      "feature": "Workload Heatmap hiển thị tiêu đề thứ tiếng Việt T2-T7, CN",
+      "spec_ref": "UX-015",
+      "target_files": [
+        "src/components/projects/WorkloadHeatmap.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /projects/workload",
+      "steps": [
+        "Kiểm tra hàng header thứ trong bảng Heatmap"
+      ],
+      "expected_result": "T2-T7, CN theo locale VI",
+      "actual_result": "Trước fix: FAIL (TH, FR, SA, SU...). Sau fix: PASS",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-016",
+      "module": "projects",
+      "feature": "Biểu đồ Velocity Dashboard Dự án hiển thị đủ nhãn trục X mọi Sprint",
+      "spec_ref": "UX-016",
+      "target_files": [
+        "src/app/(portal)/projects/dashboard/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /projects/dashboard",
+      "steps": [
+        "Kiểm tra trục X biểu đồ Velocity"
+      ],
+      "expected_result": "Hiển thị đủ Sprint 01, Sprint 02, Sprint 03",
+      "actual_result": "Trước fix: FAIL (ẩn Sprint 02). Sau fix: PASS (đủ 3 nhãn)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-017",
+      "module": "services",
+      "feature": "Cụm điều khiển banner Đặt xe công tác nằm gọn 1 hàng trên Desktop",
+      "spec_ref": "UX-017",
+      "target_files": [
+        "src/app/(portal)/services/car-booking/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /services/car-booking",
+      "steps": [
+        "Kiểm tra 4 nút điều khiển trên banner"
+      ],
+      "expected_result": "Cả 4 nút cùng 1 hàng ngang",
+      "actual_result": "Trước fix: FAIL (rớt nút + Đặt xe công tác). Sau fix: PASS (1 hàng)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-UXUI-018",
+      "module": "services",
+      "feature": "Dropdown Mọi chi nhánh trang Đề xuất nội bộ không cắt chữ",
+      "spec_ref": "UX-018",
+      "target_files": [
+        "src/app/(portal)/services/proposals/page.tsx"
+      ],
+      "type": "UI",
+      "preconditions": "Desktop 1440x900 tại /services/proposals",
+      "steps": [
+        "Kiểm tra dropdown Mọi chi nhánh"
+      ],
+      "expected_result": "Hiển thị đủ chữ Mọi chi nhánh",
+      "actual_result": "Trước fix: FAIL (Mọi chi nhá). Sau fix: PASS (rộng 180px, đủ chữ)",
+      "status": "PASS",
+      "last_task_id": "UXUI-AUDIT-20261203",
+      "last_tested_at": "2026-12-03"
+    },
+    {
+      "tc_id": "TC-RBAC-010",
+      "module": "hrm",
+      "feature": "Cô lập phạm vi đọc đơn nghỉ phép ESS (OWN) cho các vai trò chuyên môn có dataScope=ALL (IT_SUPPORT, FINANCE_ACCOUNTANT, PMO_MANAGER)",
+      "spec_ref": "API-RBAC-08",
+      "target_files": [
+        "src/modules/hrm/employees/employees.scope.ts",
+        "src/modules/hrm/requests/leave-requests.service.ts",
+        "src/modules/hrm/requests/overtime-requests.service.ts",
+        "src/modules/hrm/requests/business-trip-requests.service.ts",
+        "src/modules/hrm/requests/leave-balances.service.ts"
+      ],
+      "type": "SECURITY",
+      "preconditions": "Các tài khoản đơn vai trò it.support, finance, pmo có hrm.requests.read (ESS) và role.dataScope=ALL; tồn tại đơn nghỉ phép DRAFT của nhân viên khác (NV0013, NV0014)",
+      "steps": [
+        "Đăng nhập it.support, finance, pmo gọi GET /api/v1/hrm/requests/leaves?limit=10",
+        "Gọi trực tiếp GET /api/v1/hrm/requests/leaves/2 (đơn của NV0014 — Lý Thị Ngọc Bích)"
+      ],
+      "expected_result": "Chỉ thấy đơn nghỉ phép của chính mình (OWN); gọi chi tiết đơn của nhân viên khác bị chặn 403/404",
+      "actual_result": "PASS (Loop 2 Retest 2026-12-03) — Cả 4 vai trò non-HR (it.support, finance, pmo, admin.ops.hq) đều chỉ thấy đơn/quỹ phép của chính mình trên leaves/overtimes/business-trips/leave-balances và bị chặn 403 FORBIDDEN khi gọi GET /leaves/2 (NV0014); 5 vai trò quản lý (hr.manager, hr.staff.hq, manager.tech, manager.hcm, payroll) giữ nguyên đúng phạm vi; Vitest rbac-security-hardening 20/20 PASS.",
+      "status": "PASS",
+      "last_task_id": "TASK-20261203-RBAC-RETEST",
+      "last_tested_at": "2026-12-03"
     }
   ],
   "runs": [
@@ -3946,6 +4321,81 @@
       "blocked": 0,
       "verdict": "PASS",
       "notes": "Full Pipeline TASK-20261129-04: 7 new Car Booking cases (TC-CAR-001..007) + 12 regression cases PASS; 89/89 Vitest files (279/279 tests) PASS; Live Chrome 6/6 E2E PASS (Light/Dark, VI/EN)."
+    },
+    {
+      "run_date": "2026-12-03",
+      "task_id": "UXUI-AUDIT-20261203-L1",
+      "total_executed": 18,
+      "passed": 0,
+      "failed": 18,
+      "regression_matched": [],
+      "test_log_file": ".agents/logs/test/2026-12-03_UXUI-AUDIT.test.log.md"
+    },
+    {
+      "run_date": "2026-12-03",
+      "task_id": "UXUI-AUDIT-20261203-RETEST",
+      "total_executed": 18,
+      "passed": 18,
+      "failed": 0,
+      "regression_matched": [
+        "TC-UXUI-001",
+        "TC-UXUI-002",
+        "TC-UXUI-003",
+        "TC-UXUI-004",
+        "TC-UXUI-005",
+        "TC-UXUI-006",
+        "TC-UXUI-007",
+        "TC-UXUI-008",
+        "TC-UXUI-009",
+        "TC-UXUI-010",
+        "TC-UXUI-011",
+        "TC-UXUI-012",
+        "TC-UXUI-013",
+        "TC-UXUI-014",
+        "TC-UXUI-015",
+        "TC-UXUI-016",
+        "TC-UXUI-017",
+        "TC-UXUI-018"
+      ],
+      "test_log_file": ".agents/logs/test/2026-12-03_UXUI-AUDIT.test.log.md"
+    },
+    {
+      "run_id": "RUN-20261203-RBAC-RETEST",
+      "task_id": "TASK-20261203-RBAC-RETEST",
+      "run_date": "2026-12-03",
+      "module": "rbac",
+      "total_executed": 7,
+      "passed": 6,
+      "failed": 1,
+      "status": "FAIL",
+      "verdict": "FAIL",
+      "regression_matched": [
+        "TC-RBAC-004",
+        "TC-RBAC-005",
+        "TC-RBAC-006",
+        "TC-RBAC-007",
+        "TC-RBAC-008",
+        "TC-RBAC-009"
+      ],
+      "test_log_file": ".agents/logs/test/2026-12-03_RBAC-RETEST.test.log.md",
+      "notes": "Retest 6 failed RBAC cases: 6/6 old FAIL cases (TC-RBAC-004..009) now PASS + Vitest 6/6 PASS. Uncovered 1 new security side-effect (TC-RBAC-010 FAIL): IT_SUPPORT, FINANCE_ACCOUNTANT, PMO_MANAGER leak all employees leave requests on GET /hrm/requests/leaves & /:id due to resolveEmployeeAccessScope() honoring role dataScope=ALL."
+    },
+    {
+      "run_id": "RUN-20261203-RBAC-RETEST-L2",
+      "task_id": "TASK-20261203-RBAC-RETEST",
+      "run_date": "2026-12-03",
+      "module": "rbac",
+      "total_executed": 28,
+      "passed": 28,
+      "failed": 0,
+      "status": "PASS",
+      "verdict": "PASS",
+      "regression_matched": [
+        "TC-RBAC-009",
+        "TC-RBAC-010"
+      ],
+      "test_log_file": ".agents/logs/test/2026-12-03_RBAC-RETEST.test.log.md",
+      "notes": "Loop 2 verification for TC-RBAC-010 fix: 28/28 live API checks PASS across leaves/overtimes/business-trips/leave-balances for specialist & management roles; 0 FAIL cases remaining across all 189 master test cases."
     }
   ]
 }

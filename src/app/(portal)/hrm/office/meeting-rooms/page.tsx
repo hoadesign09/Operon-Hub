@@ -753,10 +753,10 @@ export default function MeetingRoomsPage() {
               className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
             >
               <option value="ALL">{tr('Tất cả trạng thái', 'All Statuses')}</option>
-              <option value="PENDING">{tr('Chờ diễn ra (Pending)', 'Pending')}</option>
-              <option value="IN_PROGRESS">{tr('Đang diễn ra (In-progress)', 'In-progress')}</option>
-              <option value="DONE">{tr('Hoàn thành (Done)', 'Done')}</option>
-              <option value="CANCELLED">{tr('Đã hủy (Cancelled)', 'Cancelled')}</option>
+              <option value="PENDING">{tr('Chờ diễn ra', 'Pending')}</option>
+              <option value="IN_PROGRESS">{tr('Đang diễn ra', 'In-progress')}</option>
+              <option value="DONE">{tr('Hoàn thành', 'Done')}</option>
+              <option value="CANCELLED">{tr('Đã hủy', 'Cancelled')}</option>
             </select>
 
             <select
@@ -896,8 +896,8 @@ export default function MeetingRoomsPage() {
 
           {calendarMode === 'month' ? (
             <div className="overflow-x-auto">
-              <div className="min-w-[780px]">
-                <div className="mb-1.5 grid grid-cols-7 gap-2">
+              <div className="w-full md:min-w-[780px]">
+                <div className="mb-1.5 grid grid-cols-7 gap-1 md:gap-2">
                   {MONTH_WEEKDAY_HEADERS.map((wd) => (
                     <div
                       key={wd.en}
@@ -908,7 +908,7 @@ export default function MeetingRoomsPage() {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-7 gap-2">
+                <div className="grid grid-cols-7 gap-1 md:gap-2">
                   {monthDays.map((dayDate) => {
                     const iso = formatIsoDateLocal(dayDate);
                     const isCurrentMonth = dayDate.getMonth() === anchorMonth;
@@ -924,7 +924,7 @@ export default function MeetingRoomsPage() {
                     return (
                       <div
                         key={iso}
-                        className={`flex h-[116px] flex-col rounded-xl border p-2 transition ${
+                        className={`flex min-h-[60px] flex-col rounded-xl border p-1 transition md:h-[116px] md:p-2 ${
                           isToday
                             ? 'border-blue-400 bg-blue-50/40'
                             : !isCurrentMonth
@@ -934,12 +934,12 @@ export default function MeetingRoomsPage() {
                                 : 'border-slate-200 bg-white'
                         }`}
                       >
-                        <div className="mb-1.5 flex shrink-0 items-center justify-between">
+                        <div className="mb-1 flex shrink-0 items-center justify-between md:mb-1.5">
                           <button
                             type="button"
                             onClick={() => setDayModalDateIso(iso)}
                             title={tr('Xem tất cả lịch họp ngày này', 'View all bookings for this day')}
-                            className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold transition ${
+                            className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-bold transition md:px-1.5 ${
                               isToday
                                 ? 'bg-blue-600 text-white'
                                 : isPastDay
@@ -960,14 +960,38 @@ export default function MeetingRoomsPage() {
                                   startHour: isToday ? undefined : '09:00',
                                 })
                               }
-                              className="rounded-md p-0.5 text-slate-400 hover:bg-blue-100 hover:text-blue-700"
+                              className="hidden rounded-md p-0.5 text-slate-400 hover:bg-blue-100 hover:text-blue-700 md:inline-flex"
                             >
                               <IconPlus size={14} />
                             </button>
                           )}
                         </div>
 
-                        <div className="flex flex-1 flex-col justify-between gap-1 overflow-hidden">
+                        {/* Mobile compact dots indicator */}
+                        <button
+                          type="button"
+                          onClick={() => setDayModalDateIso(iso)}
+                          className="flex flex-1 flex-wrap content-start items-center gap-1 px-0.5 md:hidden"
+                          aria-label={tr(
+                            `${dayBookings.length} lịch họp ngày ${formatDateVN(iso)}`,
+                            `${dayBookings.length} bookings on ${formatDateVN(iso)}`,
+                          )}
+                        >
+                          {dayBookings.slice(0, 4).map((bk) => (
+                            <span
+                              key={bk.id}
+                              className={`h-1.5 w-1.5 rounded-full ${BOOKING_STATUS_META[bk.status].dotCls}`}
+                            />
+                          ))}
+                          {dayBookings.length > 4 && (
+                            <span className="text-[9px] font-bold text-blue-600">
+                              +{dayBookings.length - 4}
+                            </span>
+                          )}
+                        </button>
+
+                        {/* Desktop detailed booking pills */}
+                        <div className="hidden flex-1 flex-col justify-between gap-1 overflow-hidden md:flex">
                           <div className="space-y-1">
                             {visibleBookings.map((bk) => {
                               const meta = BOOKING_STATUS_META[bk.status];
@@ -1457,10 +1481,10 @@ export default function MeetingRoomsPage() {
               className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
             >
               <option value="ALL">{tr('Tất cả trạng thái', 'All Statuses')}</option>
-              <option value="PENDING">{tr('Chờ diễn ra (Pending)', 'Pending')}</option>
-              <option value="IN_PROGRESS">{tr('Đang diễn ra (In-progress)', 'In-progress')}</option>
-              <option value="DONE">{tr('Hoàn thành (Done)', 'Done')}</option>
-              <option value="CANCELLED">{tr('Đã hủy (Cancelled)', 'Cancelled')}</option>
+              <option value="PENDING">{tr('Chờ diễn ra', 'Pending')}</option>
+              <option value="IN_PROGRESS">{tr('Đang diễn ra', 'In-progress')}</option>
+              <option value="DONE">{tr('Hoàn thành', 'Done')}</option>
+              <option value="CANCELLED">{tr('Đã hủy', 'Cancelled')}</option>
             </select>
           </div>
 

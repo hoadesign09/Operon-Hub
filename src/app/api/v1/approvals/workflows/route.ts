@@ -6,12 +6,15 @@ import { AppError, created, ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async (request) => {
+  async (request, _context, auth) => {
     const sp = request.nextUrl.searchParams;
-    const workflows = await listWorkflows({
-      moduleCode: sp.get('moduleCode'),
-      requestType: sp.get('requestType'),
-    });
+    const workflows = await listWorkflows(
+      {
+        moduleCode: sp.get('moduleCode'),
+        requestType: sp.get('requestType'),
+      },
+      auth,
+    );
     return ok(workflows);
   },
   { permission: 'core.approvals.workflow_manage' },
@@ -25,7 +28,7 @@ export const POST = withAuth(
     }
 
     const input = createWorkflowSchema.parse(rawBody);
-    const workflow = await createWorkflow(input, auth.userId, getRequestIp(request));
+    const workflow = await createWorkflow(input, auth, getRequestIp(request));
     return created(workflow);
   },
   { permission: 'core.approvals.workflow_manage' },

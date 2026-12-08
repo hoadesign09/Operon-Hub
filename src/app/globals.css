@@ -325,6 +325,99 @@ html.dark .pg-skeleton {
 }
 
 /* ============================================================================
+   6.2 Precision Grid Unified Action Spinner, Progress Bar & Loading Overlay
+   ============================================================================ */
+@keyframes pg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pg-indeterminate-bar {
+  0% {
+    transform: translateX(-100%) scaleX(0.32);
+  }
+  50% {
+    transform: translateX(25%) scaleX(0.55);
+  }
+  100% {
+    transform: translateX(120%) scaleX(0.28);
+  }
+}
+
+.pg-spinner svg {
+  animation: pg-spin 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+
+.pg-btn-loading[data-loading="true"] {
+  pointer-events: none;
+  user-select: none;
+}
+
+.pg-nav-progress {
+  background-color: rgba(29, 78, 137, 0.12);
+}
+
+html.dark .pg-nav-progress {
+  background-color: rgba(110, 168, 254, 0.14);
+}
+
+.pg-nav-progress-bar {
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--pg-primary) 30%,
+    #3b82f6 65%,
+    var(--pg-primary) 100%
+  );
+  transform-origin: left center;
+  animation: pg-indeterminate-bar 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+html.dark .pg-nav-progress-bar {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #388bfd 30%,
+    #79c0ff 65%,
+    #388bfd 100%
+  );
+}
+
+.pg-loading-overlay {
+  background-color: rgba(248, 249, 251, 0.72);
+  backdrop-filter: blur(1.5px);
+}
+
+html.dark .pg-loading-overlay {
+  background-color: rgba(13, 17, 23, 0.68);
+  backdrop-filter: blur(1.5px);
+}
+
+.pg-loading-pill {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .pg-loading-pill {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* Harmonize existing Tabler IconLoader2 / animate-spin elements inside Portal */
+.portal-precision-grid .animate-spin {
+  animation: pg-spin 0.78s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-spinner svg,
+  .pg-nav-progress-bar,
+  .portal-precision-grid .animate-spin {
+    animation-duration: 2.2s;
+  }
+}
+
+/* ============================================================================
    7. PRECISION GRID (#5) GLOBAL DARK MODE SURFACE & SEMANTIC HARMONIZATION
    Scoped under html.dark .portal-precision-grid for 100% coverage across all
    portal pages, modals, drawers, tables, forms & login without breaking studio.

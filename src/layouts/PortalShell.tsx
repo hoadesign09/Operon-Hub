@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -45,6 +45,7 @@ import { usePortalAuth } from '@/components/portal/PortalAuthContext';
 import { ThemeToggle } from '@/components/portal/ThemeToggle';
 import { UserProfileMenu } from '@/components/portal/UserProfileMenu';
 import { QuickTimerWidget } from '@/components/projects/QuickTimerWidget';
+import { NavigationProgressBar } from '@/components/ui/Loading';
 import { SkeletonPortalShell } from '@/components/ui/Skeleton';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import {
@@ -181,6 +182,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="portal-precision-grid flex min-h-screen w-full bg-[#EFF1F4] text-slate-900">
+      <Suspense fallback={null}>
+        <NavigationProgressBar />
+      </Suspense>
       {/* Mobile Backdrop */}
       {isMobileMenuOpen && (
         <div
@@ -237,6 +241,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.key)}
+                  title={group.title}
                   className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[10px] font-bold tracking-wider text-slate-500 uppercase hover:bg-slate-200/60 hover:text-slate-800"
                 >
                   <span className="flex items-center gap-1.5 truncate">
@@ -269,6 +274,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                           <Link
                             key={item.href}
                             href={item.href}
+                            title={item.label}
                             onClick={() => setIsMobileMenuOpen(false)}
                             className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs transition ${
                               isActive
@@ -302,21 +308,21 @@ export function PortalShell({ children }: { children: ReactNode }) {
       {/* Main Precision Grid Full-Width Content Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Dense 48px Utility Topbar */}
-        <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-[#CFD6DF] bg-white px-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="sticky top-0 z-20 flex h-12 w-full max-w-full items-center justify-between gap-2 border-b border-[#CFD6DF] bg-white px-2.5 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="rounded border border-[#CFD6DF] bg-[#F8F9FB] p-1.5 text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#CFD6DF] bg-[#F8F9FB] text-slate-700 hover:bg-slate-100 lg:hidden"
               aria-label={t('common.openMenu')}
             >
               <IconMenu2 size={16} />
             </button>
-            <div className="min-w-0">
-              <div className="hidden items-center gap-1 text-[10px] font-semibold tracking-wide text-slate-500 uppercase sm:flex">
-                <span>{pageContext.groupTitle}</span>
-                <IconChevronRight size={11} />
-                <span className="text-[#1D4E89]">{pageContext.itemLabel}</span>
+            <div className="hidden min-w-0 sm:block">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+                <span className="truncate">{pageContext.groupTitle}</span>
+                <IconChevronRight size={11} className="shrink-0" />
+                <span className="truncate text-[#1D4E89]">{pageContext.itemLabel}</span>
               </div>
               <div className="truncate text-[13px] font-bold text-slate-900">
                 {pageContext.itemLabel}
@@ -324,15 +330,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <label className="flex items-center text-xs text-slate-600">
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+            <label className="flex min-w-0 items-center text-xs text-slate-600">
               <select
                 value={selectedBranchId ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
                   setSelectedBranchId(val ? Number(val) : null);
                 }}
-                className="h-8 max-w-[140px] rounded border border-[#BFC8D4] bg-white px-2 text-xs font-semibold text-slate-800 outline-none transition focus:border-[#1D4E89] sm:max-w-none sm:px-2.5"
+                aria-label={t('common.allBranches')}
+                className="h-8 max-w-[116px] truncate rounded border border-[#BFC8D4] bg-white px-1.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-[#1D4E89] sm:max-w-[200px] sm:px-2.5 lg:max-w-none"
               >
                 {user.hasAllBranches && <option value="">{t('common.allBranches')}</option>}
                 {user.branches.map((branch) => (

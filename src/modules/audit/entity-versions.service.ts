@@ -24,6 +24,8 @@ import {
   type VersionIntegrityIssue,
   type VersionIntegrityReport,
 } from '@/lib/portable/version-diff';
+import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { AppError } from '@/shared/api-response';
 
 export type DbExecutor = Kysely<DatabaseSchema> | Transaction<DatabaseSchema>;
@@ -461,8 +463,10 @@ function normalizeEntityRef(raw: string | null | undefined): string | null {
  */
 export async function listEntityVersions(
   filter: EntityVersionListFilter,
+  auth?: Pick<AuthContext, 'userId' | 'hasAllBranches' | 'branchIds'>,
 ): Promise<{ items: EntityVersionListItem[]; meta: PaginationMeta }> {
   const db = getDb();
+  const branchScopeIds = auth ? getBranchScopeIds(auth) : null;
   const pagination = parsePaginationParams(
     { page: filter.page, limit: filter.limit },
     { defaultLimit: 20, maxLimit: 100 },
@@ -516,6 +520,21 @@ export async function listEntityVersions(
     if (toDate) {
       aggBuilder = aggBuilder.where('ev_agg.created_at', '<=', toDate);
     }
+    if (auth && branchScopeIds !== null) {
+      aggBuilder = aggBuilder.where((eb) =>
+        eb.or([
+          eb('ev_agg.actor_id', '=', auth.userId),
+          eb.exists(
+            eb
+              .selectFrom('employees')
+              .select('employees.id')
+              .whereRef('employees.user_id', '=', 'ev_agg.actor_id')
+              .where('employees.deleted_at', 'is', null)
+              .where('employees.branch_id', 'in', branchScopeIds),
+          ),
+        ]),
+      );
+    }
 
     const latestAgg = aggBuilder
       .groupBy(['ev_agg.entity_type', 'ev_agg.entity_id'])
@@ -563,6 +582,21 @@ export async function listEntityVersions(
     }
     if (toDate) {
       groupedQuery = groupedQuery.where('entity_versions.created_at', '<=', toDate);
+    }
+    if (auth && branchScopeIds !== null) {
+      groupedQuery = groupedQuery.where((eb) =>
+        eb.or([
+          eb('entity_versions.actor_id', '=', auth.userId),
+          eb.exists(
+            eb
+              .selectFrom('employees')
+              .select('employees.id')
+              .whereRef('employees.user_id', '=', 'entity_versions.actor_id')
+              .where('employees.deleted_at', 'is', null)
+              .where('employees.branch_id', 'in', branchScopeIds),
+          ),
+        ]),
+      );
     }
     if (searchKeyword) {
       groupedQuery = groupedQuery.where((eb) =>
@@ -683,6 +717,21 @@ export async function listEntityVersions(
   }
   if (toDate) {
     baseQuery = baseQuery.where('entity_versions.created_at', '<=', toDate);
+  }
+  if (auth && branchScopeIds !== null) {
+    baseQuery = baseQuery.where((eb) =>
+      eb.or([
+        eb('entity_versions.actor_id', '=', auth.userId),
+        eb.exists(
+          eb
+            .selectFrom('employees')
+            .select('employees.id')
+            .whereRef('employees.user_id', '=', 'entity_versions.actor_id')
+            .where('employees.deleted_at', 'is', null)
+            .where('employees.branch_id', 'in', branchScopeIds),
+        ),
+      ]),
+    );
   }
   if (searchKeyword) {
     baseQuery = baseQuery.where((eb) =>

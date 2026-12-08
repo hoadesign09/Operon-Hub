@@ -180,7 +180,15 @@ export default function PortfolioDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={summary.recentSprints}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="sprintName" tick={{ fontSize: 10 }} />
+                  <XAxis
+                    dataKey="sprintName"
+                    interval={0}
+                    tick={{ fontSize: 10 }}
+                    tickFormatter={(val: string) => {
+                      const short = String(val ?? '').split(/[—–-]/)[0]?.trim() || String(val ?? '');
+                      return short.length > 16 ? `${short.slice(0, 15)}…` : short;
+                    }}
+                  />
                   <YAxis tick={{ fontSize: 10 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />

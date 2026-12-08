@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconArrowRight,
   IconEdit,
@@ -78,6 +79,43 @@ const APPROVER_TYPE_LABELS: Record<ApproverType, { vi: string; en: string }> = {
   ROLE: { vi: 'Theo Vai trò', en: 'By Role' },
   SPECIFIC_USER: { vi: 'Người dùng cụ thể', en: 'Specific User' },
 };
+
+const WORKFLOW_MODULE_OPTIONS = [
+  { value: 'hrm', vi: 'Hành chính Nhân sự (HRM)', en: 'Human Resources (HRM)' },
+  { value: 'proposals', vi: 'Đề xuất & Tờ trình', en: 'Proposals' },
+  { value: 'it_requests', vi: 'Yêu cầu Hỗ trợ IT', en: 'IT Requests' },
+  { value: 'payments', vi: 'Thanh toán & Ngân sách', en: 'Payments & Budgets' },
+  { value: 'car_booking', vi: 'Đặt xe Công tác', en: 'Car Booking' },
+  { value: 'projects', vi: 'Quản lý Dự án', en: 'Projects' },
+  { value: 'crm', vi: 'Quan hệ Khách hàng (CRM)', en: 'CRM' },
+  { value: 'core', vi: 'Nền tảng Hệ thống (Core)', en: 'Core Platform' },
+] as const;
+
+const WORKFLOW_REQUEST_TYPE_LABELS: Record<string, { vi: string; en: string }> = {
+  LEAVE: { vi: 'Nghỉ phép', en: 'Leave' },
+  OVERTIME: { vi: 'Tăng ca (OT)', en: 'Overtime' },
+  BUSINESS_TRIP: { vi: 'Công tác', en: 'Business Trip' },
+  PROPOSAL_STANDARD: { vi: 'Đề xuất tiêu chuẩn', en: 'Standard Proposal' },
+  PROPOSAL_HIGH_VALUE: { vi: 'Đề xuất giá trị cao', en: 'High-Value Proposal' },
+  IT_ACCESS_SOFTWARE: { vi: 'Cấp quyền & Phần mềm', en: 'Access & Software' },
+  IT_HARDWARE: { vi: 'Thiết bị & Phần cứng', en: 'Hardware Request' },
+  PAYMENT_STANDARD: { vi: 'Thanh toán tiêu chuẩn', en: 'Standard Payment' },
+  PAYMENT_HIGH_VALUE: { vi: 'Thanh toán giá trị cao', en: 'High-Value Payment' },
+  CAR_BOOKING: { vi: 'Đặt xe nội thành', en: 'Local Car Booking' },
+  CAR_BOOKING_INTER_CITY: { vi: 'Đặt xe đi tỉnh', en: 'Inter-City Car Booking' },
+};
+
+function formatWorkflowBadgeLabel(
+  modCode: string,
+  reqType: string,
+  locale: 'vi' | 'en',
+): string {
+  const mod = WORKFLOW_MODULE_OPTIONS.find((item) => item.value === modCode);
+  const req = WORKFLOW_REQUEST_TYPE_LABELS[reqType];
+  const modText = mod ? (locale === 'en' ? mod.en : mod.vi) : modCode;
+  const reqText = req ? (locale === 'en' ? req.en : req.vi) : reqType;
+  return `${modText} • ${reqText}`;
+}
 
 export default function WorkflowsSettingsPage() {
   const { locale, tr, ln } = useI18n();
@@ -361,15 +399,12 @@ export default function WorkflowsSettingsPage() {
             }}
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none"
           >
-            <option value="">{tr('Tất cả module', 'All modules')}</option>
-            <option value="hrm">HRM</option>
-            <option value="proposals">Proposals</option>
-            <option value="it_requests">IT Requests</option>
-            <option value="payments">Payments</option>
-            <option value="car_booking">Car Booking</option>
-            <option value="projects">Projects</option>
-            <option value="crm">CRM</option>
-            <option value="core">Core</option>
+            <option value="">{tr('Tất cả phân hệ', 'All modules')}</option>
+            {WORKFLOW_MODULE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {tr(opt.vi, opt.en)}
+              </option>
+            ))}
           </select>
           {canManage && (
             <button
@@ -441,8 +476,11 @@ export default function WorkflowsSettingsPage() {
                     <h2 className="text-base font-semibold text-slate-900">
                       {ln(wf.name, wf.nameEn)}
                     </h2>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
-                      {wf.moduleCode}/{wf.requestType}
+                    <span
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                      title={`${wf.moduleCode}/${wf.requestType}`}
+                    >
+                      {formatWorkflowBadgeLabel(wf.moduleCode, wf.requestType, locale)}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -540,6 +578,8 @@ export default function WorkflowsSettingsPage() {
                 type="button"
                 disabled={isSaving}
                 onClick={() => setIsModalOpen(false)}
+                aria-label={tr('Đóng', 'Close')}
+                title={tr('Đóng', 'Close')}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <IconX size={18} />
@@ -602,14 +642,11 @@ export default function WorkflowsSettingsPage() {
                     }
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
-                    <option value="hrm">HRM</option>
-                    <option value="proposals">Proposals</option>
-                    <option value="it_requests">IT Requests</option>
-                    <option value="payments">Payments</option>
-                    <option value="car_booking">Car Booking</option>
-                    <option value="projects">Projects</option>
-                    <option value="crm">CRM</option>
-                    <option value="core">Core</option>
+                    {WORKFLOW_MODULE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {tr(opt.vi, opt.en)}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -831,11 +868,16 @@ export default function WorkflowsSettingsPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  aria-busy={isSaving || undefined}
+                  data-loading={isSaving ? 'true' : undefined}
+                  className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {isSaving
-                    ? tr('Đang lưu...', 'Saving...')
-                    : tr('Lưu luồng duyệt', 'Save Workflow')}
+                  {isSaving && <Spinner size="xs" tone="current" />}
+                  <span>
+                    {isSaving
+                      ? tr('Đang lưu...', 'Saving...')
+                      : tr('Lưu luồng duyệt', 'Save Workflow')}
+                  </span>
                 </button>
               </div>
             </form>

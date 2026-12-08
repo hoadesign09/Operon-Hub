@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { canUserActOnApproval } from '@/modules/approvals/approvals.service';
+import {
+  canReadCrossEmployeeHrmRequests,
+  isEmployeeWithinScope,
+  type EmployeeAccessScope,
+} from '@/modules/hrm/employees/employees.scope';
 import { buildDualRailGroups } from '@/layouts/portal-navigation';
 import { getAuthorizedModules } from '@/modules/registry';
 
@@ -147,6 +152,102 @@ describe('RBAC Security Hardening (TASK-20261128-04)', () => {
       expect(hrefs).toContain('/services/it-requests');
       expect(hrefs).toContain('/services/proposals');
       expect(hrefs).toContain('/services/payments');
+    });
+  });
+
+  describe('TC-RBAC-010: ESS HRM request read scope isolation for specialist roles', () => {
+    it.each(['IT_SUPPORT', 'FINANCE_ACCOUNTANT', 'PMO_MANAGER', 'ADMIN_OPS', 'EMPLOYEE'])(
+      'restricts %s (even with dataScope=ALL & hrm.requests.read) to OWN scope',
+      (roleCode) => {
+        const allowed = canReadCrossEmployeeHrmRequests({
+          isSuperAdmin: false,
+          permissions: ['hrm.requests.read', 'hrm.requests.create', 'hrm.attendance.read'],
+          roles: [
+            {
+              id: 99,
+              code: roleCode,
+              name: roleCode,
+              dataScope: 'ALL',
+              branchId: null,
+            },
+          ],
+        });
+
+        expect(allowed).toBe(false);
+      },
+    );
+
+    it.each([
+      'SUPER_ADMIN',
+      'EXECUTIVE',
+      'HR_MANAGER',
+      'HR_STAFF',
+      'PAYROLL_ACCOUNTANT',
+      'DEPT_MANAGER',
+    ])('allows cross-employee HRM request scope resolution for management role %s', (roleCode) => {
+      const allowed = canReadCrossEmployeeHrmRequests({
+        isSuperAdmin: roleCode === 'SUPER_ADMIN',
+        permissions: ['hrm.requests.read'],
+        roles: [
+          {
+            id: 10,
+            code: roleCode,
+            name: roleCode,
+            dataScope: roleCode === 'DEPT_MANAGER' ? 'DEPARTMENT' : 'ALL',
+            branchId: null,
+          },
+        ],
+      });
+
+      expect(allowed).toBe(true);
+    });
+
+    it.each(['hrm.requests.approve', 'hrm.employees.update'])(
+      'allows cross-employee HRM request reading when actor holds %s permission',
+      (permission) => {
+        const allowed = canReadCrossEmployeeHrmRequests({
+          isSuperAdmin: false,
+          permissions: ['hrm.requests.read', permission],
+          roles: [
+            {
+              id: 50,
+              code: 'CUSTOM_REVIEWER',
+              name: 'Custom Reviewer',
+              dataScope: 'BRANCH',
+              branchId: 1,
+            },
+          ],
+        });
+
+        expect(allowed).toBe(true);
+      },
+    );
+
+    it('blocks reading other employees leave/OT/business-trip requests under forced OWN scope', () => {
+      const forcedOwnScope: EmployeeAccessScope = {
+        mode: 'OWN',
+        branchIds: [],
+        departmentIds: [],
+        selfEmployeeId: 11, // it.support (NV0011)
+      };
+
+      // Own request -> ALLOWED
+      expect(
+        isEmployeeWithinScope(
+          forcedOwnScope,
+          { id: 11, branchId: 1, departmentId: 4, userId: 101 },
+          101,
+        ),
+      ).toBe(true);
+
+      // Other employee's request (e.g. NV0014) -> BLOCKED
+      expect(
+        isEmployeeWithinScope(
+          forcedOwnScope,
+          { id: 14, branchId: 1, departmentId: 3, userId: 104 },
+          101,
+        ),
+      ).toBe(false);
     });
   });
 });

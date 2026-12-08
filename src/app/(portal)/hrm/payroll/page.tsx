@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconAlertTriangle,
   IconCalculator,
@@ -704,10 +705,16 @@ export default function HrmPayrollPage() {
                         <button
                           type="button"
                           disabled={actionBusy !== null}
+                          aria-busy={actionBusy === 'calculate' || undefined}
+                          data-loading={actionBusy === 'calculate' ? 'true' : undefined}
                           onClick={() => void handleCalculate()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                          className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                         >
-                          <IconCalculator size={15} />
+                          {actionBusy === 'calculate' ? (
+                            <Spinner size="xs" tone="current" />
+                          ) : (
+                            <IconCalculator size={15} />
+                          )}
                           <span>
                             {actionBusy === 'calculate'
                               ? tr('Đang tính lương...', 'Calculating...')
@@ -1222,11 +1229,16 @@ export default function HrmPayrollPage() {
                   <button
                     type="submit"
                     disabled={isSavingConfig}
-                    className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                    aria-busy={isSavingConfig || undefined}
+                    data-loading={isSavingConfig ? 'true' : undefined}
+                    className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                   >
-                    {isSavingConfig
-                      ? tr('Đang lưu cấu hình...', 'Saving configuration...')
-                      : tr('Lưu cấu hình', 'Save Configuration')}
+                    {isSavingConfig && <Spinner size="xs" tone="current" />}
+                    <span>
+                      {isSavingConfig
+                        ? tr('Đang lưu cấu hình...', 'Saving configuration...')
+                        : tr('Lưu cấu hình', 'Save Configuration')}
+                    </span>
                   </button>
                 </div>
               )}
@@ -1316,11 +1328,16 @@ export default function HrmPayrollPage() {
               <button
                 type="submit"
                 disabled={actionBusy === 'reopen'}
-                className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+                aria-busy={actionBusy === 'reopen' || undefined}
+                data-loading={actionBusy === 'reopen' ? 'true' : undefined}
+                className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
               >
-                {actionBusy === 'reopen'
-                  ? tr('Đang mở lại...', 'Reopening...')
-                  : tr('Xác nhận mở lại', 'Confirm Reopen')}
+                {actionBusy === 'reopen' && <Spinner size="xs" tone="current" />}
+                <span>
+                  {actionBusy === 'reopen'
+                    ? tr('Đang mở lại...', 'Reopening...')
+                    : tr('Xác nhận mở lại', 'Confirm Reopen')}
+                </span>
               </button>
             </div>
           </form>

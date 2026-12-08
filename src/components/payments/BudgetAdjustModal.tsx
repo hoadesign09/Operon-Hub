@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { IconArrowDownRight, IconArrowUpRight, IconX } from '@tabler/icons-react';
 import { formatVND } from '@/lib/portable/currency-utils';
+import { Spinner } from '@/components/ui/Loading';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import type { BudgetListItemDto } from './budget-ui.helpers';
 
@@ -197,11 +198,16 @@ export function BudgetAdjustModal({ budget, onClose, onAdjusted }: BudgetAdjustM
             <button
               type="submit"
               disabled={isSubmitting || isInvalidReduce || numericAmount <= 0}
-              className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {isSubmitting
-                ? tr('Đang ghi sổ...', 'Saving...')
-                : tr('Xác nhận Điều chỉnh', 'Confirm Adjustment')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang ghi sổ...', 'Saving...')
+                  : tr('Xác nhận Điều chỉnh', 'Confirm Adjustment')}
+              </span>
             </button>
           </div>
         </form>

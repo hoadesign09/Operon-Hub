@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { ProposalCategoryOption } from '@/components/proposals/proposal-ui.constants';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
@@ -260,9 +261,12 @@ export function ProposalCategoryModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu danh mục', 'Save Category')}
+              {isSaving && <Spinner size="xs" tone="current" />}
+              <span>{isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu danh mục', 'Save Category')}</span>
             </button>
           </div>
         </form>

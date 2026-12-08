@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { IconPlus, IconSend, IconTrash, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { formatVND } from '@/lib/portable/currency-utils';
 import { calculateProposalLineTotals } from '@/lib/portable/proposal-calculator';
 import { BudgetImpactPreview } from '@/components/payments/BudgetImpactPreview';
@@ -702,19 +703,26 @@ export function ProposalFormModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
             >
-              {isSaving
-                ? tr('Đang lưu...', 'Saving...')
-                : tr('Lưu nháp', 'Save Draft')}
+              {isSaving && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSaving
+                  ? tr('Đang lưu...', 'Saving...')
+                  : tr('Lưu nháp', 'Save Draft')}
+              </span>
             </button>
             <button
               type="button"
               disabled={isSaving}
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
               onClick={() => void submitForm(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              <IconSend size={15} />
+              {isSaving ? <Spinner size="xs" tone="current" /> : <IconSend size={15} />}
               <span>
                 {isSaving
                   ? tr('Đang gửi...', 'Submitting...')

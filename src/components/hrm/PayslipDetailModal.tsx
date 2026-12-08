@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconDownload,
   IconPlus,
@@ -610,12 +611,17 @@ export function PayslipDetailModal({
             <button
               type="button"
               disabled={isSaving}
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
               onClick={() => void handleSaveManual()}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {isSaving
-                ? tr('Đang lưu & tính lại...', 'Saving & recalculating...')
-                : tr('Lưu điều chỉnh', 'Save Adjustments')}
+              {isSaving && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSaving
+                  ? tr('Đang lưu & tính lại...', 'Saving & recalculating...')
+                  : tr('Lưu điều chỉnh', 'Save Adjustments')}
+              </span>
             </button>
           )}
         </div>

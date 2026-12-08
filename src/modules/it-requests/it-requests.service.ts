@@ -28,6 +28,7 @@ import {
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   IT_REQUEST_ACCESS_SOFTWARE_TYPE,
   IT_REQUEST_CODE_PREFIX,
@@ -697,9 +698,11 @@ export async function deleteItCategory(auth: AuthContext, categoryId: number): P
 // 2. ASSIGNABLE IT STAFF
 // ============================================================
 
-export async function listAssignableItStaff(): Promise<AssignableItStaffView[]> {
+export async function listAssignableItStaff(auth: AuthContext): Promise<AssignableItStaffView[]> {
   const db = getDb();
-  const staffRows = await db
+  const branchScope = getBranchScopeIds(auth);
+
+  let staffQuery = db
     .selectFrom('users as u')
     .innerJoin('user_roles as ur', 'ur.user_id', 'u.id')
     .innerJoin('roles as r', 'r.id', 'ur.role_id')
@@ -719,7 +722,20 @@ export async function listAssignableItStaff(): Promise<AssignableItStaffView[]> 
         eb('r.code', '=', 'IT_SUPPORT'),
         eb('p.code', '=', IT_REQUEST_PERMISSIONS.MANAGE),
       ]),
-    )
+    );
+
+  if (branchScope !== null) {
+    staffQuery = staffQuery
+      .leftJoin('user_branch_access as uba', 'uba.user_id', 'u.id')
+      .where((eb) =>
+        eb.or([
+          eb('e.branch_id', 'in', branchScope),
+          eb('uba.branch_id', 'in', branchScope),
+        ]),
+      );
+  }
+
+  const staffRows = await staffQuery
     .distinct()
     .orderBy('u.full_name', 'asc')
     .execute();
@@ -727,12 +743,18 @@ export async function listAssignableItStaff(): Promise<AssignableItStaffView[]> 
   const staffIds = staffRows.map((s) => Number(s.id));
   const openCountMap = new Map<number, number>();
   if (staffIds.length > 0) {
-    const counts = await db
+    let countsQuery = db
       .selectFrom('it_requests')
       .select(['assigned_to_user_id', (eb) => eb.fn.countAll<number>().as('cnt')])
       .where('assigned_to_user_id', 'in', staffIds)
       .where('status', 'in', ['OPEN', 'IN_PROGRESS', 'WAITING_USER'])
-      .where('deleted_at', 'is', null)
+      .where('deleted_at', 'is', null);
+
+    if (branchScope !== null) {
+      countsQuery = countsQuery.where('branch_id', 'in', branchScope);
+    }
+
+    const counts = await countsQuery
       .groupBy('assigned_to_user_id')
       .execute();
     for (const c of counts) {
@@ -816,6 +838,14 @@ export async function assertItRequestViewAccess(
     approvalRequestId: row.approval_request_id !== null ? Number(row.approval_request_id) : null,
   };
 
+  if (!auth.hasAllBranches) {
+    if (info.branchId !== null) {
+      assertBranchAccess(auth, info.branchId, 'Không tìm thấy yêu cầu hỗ trợ IT.');
+    } else if (info.requesterUserId !== auth.userId && info.assignedToUserId !== auth.userId) {
+      throw new AppError('IT_REQUEST_NOT_FOUND', 'Không tìm thấy yêu cầu hỗ trợ IT.', 404);
+    }
+  }
+
   if (
     isItManager(auth) ||
     auth.dataScope === 'ALL' ||
@@ -867,6 +897,22 @@ export async function listItRequests(
     .leftJoin('departments as d', 'd.id', 'r.department_id')
     .leftJoin('assets as a', 'a.id', 'r.asset_id')
     .where('r.deleted_at', 'is', null);
+
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope !== null) {
+    base = base.where((eb) =>
+      eb.or([
+        eb('r.branch_id', 'in', branchScope),
+        eb.and([
+          eb('r.branch_id', 'is', null),
+          eb.or([
+            eb('r.requester_user_id', '=', auth.userId),
+            eb('r.assigned_to_user_id', '=', auth.userId),
+          ]),
+        ]),
+      ]),
+    );
+  }
 
   if (!manager && auth.dataScope !== 'ALL') {
     base = base.where((eb) => {
@@ -1339,18 +1385,40 @@ export async function createItRequest(
   if (input.assetId) {
     const asset = await db
       .selectFrom('assets')
-      .select(['id'])
+      .select(['id', 'branch_id'])
       .where('id', '=', input.assetId)
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
     if (!asset) {
       throw new AppError('ASSET_NOT_FOUND', 'Tài sản liên kết không tồn tại.', 404);
     }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, asset.branch_id, 'Tài sản liên kết không tồn tại.');
+    }
   }
 
   const empCtx = await getUserEmployeeContext(auth.userId);
   const resolvedBranchId = input.branchId ?? empCtx.branchId ?? auth.branchIds[0] ?? null;
   const resolvedDepartmentId = input.departmentId ?? empCtx.departmentId ?? null;
+
+  if (!auth.hasAllBranches && resolvedBranchId !== null) {
+    assertBranchAccess(auth, resolvedBranchId, 'Không tìm thấy chi nhánh yêu cầu.');
+  }
+
+  if (input.departmentId) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.departmentId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+  }
   const resolvedPriority = input.priority ?? category.default_priority;
   const code = await generateNextItRequestCode();
 
@@ -1485,6 +1553,40 @@ export async function updateItRequest(
       throw new AppError('CATEGORY_NOT_FOUND', 'Danh mục hỗ trợ IT không hợp lệ.', 404);
     }
     nextKind = cat.request_kind;
+  }
+
+  if (input.branchId !== undefined && input.branchId !== null && !auth.hasAllBranches) {
+    assertBranchAccess(auth, input.branchId, 'Không tìm thấy chi nhánh yêu cầu.');
+  }
+
+  if (input.departmentId !== undefined && input.departmentId !== null) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.departmentId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+  }
+
+  if (input.assetId !== undefined && input.assetId !== null) {
+    const asset = await db
+      .selectFrom('assets')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.assetId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!asset) {
+      throw new AppError('ASSET_NOT_FOUND', 'Tài sản liên kết không tồn tại.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, asset.branch_id, 'Tài sản liên kết không tồn tại.');
+    }
   }
 
   const beforeSnapshot = await loadItRequestSnapshot(db, ticketId);
@@ -1769,6 +1871,27 @@ export async function assignItRequest(
       .executeTakeFirst();
     if (!user || user.status !== 'ACTIVE') {
       throw new AppError('USER_NOT_FOUND', 'Kỹ thuật viên được chọn không tồn tại hoặc đã bị khóa.', 404);
+    }
+    const branchScope = getBranchScopeIds(auth);
+    if (branchScope !== null) {
+      const inScope = await db
+        .selectFrom('users as u')
+        .leftJoin('employees as e', (join) =>
+          join.onRef('e.user_id', '=', 'u.id').on('e.deleted_at', 'is', null),
+        )
+        .leftJoin('user_branch_access as uba', 'uba.user_id', 'u.id')
+        .select(['u.id'])
+        .where('u.id', '=', input.assignedToUserId)
+        .where((eb) =>
+          eb.or([
+            eb('e.branch_id', 'in', branchScope),
+            eb('uba.branch_id', 'in', branchScope),
+          ]),
+        )
+        .executeTakeFirst();
+      if (!inScope) {
+        throw new AppError('USER_NOT_FOUND', 'Kỹ thuật viên được chọn không tồn tại hoặc đã bị khóa.', 404);
+      }
     }
     assigneeName = user.full_name;
   }

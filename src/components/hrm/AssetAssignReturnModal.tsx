@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import type { AssetListItem } from '@/modules/hrm/office/assets.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
@@ -264,17 +265,22 @@ export function AssetAssignReturnModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`rounded-xl px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className={`pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
                 mode === 'assign'
                   ? 'bg-blue-600 hover:bg-blue-700'
                   : 'bg-emerald-600 hover:bg-emerald-700'
               }`}
             >
-              {isSubmitting
-                ? tr('Đang xử lý...', 'Processing...')
-                : mode === 'assign'
-                  ? tr('Xác nhận cấp phát', 'Confirm Assignment')
-                  : tr('Xác nhận thu hồi', 'Confirm Return')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang xử lý...', 'Processing...')
+                  : mode === 'assign'
+                    ? tr('Xác nhận cấp phát', 'Confirm Assignment')
+                    : tr('Xác nhận thu hồi', 'Confirm Return')}
+              </span>
             </button>
           </div>
         </form>

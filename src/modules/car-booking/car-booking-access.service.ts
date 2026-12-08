@@ -1,6 +1,7 @@
 import type { Kysely, Transaction } from 'kysely';
 import { getDb, type DatabaseSchema } from '@/config/database';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, canAccessBranch } from '@/modules/auth/branch-scope';
 import { AppError } from '@/shared/api-response';
 
 export type CarBookingDbExecutor = Kysely<DatabaseSchema> | Transaction<DatabaseSchema>;
@@ -74,16 +75,11 @@ export function parseJsonStringArray(raw: unknown): string[] {
 }
 
 export function assertCarBranchAllowed(auth: AuthContext, branchId: number): void {
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
-    return;
-  }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'FORBIDDEN_BRANCH',
-      'Bạn không có quyền thao tác với đội xe hoặc phiếu đặt xe thuộc chi nhánh này.',
-      403,
-    );
-  }
+  assertBranchAccess(
+    auth,
+    branchId,
+    'Không tìm thấy dữ liệu đội xe hoặc phiếu đặt xe yêu cầu.',
+  );
 }
 
 export function canManageOrDispatchFleet(auth: AuthContext): boolean {
@@ -152,7 +148,7 @@ export async function canViewCarBookingRecord(
     return true;
   }
 
-  if (!auth.hasAllBranches && !auth.branchIds.includes(record.branchId)) {
+  if (!canAccessBranch(auth, record.branchId)) {
     return false;
   }
 

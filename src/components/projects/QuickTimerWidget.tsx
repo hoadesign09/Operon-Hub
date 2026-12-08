@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { IconAlertTriangle, IconPlayerStop, IconStopwatch } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { createTtlCache } from '@/lib/portable/ttl-cache';
 import type { TimeLogItemView } from '@/modules/projects/timelogs.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
@@ -209,12 +210,14 @@ export function QuickTimerWidget() {
       <button
         type="button"
         disabled={stopping}
+        aria-busy={stopping || undefined}
+        data-loading={stopping ? 'true' : undefined}
         onClick={() => void handleStop()}
-        className="inline-flex items-center gap-0.5 rounded-xs bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+        className="pg-btn-loading inline-flex items-center gap-1 rounded-xs bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-red-700 disabled:opacity-60"
         title={tr('Dừng bấm giờ', 'Stop timer')}
       >
-        <IconPlayerStop size={11} />
-        {tr('Dừng', 'Stop')}
+        {stopping ? <Spinner size="xs" tone="current" /> : <IconPlayerStop size={11} />}
+        <span>{tr('Dừng', 'Stop')}</span>
       </button>
     </div>
   );

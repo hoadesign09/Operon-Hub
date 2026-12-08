@@ -377,14 +377,14 @@ export default function AuditLogsSettingsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
           {canVerify && (
             <button
               type="button"
               onClick={() => setIsVerifyModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
             >
-              <IconShieldCheck size={16} />
+              <IconShieldCheck size={15} className="shrink-0" />
               <span>{tr('Kiểm tra Toàn vẹn (SHA-256)', 'Verify Integrity (SHA-256)')}</span>
             </button>
           )}
@@ -393,9 +393,9 @@ export default function AuditLogsSettingsPage() {
               type="button"
               disabled={isExporting}
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              <IconDownload size={16} />
+              <IconDownload size={15} className="shrink-0" />
               <span>
                 {isExporting
                   ? tr('Đang xuất...', 'Exporting...')
@@ -407,9 +407,9 @@ export default function AuditLogsSettingsPage() {
             type="button"
             disabled={viewState === 'loading'}
             onClick={triggerReload}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            <IconRefresh size={16} />
+            <IconRefresh size={15} className="shrink-0" />
             <span>{tr('Tải lại', 'Reload')}</span>
           </button>
         </div>
@@ -583,34 +583,44 @@ export default function AuditLogsSettingsPage() {
             />
           </div>
 
-          <input
-            id="audit-date-from"
-            name="dateFrom"
-            type="date"
-            value={dateFrom}
-            onChange={(e) => {
-              setViewState('loading');
-              setDateFrom(e.target.value);
-              setPage(1);
-            }}
-            aria-label={tr('Từ ngày', 'From date')}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
-          />
-
-          <div className="flex items-center gap-1.5">
+          <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 focus-within:border-blue-500">
+            <span className="shrink-0 text-xs font-medium text-slate-500">
+              {tr('Từ ngày:', 'From:')}
+            </span>
             <input
-              id="audit-date-to"
-              name="dateTo"
+              id="audit-date-from"
+              name="dateFrom"
               type="date"
-              value={dateTo}
+              value={dateFrom}
               onChange={(e) => {
                 setViewState('loading');
-                setDateTo(e.target.value);
+                setDateFrom(e.target.value);
                 setPage(1);
               }}
-              aria-label={tr('Đến ngày', 'To date')}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
+              aria-label={tr('Từ ngày', 'From date')}
+              className="w-full min-w-0 bg-transparent py-0.5 text-sm text-slate-700 outline-none"
             />
+          </label>
+
+          <div className="flex items-center gap-1.5">
+            <label className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 focus-within:border-blue-500">
+              <span className="shrink-0 text-xs font-medium text-slate-500">
+                {tr('Đến ngày:', 'To:')}
+              </span>
+              <input
+                id="audit-date-to"
+                name="dateTo"
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setViewState('loading');
+                  setDateTo(e.target.value);
+                  setPage(1);
+                }}
+                aria-label={tr('Đến ngày', 'To date')}
+                className="w-full min-w-0 bg-transparent py-0.5 text-sm text-slate-700 outline-none"
+              />
+            </label>
             {hasActiveFilters && (
               <button
                 type="button"
@@ -684,18 +694,20 @@ export default function AuditLogsSettingsPage() {
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+              <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">{tr('Cập nhật gần nhất', 'Last Modified')}</th>
-                  <th className="px-4 py-3">{tr('Loại mục / ID & Mã phiếu', 'Item Type / ID & Code')}</th>
-                  <th className="px-4 py-3">
-                    {latestOnly ? tr('Phiên bản mới nhất', 'Latest Ver') : tr('Phiên bản', 'Ver')}
+                  <th className="whitespace-nowrap px-2.5 py-2.5">{tr('Cập nhật', 'Modified')}</th>
+                  <th className="px-2.5 py-2.5">{tr('Loại mục / Mã phiếu', 'Item / Code')}</th>
+                  <th className="whitespace-nowrap px-2.5 py-2.5">
+                    {latestOnly ? tr('Phiên bản', 'Latest Ver') : tr('Bản', 'Ver')}
                   </th>
-                  <th className="px-4 py-3">{tr('Hành động gần nhất', 'Latest Action')}</th>
-                  <th className="px-4 py-3">{tr('Người thực hiện', 'Modified By')}</th>
-                  <th className="px-4 py-3">{tr('Tóm tắt thay đổi / Lý do', 'Change Summary / Comment')}</th>
-                  <th className="px-4 py-3">{tr('Mã SHA-256', 'SHA-256')}</th>
-                  <th className="px-4 py-3 text-right">{tr('Lịch sử', 'History')}</th>
+                  <th className="whitespace-nowrap px-2.5 py-2.5">{tr('Hành động', 'Action')}</th>
+                  <th className="px-2.5 py-2.5">{tr('Người thực hiện', 'Modified By')}</th>
+                  <th className="px-2.5 py-2.5">{tr('Tóm tắt thay đổi', 'Change Summary')}</th>
+                  <th className="whitespace-nowrap px-2.5 py-2.5">{tr('SHA-256', 'SHA-256')}</th>
+                  <th className="sticky right-0 bg-slate-50 px-2.5 py-2.5 text-right shadow-[-4px_0_6px_-4px_rgba(15,23,42,0.12)]">
+                    {tr('Lịch sử', 'History')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -725,30 +737,31 @@ export default function AuditLogsSettingsPage() {
                       onClick={openHistory}
                       className="cursor-pointer hover:bg-blue-50/40 transition-colors"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                         {formatDateTimeVN(ver.createdAt)}
                       </td>
-                      <td className="px-4 py-3 max-w-xs">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <td className="max-w-[185px] px-2.5 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1">
                           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
                             {entityDisplayName}
                           </span>
-                          <span className="font-mono text-xs font-bold text-blue-700 truncate">
+                          <span
+                            className="truncate font-mono text-xs font-bold text-blue-700"
+                            title={ver.entityCode ?? `#${ver.entityId}`}
+                          >
                             {ver.entityCode ?? `#${ver.entityId}`}
                           </span>
-                          {ver.entityCode && (
-                            <span className="font-mono text-[10px] text-slate-400">
-                              #{ver.entityId}
-                            </span>
-                          )}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                        <div
+                          className="mt-0.5 truncate text-[11px] text-slate-500"
+                          title={ver.entityLabel ?? `${entityDisplayName} #${ver.entityId}`}
+                        >
                           {ver.entityLabel ?? `${entityDisplayName} #${ver.entityId}`}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-blue-700">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <div className="flex items-center gap-1">
+                          <span className="rounded-md bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-bold text-blue-700">
                             {formatSharePointVersionNo(ver.versionNo)}
                           </span>
                           {latestOnly && totalVerCount > 1 && (
@@ -758,43 +771,51 @@ export default function AuditLogsSettingsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
                         <span
                           className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${badge.cls}`}
                         >
                           {tr(badge.vi, badge.en)}
                         </span>
-                        <div className="mt-0.5 font-mono text-[10px] text-slate-400">
-                          {ver.actionCode}
-                        </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="text-xs font-medium text-slate-900">
+                      <td className="max-w-[145px] px-2.5 py-2.5">
+                        <div
+                          className="truncate text-xs font-medium text-slate-900"
+                          title={ver.actorName ?? tr('Hệ thống', 'System')}
+                        >
                           {ver.actorName ?? tr('Hệ thống', 'System')}
                         </div>
-                        <div className="text-[11px] text-slate-500">{ver.actorEmail ?? '-'}</div>
+                        <div
+                          className="truncate text-[11px] text-slate-500"
+                          title={ver.actorEmail ?? '-'}
+                        >
+                          {ver.actorEmail ?? '-'}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 max-w-sm text-xs text-slate-700">
+                      <td className="max-w-[200px] px-2.5 py-2.5 text-xs text-slate-700">
                         <div className="line-clamp-2" title={friendlySummary}>
                           {friendlySummary}
                         </div>
                         {ver.changeReason && (
-                          <div className="mt-0.5 text-[11px] text-amber-700 truncate" title={ver.changeReason}>
-                            {tr('Ghi chú / Lý do:', 'Comment:')} {ver.changeReason}
+                          <div className="mt-0.5 truncate text-[11px] text-amber-700" title={ver.changeReason}>
+                            {tr('Lý do:', 'Comment:')} {ver.changeReason}
                           </div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-emerald-700">
-                        {ver.checksumShort}
+                      <td
+                        className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11px] text-emerald-700"
+                        title={ver.checksumShort}
+                      >
+                        {ver.checksumShort.slice(0, 8)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-2.5 py-2.5 text-right shadow-[-4px_0_6px_-4px_rgba(15,23,42,0.12)] group-hover:bg-blue-50/40">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openHistory();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                         >
                           <IconEye size={14} />
                           <span>

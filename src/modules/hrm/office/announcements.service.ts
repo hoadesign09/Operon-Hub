@@ -11,6 +11,7 @@ import {
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import type {
   CreateAnnouncementInput,
   UpdateAnnouncementInput,
@@ -105,7 +106,7 @@ async function resolveSelfEmployeeId(userId: number): Promise<number | null> {
 }
 
 function assertAnnouncementManageBranch(auth: AuthContext, branchId: number | null): void {
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
+  if (auth.hasAllBranches) {
     return;
   }
   if (branchId === null) {
@@ -115,13 +116,7 @@ function assertAnnouncementManageBranch(auth: AuthContext, branchId: number | nu
       403,
     );
   }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'FORBIDDEN_BRANCH',
-      'Bạn không có quyền quản trị thông báo thuộc chi nhánh này.',
-      403,
-    );
-  }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy thông báo nội bộ.');
 }
 
 async function notifyUrgentAnnouncementPublished(
@@ -225,17 +220,14 @@ export async function listAnnouncements(
     .innerJoin('users as author', 'author.id', 'announcements.author_id')
     .where('announcements.deleted_at', 'is', null);
 
-  if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-    if (auth.branchIds.length > 0) {
-      visibleQuery = visibleQuery.where((eb) =>
-        eb.or([
-          eb('announcements.branch_id', 'is', null),
-          eb('announcements.branch_id', 'in', auth.branchIds),
-        ]),
-      );
-    } else {
-      visibleQuery = visibleQuery.where('announcements.branch_id', 'is', null);
-    }
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds !== null) {
+    visibleQuery = visibleQuery.where((eb) =>
+      eb.or([
+        eb('announcements.branch_id', 'is', null),
+        eb('announcements.branch_id', 'in', branchScopeIds),
+      ]),
+    );
   }
 
   if (!canManage) {
@@ -427,8 +419,8 @@ export async function getAnnouncementDetail(id: number, auth: AuthContext): Prom
   }
 
   const branchId = row.branch_id !== null ? Number(row.branch_id) : null;
-  if (!auth.isSuperAdmin && !auth.hasAllBranches && branchId !== null && !auth.branchIds.includes(branchId)) {
-    throw new AppError('FORBIDDEN_BRANCH', 'Bạn không có quyền xem thông báo thuộc chi nhánh này.', 403);
+  if (branchId !== null) {
+    assertBranchAccess(auth, branchId, 'Không tìm thấy thông báo nội bộ.');
   }
 
   if (!canManage && row.status !== 'PUBLISHED') {

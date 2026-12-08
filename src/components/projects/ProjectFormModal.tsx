@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { PeoplePicker } from '@/components/ui/PeoplePicker';
 import type {
   ProjectHealthStatus,
@@ -545,21 +546,27 @@ export function ProjectFormModal({
           <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
               {tr('Hủy', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {isSubmitting
-                ? tr('Đang lưu...', 'Saving...')
-                : isEdit
-                  ? tr('Lưu thay đổi', 'Save Changes')
-                  : tr('Tạo dự án', 'Create Project')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang lưu...', 'Saving...')
+                  : isEdit
+                    ? tr('Lưu thay đổi', 'Save Changes')
+                    : tr('Tạo dự án', 'Create Project')}
+              </span>
             </button>
           </div>
         </form>

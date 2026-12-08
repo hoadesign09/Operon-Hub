@@ -6,8 +6,8 @@ import { ok } from '@/shared/api-response';
 export const dynamic = 'force-dynamic';
 
 export const GET = withAuth(
-  async () => {
-    const staff = await listAssignableItStaff();
+  async (_req, _ctx, auth) => {
+    const staff = await listAssignableItStaff(auth);
     return ok(staff);
   },
   { permission: IT_REQUEST_PERMISSIONS.MANAGE },

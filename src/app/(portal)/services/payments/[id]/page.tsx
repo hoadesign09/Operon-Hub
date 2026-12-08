@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -1508,9 +1509,14 @@ export default function PaymentDetailPage() {
               <button
                 type="submit"
                 disabled={isProcessingAction}
-                className="rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                aria-busy={isProcessingAction || undefined}
+                data-loading={isProcessingAction ? 'true' : undefined}
+                className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
               >
-                {tr('Xác nhận', 'Confirm')}
+                {isProcessingAction && <Spinner size="xs" tone="current" />}
+                <span>
+                  {isProcessingAction ? tr('Đang xử lý...', 'Processing...') : tr('Xác nhận', 'Confirm')}
+                </span>
               </button>
             </div>
           </form>

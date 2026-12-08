@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -571,10 +572,16 @@ export default function ProposalDetailPage() {
             <button
               type="button"
               disabled={isDownloadingPdf}
+              aria-busy={isDownloadingPdf || undefined}
+              data-loading={isDownloadingPdf ? 'true' : undefined}
               onClick={() => void handleDownloadPdf()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              <IconFileTypePdf size={15} className="text-rose-600" />
+              {isDownloadingPdf ? (
+                <Spinner size="xs" tone="primary" />
+              ) : (
+                <IconFileTypePdf size={15} className="text-rose-600" />
+              )}
               <span>
                 {isDownloadingPdf
                   ? tr('Đang xuất PDF...', 'Exporting PDF...')
@@ -1330,6 +1337,8 @@ export default function ProposalDetailPage() {
                 <button
                   type="button"
                   disabled={isActing}
+                  aria-busy={isActing || undefined}
+                  data-loading={isActing ? 'true' : undefined}
                   onClick={() =>
                     void handleStatusAction(executionModal, {
                       approvedBudget:
@@ -1337,9 +1346,10 @@ export default function ProposalDetailPage() {
                       executionNotes: executionNotesInput,
                     })
                   }
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {isActing ? tr('Đang lưu...', 'Saving...') : tr('Xác nhận', 'Confirm')}
+                  {isActing && <Spinner size="xs" tone="current" />}
+                  <span>{isActing ? tr('Đang lưu...', 'Saving...') : tr('Xác nhận', 'Confirm')}</span>
                 </button>
               </div>
             </div>

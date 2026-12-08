@@ -27,7 +27,7 @@ function getMondayIso(offsetWeeks: number): string {
 
 export default function ProjectTimesheetsPage() {
   const { user } = usePortalAuth();
-  const { tr } = useI18n();
+  const { locale, tr } = useI18n();
   const canApprove =
     user?.isSuperAdmin || user?.permissions.includes('pm.timelogs.approve');
 
@@ -275,17 +275,23 @@ export default function ProjectTimesheetsPage() {
           onChange={(e) => setLoggedDate(e.target.value)}
           className="rounded-xl border border-slate-200 px-3 py-2 text-xs md:col-span-2"
         />
-        <input
-          type="number"
-          step="0.25"
-          min="0.25"
-          max="24"
-          required
-          value={hours}
-          onChange={(e) => setHours(e.target.value)}
-          placeholder={tr('Số giờ', 'Hours')}
-          className="rounded-xl border border-slate-200 px-3 py-2 text-xs md:col-span-1"
-        />
+        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-blue-500 md:col-span-1">
+          <input
+            type="number"
+            step="0.25"
+            min="0.25"
+            max="24"
+            required
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            aria-label={tr('Số giờ thực hiện', 'Hours worked')}
+            placeholder={tr('Số giờ', 'Hours')}
+            className="w-full min-w-0 bg-transparent py-0.5 text-xs outline-none"
+          />
+          <span className="shrink-0 text-[11px] font-medium text-slate-400">
+            {tr('giờ', 'hrs')}
+          </span>
+        </div>
         <input
           type="text"
           value={desc}
@@ -306,14 +312,18 @@ export default function ProjectTimesheetsPage() {
       {/* Weekly Totals Strip */}
       <div className="grid grid-cols-7 gap-2">
         {weekDays.map((d) => {
+          const dt = dayjs(d);
+          const viWeekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+          const dayLabel =
+            locale === 'en'
+              ? dt.format('ddd DD/MM')
+              : `${viWeekdays[dt.day()]} ${dt.format('DD/MM')}`;
           const dayMins = logs
             .filter((l) => l.loggedDate === d)
             .reduce((s, l) => s + l.durationMinutes, 0);
           return (
             <div key={d} className="rounded-xl border border-slate-200 bg-white p-2.5 text-center">
-              <div className="text-[10px] font-semibold text-slate-500">
-                {dayjs(d).format('ddd DD/MM')}
-              </div>
+              <div className="text-[10px] font-semibold text-slate-500">{dayLabel}</div>
               <div className="mt-1 text-sm font-bold text-slate-900">
                 {Math.round((dayMins / 60) * 10) / 10}h
               </div>

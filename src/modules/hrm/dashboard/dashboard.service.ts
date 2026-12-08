@@ -8,6 +8,7 @@ import {
 } from '@/config/database';
 import { roundCurrency } from '@/lib/portable/currency-utils';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { canAccessBranch, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   buildAttendanceBreakdown,
   buildEmploymentStatusDistribution,
@@ -167,22 +168,18 @@ function parseMonthYear(query: { year?: string | null; month?: string | null }):
   return { year, month };
 }
 
-function resolveAllowedBranchFilter(auth: AuthContext, requestedBranchId: number | null): number[] | null {
+function resolveAllowedBranchFilter(
+  auth: AuthContext,
+  requestedBranchId: number | null,
+): { branchFilter: number[] | null; isOutOfScopeFilter: boolean } {
   if (requestedBranchId !== null) {
-    if (!auth.isSuperAdmin && !auth.hasAllBranches && !auth.branchIds.includes(requestedBranchId)) {
-      throw new AppError(
-        'FORBIDDEN_BRANCH',
-        'Bạn không có quyền xem dữ liệu tổng quan của chi nhánh này.',
-        403,
-      );
+    if (!canAccessBranch(auth, requestedBranchId)) {
+      return { branchFilter: [-1], isOutOfScopeFilter: true };
     }
-    return [requestedBranchId];
+    return { branchFilter: [requestedBranchId], isOutOfScopeFilter: false };
   }
 
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
-    return null; // All branches
-  }
-  return auth.branchIds;
+  return { branchFilter: getBranchScopeIds(auth), isOutOfScopeFilter: false };
 }
 
 export async function getHrmDashboardSummary(
@@ -202,7 +199,7 @@ export async function getHrmDashboardSummary(
     throw new AppError('INVALID_BRANCH_ID', 'ID chi nhánh không hợp lệ.', 400);
   }
 
-  const branchFilter = resolveAllowedBranchFilter(auth, requestedBranchId);
+  const { branchFilter, isOutOfScopeFilter } = resolveAllowedBranchFilter(auth, requestedBranchId);
   const db = getDb();
 
   // Stage 1: Resolve access scope, self employee profile & user's own pending approvals in parallel
@@ -245,7 +242,8 @@ export async function getHrmDashboardSummary(
   const expiryCutoffIso = toIsoDateOnly(expiryCutoffDate);
 
   const hasEmptyEmployeeScope =
-    (branchFilter !== null && branchFilter.length === 0) ||
+    isOutOfScopeFilter ||
+    (branchFilter !== null && (branchFilter.length === 0 || (branchFilter.length === 1 && branchFilter[0] === -1))) ||
     (scope.mode === 'DEPARTMENT' && scope.departmentIds.length === 0 && scope.selfEmployeeId === null) ||
     (scope.mode === 'OWN' && scope.selfEmployeeId === null);
 
@@ -321,8 +319,10 @@ export async function getHrmDashboardSummary(
     .where('announcements.deleted_at', 'is', null)
     .where('announcements.status', '=', 'PUBLISHED');
 
-  if (branchFilter !== null) {
-    if (branchFilter.length > 0) {
+  if (isOutOfScopeFilter) {
+    announcementsBase = announcementsBase.where('announcements.id', '=', -1);
+  } else if (branchFilter !== null) {
+    if (branchFilter.length > 0 && !(branchFilter.length === 1 && branchFilter[0] === -1)) {
       announcementsBase = announcementsBase.where((eb) =>
         eb.or([
           eb('announcements.branch_id', 'is', null),
@@ -422,7 +422,7 @@ export async function getHrmDashboardSummary(
       : Promise.resolve([]),
 
     // Pending approvals waiting for current user
-    visibility.canViewApprovals
+    visibility.canViewApprovals && !isOutOfScopeFilter
       ? (() => {
           let q = db
             .selectFrom('approval_requests')
@@ -467,7 +467,7 @@ export async function getHrmDashboardSummary(
       : Promise.resolve([]),
 
     // Payroll periods (STRICTLY guarded by canViewPayroll)
-    visibility.canViewPayroll
+    visibility.canViewPayroll && !isOutOfScopeFilter
       ? (() => {
           let q = db
             .selectFrom('payroll_periods')
@@ -502,13 +502,13 @@ export async function getHrmDashboardSummary(
       : Promise.resolve([]),
 
     // Assets inventory summary
-    visibility.canViewAssets
+    visibility.canViewAssets && !isOutOfScopeFilter
       ? (() => {
           if (scope.mode === 'DEPARTMENT') {
             if (scope.departmentIds.length === 0) {
               return Promise.resolve([]);
             }
-            return db
+            let deptAssetsQuery = db
               .selectFrom('assets')
               .innerJoin('asset_assignments', (join) =>
                 join
@@ -520,9 +520,11 @@ export async function getHrmDashboardSummary(
               .select(['assets.status', (eb) => eb.fn.count<number>('assets.id').as('cnt')])
               .where('assets.deleted_at', 'is', null)
               .where('employees.deleted_at', 'is', null)
-              .where('employees.department_id', 'in', scope.departmentIds)
-              .groupBy('assets.status')
-              .execute();
+              .where('employees.department_id', 'in', scope.departmentIds);
+            if (branchFilter !== null) {
+              deptAssetsQuery = deptAssetsQuery.where('assets.branch_id', 'in', branchFilter);
+            }
+            return deptAssetsQuery.groupBy('assets.status').execute();
           }
 
           let q = db
@@ -542,7 +544,7 @@ export async function getHrmDashboardSummary(
       : Promise.resolve([]),
 
     // Offboarding unreturned asset alerts
-    visibility.canViewAssets
+    visibility.canViewAssets && !isOutOfScopeFilter
       ? (() => {
           let q = db
             .selectFrom('asset_assignments')
@@ -555,15 +557,16 @@ export async function getHrmDashboardSummary(
             .where('employees.deleted_at', 'is', null)
             .where('employees.employment_status', 'in', ['RESIGNED', 'TERMINATED']);
 
-          if (scope.mode === 'DEPARTMENT') {
-            if (scope.departmentIds.length > 0) {
-              q = q.where('employees.department_id', 'in', scope.departmentIds);
+          if (branchFilter !== null) {
+            if (branchFilter.length > 0) {
+              q = q.where('assets.branch_id', 'in', branchFilter);
             } else {
               q = q.where('asset_assignments.id', '=', -1);
             }
-          } else if (branchFilter !== null) {
-            if (branchFilter.length > 0) {
-              q = q.where('assets.branch_id', 'in', branchFilter);
+          }
+          if (scope.mode === 'DEPARTMENT') {
+            if (scope.departmentIds.length > 0) {
+              q = q.where('employees.department_id', 'in', scope.departmentIds);
             } else {
               q = q.where('asset_assignments.id', '=', -1);
             }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconCoins, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { BudgetEnforcementMode, BudgetPeriodType } from '@/config/database';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import type { PaymentCategoryDto } from './payment-ui.helpers';
@@ -491,13 +492,18 @@ export function BudgetFormModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {isSubmitting
-                ? tr('Đang lưu...', 'Saving...')
-                : editingBudget
-                  ? tr('Cập nhật Quỹ Ngân sách', 'Update Budget Fund')
-                  : tr('Tạo Quỹ Ngân sách', 'Create Budget Fund')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang lưu...', 'Saving...')
+                  : editingBudget
+                    ? tr('Cập nhật Quỹ Ngân sách', 'Update Budget Fund')
+                    : tr('Tạo Quỹ Ngân sách', 'Create Budget Fund')}
+              </span>
             </button>
           </div>
         </form>

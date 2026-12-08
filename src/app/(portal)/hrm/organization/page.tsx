@@ -512,21 +512,21 @@ export default function HrmOrganizationPage() {
           </div>
 
           {canManage && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
               <button
                 type="button"
                 onClick={() => openCreateDepartment()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/30 transition hover:bg-blue-500 sm:text-sm"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#1D4E89] shadow-md transition hover:bg-slate-100 sm:text-sm"
               >
-                <IconPlus size={16} />
+                <IconPlus size={16} className="shrink-0" />
                 <span>{tr('Thêm phòng ban', 'Add Department')}</span>
               </button>
               <button
                 type="button"
                 onClick={openCreatePosition}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20 sm:text-sm"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/20 sm:text-sm"
               >
-                <IconBriefcase size={16} />
+                <IconBriefcase size={16} className="shrink-0" />
                 <span>{tr('Thêm chức danh', 'Add Position')}</span>
               </button>
             </div>

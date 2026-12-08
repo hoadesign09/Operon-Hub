@@ -11,9 +11,11 @@ import {
   IconSend,
   IconX,
 } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import type { PaginationMeta } from '@/lib/portable/pagination';
+import { useActionLock } from '@/lib/portable/use-action-lock';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -68,6 +70,43 @@ const ACTION_LABELS: Record<ApprovalHistoryRow['action'], { vi: string; en: stri
   CANCEL: { vi: 'Hủy đơn', en: 'Cancelled' },
 };
 
+const MODULE_LABELS: Record<string, { vi: string; en: string }> = {
+  core: { vi: 'Hệ thống', en: 'Core' },
+  hrm: { vi: 'Nhân sự', en: 'HRM' },
+  projects: { vi: 'Dự án', en: 'Projects' },
+  proposals: { vi: 'Đề xuất nội bộ', en: 'Proposals' },
+  it_requests: { vi: 'Hỗ trợ IT', en: 'IT Support' },
+  payments: { vi: 'Thanh toán', en: 'Payments' },
+  car_booking: { vi: 'Đặt xe công tác', en: 'Car Booking' },
+  crm: { vi: 'Khách hàng (CRM)', en: 'CRM' },
+};
+
+const REQUEST_TYPE_LABELS: Record<string, { vi: string; en: string }> = {
+  LEAVE: { vi: 'Nghỉ phép', en: 'Leave Request' },
+  OVERTIME: { vi: 'Tăng ca (OT)', en: 'Overtime' },
+  BUSINESS_TRIP: { vi: 'Đi công tác', en: 'Business Trip' },
+  PROPOSAL_STANDARD: { vi: 'Đề xuất tiêu chuẩn', en: 'Standard Proposal' },
+  PROPOSAL_HIGH_VALUE: { vi: 'Đề xuất giá trị cao', en: 'High-Value Proposal' },
+  IT_ACCESS_SOFTWARE: { vi: 'Cấp quyền & Phần mềm', en: 'Access & Software' },
+  IT_HARDWARE: { vi: 'Thiết bị & Phần cứng', en: 'Hardware Request' },
+  PAYMENT_STANDARD: { vi: 'Thanh toán tiêu chuẩn', en: 'Standard Payment' },
+  PAYMENT_HIGH_VALUE: { vi: 'Thanh toán giá trị cao', en: 'High-Value Payment' },
+  CAR_BOOKING: { vi: 'Đặt xe nội thành', en: 'Local Car Booking' },
+  CAR_BOOKING_INTER_CITY: { vi: 'Đặt xe đi tỉnh', en: 'Inter-City Car Booking' },
+};
+
+function formatRequestTypeLabel(
+  moduleCode: string,
+  requestType: string,
+  locale: 'vi' | 'en',
+): string {
+  const mod = MODULE_LABELS[moduleCode];
+  const req = REQUEST_TYPE_LABELS[requestType];
+  const modText = mod ? (locale === 'en' ? mod.en : mod.vi) : moduleCode;
+  const reqText = req ? (locale === 'en' ? req.en : req.vi) : requestType;
+  return `${modText} • ${reqText}`;
+}
+
 export default function ApprovalsInboxPage() {
   const { locale, tr, ln } = useI18n();
   const [scope, setScope] = useState<'pending_my_action' | 'sent_by_me'>('pending_my_action');
@@ -83,7 +122,7 @@ export default function ApprovalsInboxPage() {
   const [detail, setDetail] = useState<ApprovalDetailPayload | null>(null);
   const [comment, setComment] = useState('');
   const [actionError, setActionError] = useState('');
-  const [isActing, setIsActing] = useState(false);
+  const { isLocked: isActing, isKeyLocked, runLocked } = useActionLock();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -171,35 +210,34 @@ export default function ApprovalsInboxPage() {
       return;
     }
 
-    setActionError('');
-    setIsActing(true);
-    try {
-      const res = await fetch(`/api/v1/approvals/${detail.request.id}/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, comment: comment.trim() || undefined }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        success?: boolean;
-        error?: { message?: string };
-      } | null;
+    await runLocked(async () => {
+      setActionError('');
+      try {
+        const res = await fetch(`/api/v1/approvals/${detail.request.id}/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, comment: comment.trim() || undefined }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: { message?: string };
+        } | null;
 
-      if (!res.ok || !json?.success) {
+        if (!res.ok || !json?.success) {
+          setActionError(
+            json?.error?.message ?? tr('Không thể xử lý yêu cầu.', 'Unable to process the request.'),
+          );
+          return;
+        }
+
+        setDetail(null);
+        triggerReload();
+      } catch {
         setActionError(
-          json?.error?.message ?? tr('Không thể xử lý yêu cầu.', 'Unable to process the request.'),
+          tr('Lỗi kết nối khi xử lý phê duyệt.', 'Connection error while processing approval.'),
         );
-        return;
       }
-
-      setDetail(null);
-      triggerReload();
-    } catch {
-      setActionError(
-        tr('Lỗi kết nối khi xử lý phê duyệt.', 'Connection error while processing approval.'),
-      );
-    } finally {
-      setIsActing(false);
-    }
+    }, action);
   }
 
   const resolvedErrorMessage =
@@ -348,8 +386,11 @@ export default function ApprovalsInboxPage() {
                     <tr key={item.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900">{item.title}</div>
-                        <div className="font-mono text-[11px] text-slate-500">
-                          {item.moduleCode}/{item.requestType}
+                        <div
+                          className="mt-0.5 text-[11px] text-slate-500"
+                          title={`${item.moduleCode}/${item.requestType}`}
+                        >
+                          {formatRequestTypeLabel(item.moduleCode, item.requestType, locale)}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">
@@ -443,6 +484,8 @@ export default function ApprovalsInboxPage() {
                 type="button"
                 disabled={isActing}
                 onClick={() => setDetail(null)}
+                aria-label={tr('Đóng', 'Close')}
+                title={tr('Đóng', 'Close')}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <IconX size={18} />
@@ -507,23 +550,29 @@ export default function ApprovalsInboxPage() {
               <h3 className="text-xs font-semibold uppercase text-slate-500">
                 {tr('Lịch sử xử lý (Timeline)', 'Approval Timeline')}
               </h3>
-              <ol className="mt-2.5 space-y-2.5 border-l-2 border-slate-200 pl-4">
-                {detail.histories.map((h) => (
-                  <li key={h.id} className="text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-800">
-                        {h.actorName ?? tr('Hệ thống', 'System')} —{' '}
-                        {locale === 'en' ? ACTION_LABELS[h.action].en : ACTION_LABELS[h.action].vi}{' '}
-                        ({tr('Bước', 'Step')} {h.stepOrder})
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {formatDateTimeVN(h.actedAt)}
-                      </span>
-                    </div>
-                    {h.comment && <p className="mt-0.5 text-slate-600">{h.comment}</p>}
-                  </li>
-                ))}
-              </ol>
+              {detail.histories.length === 0 ? (
+                <p className="mt-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-3 text-xs text-slate-500">
+                  {tr('Chưa có lịch sử xử lý cho yêu cầu này.', 'No approval history recorded yet.')}
+                </p>
+              ) : (
+                <ol className="mt-2.5 space-y-2.5 border-l-2 border-slate-200 pl-4">
+                  {detail.histories.map((h) => (
+                    <li key={h.id} className="text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-800">
+                          {h.actorName ?? tr('Hệ thống', 'System')} —{' '}
+                          {locale === 'en' ? ACTION_LABELS[h.action].en : ACTION_LABELS[h.action].vi}{' '}
+                          ({tr('Bước', 'Step')} {h.stepOrder})
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {formatDateTimeVN(h.actedAt)}
+                        </span>
+                      </div>
+                      {h.comment && <p className="mt-0.5 text-slate-600">{h.comment}</p>}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             {(detail.canApproveOrReject || detail.canCancel) && (
@@ -555,10 +604,17 @@ export default function ApprovalsInboxPage() {
                     <button
                       type="button"
                       disabled={isActing}
+                      aria-busy={isKeyLocked('CANCEL') || undefined}
+                      data-loading={isKeyLocked('CANCEL') ? 'true' : undefined}
                       onClick={() => void handleAction('CANCEL')}
-                      className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                     >
-                      {tr('Hủy đơn', 'Cancel Request')}
+                      {isKeyLocked('CANCEL') && <Spinner size="xs" tone="current" />}
+                      <span>
+                        {isKeyLocked('CANCEL')
+                          ? tr('Đang hủy...', 'Cancelling...')
+                          : tr('Hủy đơn', 'Cancel Request')}
+                      </span>
                     </button>
                   )}
                   {detail.canApproveOrReject && (
@@ -566,20 +622,35 @@ export default function ApprovalsInboxPage() {
                       <button
                         type="button"
                         disabled={isActing}
+                        aria-busy={isKeyLocked('REJECT') || undefined}
+                        data-loading={isKeyLocked('REJECT') ? 'true' : undefined}
                         onClick={() => void handleAction('REJECT')}
-                        className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                        className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-60"
                       >
-                        {tr('Từ chối', 'Reject')}
+                        {isKeyLocked('REJECT') && <Spinner size="xs" tone="current" />}
+                        <span>
+                          {isKeyLocked('REJECT')
+                            ? tr('Đang từ chối...', 'Rejecting...')
+                            : tr('Từ chối', 'Reject')}
+                        </span>
                       </button>
                       <button
                         type="button"
                         disabled={isActing}
+                        aria-busy={isKeyLocked('APPROVE') || undefined}
+                        data-loading={isKeyLocked('APPROVE') ? 'true' : undefined}
                         onClick={() => void handleAction('APPROVE')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                        className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
                       >
-                        <IconCheck size={15} />
+                        {isKeyLocked('APPROVE') ? (
+                          <Spinner size="xs" tone="current" />
+                        ) : (
+                          <IconCheck size={15} />
+                        )}
                         <span>
-                          {isActing ? tr('Đang xử lý...', 'Processing...') : tr('Phê duyệt', 'Approve')}
+                          {isKeyLocked('APPROVE')
+                            ? tr('Đang xử lý...', 'Processing...')
+                            : tr('Phê duyệt', 'Approve')}
                         </span>
                       </button>
                     </>

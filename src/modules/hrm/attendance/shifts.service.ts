@@ -170,7 +170,7 @@ export async function listWorkShifts(
     let assignQuery = db
       .selectFrom('employee_shift_assignments as esa')
       .innerJoin('employees as e', 'e.id', 'esa.employee_id')
-      .select(['esa.shift_id', db.fn.count<number>('esa.id').as('total')])
+      .select((eb) => ['esa.shift_id', eb.fn.count<number>('esa.id').as('total')])
       .where('esa.shift_id', 'in', shiftIds)
       .where('esa.deleted_at', 'is', null)
       .where('e.deleted_at', 'is', null);

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { AssetCategory, AssetStatus } from '@/config/database';
 import type { AssetListItem } from '@/modules/hrm/office/assets.service';
 import { useI18n } from '@/shared/i18n/I18nContext';
@@ -356,13 +357,18 @@ export function AssetFormModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {isSubmitting
-                ? tr('Đang lưu...', 'Saving...')
-                : mode === 'create'
-                  ? tr('Thêm tài sản', 'Add Asset')
-                  : tr('Lưu thay đổi', 'Save Changes')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang lưu...', 'Saving...')
+                  : mode === 'create'
+                    ? tr('Thêm tài sản', 'Add Asset')
+                    : tr('Lưu thay đổi', 'Save Changes')}
+              </span>
             </button>
           </div>
         </form>

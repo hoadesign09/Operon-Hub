@@ -7,7 +7,9 @@ import {
   IconShieldOff,
   IconX,
 } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
+import { useActionLock } from '@/lib/portable/use-action-lock';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface VerifyIssueRow {
@@ -49,7 +51,7 @@ export function IntegrityCheckModal({
   onInspectEntity,
 }: IntegrityCheckModalProps) {
   const { tr } = useI18n();
-  const [isRunning, setIsRunning] = useState(false);
+  const { isLocked: isRunning, runLocked } = useActionLock();
   const [errorMessage, setErrorMessage] = useState('');
   const [result, setResult] = useState<BatchVerifyResponse | null>(null);
 
@@ -58,40 +60,39 @@ export function IntegrityCheckModal({
   }
 
   async function handleRunVerify() {
-    setIsRunning(true);
-    setErrorMessage('');
-    try {
-      const res = await fetch('/api/v1/core/entity-versions/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          moduleCode: filters.moduleCode || null,
-          entityType: filters.entityType || null,
-          dateFrom: filters.dateFrom || null,
-          dateTo: filters.dateTo || null,
-          maxEntities: 250,
-        }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        success?: boolean;
-        data?: BatchVerifyResponse;
-        error?: { message?: string };
-      } | null;
-      if (!res.ok || !json?.success || !json.data) {
+    await runLocked(async () => {
+      setErrorMessage('');
+      try {
+        const res = await fetch('/api/v1/core/entity-versions/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            moduleCode: filters.moduleCode || null,
+            entityType: filters.entityType || null,
+            dateFrom: filters.dateFrom || null,
+            dateTo: filters.dateTo || null,
+            maxEntities: 250,
+          }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          data?: BatchVerifyResponse;
+          error?: { message?: string };
+        } | null;
+        if (!res.ok || !json?.success || !json.data) {
+          setErrorMessage(
+            json?.error?.message ??
+              tr('Không thể thực hiện kiểm tra toàn vẹn dữ liệu.', 'Unable to run integrity check.'),
+          );
+          return;
+        }
+        setResult(json.data);
+      } catch {
         setErrorMessage(
-          json?.error?.message ??
-            tr('Không thể thực hiện kiểm tra toàn vẹn dữ liệu.', 'Unable to run integrity check.'),
+          tr('Lỗi kết nối khi kiểm tra toàn vẹn.', 'Network error during integrity verification.'),
         );
-        return;
       }
-      setResult(json.data);
-    } catch {
-      setErrorMessage(
-        tr('Lỗi kết nối khi kiểm tra toàn vẹn.', 'Network error during integrity verification.'),
-      );
-    } finally {
-      setIsRunning(false);
-    }
+    }, 'verify');
   }
 
   return (
@@ -137,10 +138,12 @@ export function IntegrityCheckModal({
             <button
               type="button"
               disabled={isRunning}
-              onClick={handleRunVerify}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              aria-busy={isRunning || undefined}
+              data-loading={isRunning ? 'true' : undefined}
+              onClick={() => void handleRunVerify()}
+              className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              <IconShieldCheck size={15} />
+              {isRunning ? <Spinner size="xs" tone="current" /> : <IconShieldCheck size={15} />}
               <span>
                 {isRunning
                   ? tr('Đang quét chuỗi băm...', 'Verifying hash chains...')

@@ -35,6 +35,7 @@ import {
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import { listProjects } from '@/modules/projects/projects.service';
@@ -616,6 +617,14 @@ export async function assertPaymentViewAccess(
     approvalRequestId: row.approval_request_id !== null ? Number(row.approval_request_id) : null,
   };
 
+  if (!auth.hasAllBranches) {
+    if (accessRow.branchId !== null) {
+      assertBranchAccess(auth, accessRow.branchId, 'Không tìm thấy đề nghị thanh toán.');
+    } else if (accessRow.requesterUserId !== auth.userId) {
+      throw new AppError('PAYMENT_NOT_FOUND', 'Không tìm thấy đề nghị thanh toán.', 404);
+    }
+  }
+
   if (
     isFinanceManager(auth) ||
     auth.dataScope === 'ALL' ||
@@ -926,6 +935,19 @@ function buildScopedPaymentsBaseQuery(
     .leftJoin('approval_requests as ar', 'ar.id', 'p.approval_request_id')
     .where('p.deleted_at', 'is', null);
 
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope !== null) {
+    query = query.where((eb) =>
+      eb.or([
+        eb('p.branch_id', 'in', branchScope),
+        eb.and([
+          eb('p.branch_id', 'is', null),
+          eb('p.requester_user_id', '=', auth.userId),
+        ]),
+      ]),
+    );
+  }
+
   if (!isFinanceManager(auth) && auth.dataScope !== 'ALL') {
     query = query.where((eb) => {
       const clauses = [eb('p.requester_user_id', '=', auth.userId)];
@@ -967,6 +989,19 @@ function buildScopedPaymentsCountBaseQuery(
   }
   if (options.needsApprovalJoin) {
     query = query.leftJoin('approval_requests as ar', 'ar.id', 'p.approval_request_id');
+  }
+
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope !== null) {
+    query = query.where((eb) =>
+      eb.or([
+        eb('p.branch_id', 'in', branchScope),
+        eb.and([
+          eb('p.branch_id', 'is', null),
+          eb('p.requester_user_id', '=', auth.userId),
+        ]),
+      ]),
+    );
   }
 
   if (!isFinanceManager(auth) && auth.dataScope !== 'ALL') {
@@ -1457,6 +1492,19 @@ export async function getPaymentFormOptions(auth: AuthContext): Promise<PaymentF
     .where('prop.deleted_at', 'is', null)
     .where('prop.status', 'in', ['APPROVED', 'IN_EXECUTION']);
 
+  const branchScope = getBranchScopeIds(auth);
+  if (branchScope !== null) {
+    proposalsQuery = proposalsQuery.where((eb) =>
+      eb.or([
+        eb('prop.branch_id', 'in', branchScope),
+        eb.and([
+          eb('prop.branch_id', 'is', null),
+          eb('prop.requester_user_id', '=', auth.userId),
+        ]),
+      ]),
+    );
+  }
+
   if (!canViewAllProposals && empScope) {
     proposalsQuery = proposalsQuery.where((eb) => {
       const conds = [eb('prop.requester_user_id', '=', auth.userId)];
@@ -1495,6 +1543,17 @@ export async function getPaymentFormOptions(auth: AuthContext): Promise<PaymentF
         .where('pr.payment_type', '=', 'CASH_ADVANCE')
         .where('pr.status', '=', 'PAID')
         .where('pr.is_settled', '=', 0)
+        .$if(branchScope !== null, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb('pr.branch_id', 'in', branchScope!),
+              eb.and([
+                eb('pr.branch_id', 'is', null),
+                eb('pr.requester_user_id', '=', auth.userId),
+              ]),
+            ]),
+          ),
+        )
         .$if(!isFinanceManager(auth), (qb) => qb.where('pr.requester_user_id', '=', auth.userId))
         .orderBy('pr.paid_at', 'desc')
         .limit(50)
@@ -1550,6 +1609,7 @@ export async function getPaymentFormOptions(auth: AuthContext): Promise<PaymentF
 
 async function resolvePaymentBudgetId(
   trx: Transaction<DatabaseSchema>,
+  auth: AuthContext,
   params: {
     paymentType: PaymentType;
     requestedBudgetId: number | null | undefined;
@@ -1607,13 +1667,16 @@ async function resolvePaymentBudgetId(
 
   const budget = await trx
     .selectFrom('payment_budgets')
-    .select(['id', 'status'])
+    .select(['id', 'status', 'branch_id'])
     .where('id', '=', candidateId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
 
   if (!budget) {
-    throw new AppError('INVALID_BUDGET', 'Quỹ ngân sách được chọn không tồn tại.', 400);
+    throw new AppError('INVALID_BUDGET', 'Quỹ ngân sách được chọn không tồn tại.', 404);
+  }
+  if (!auth.hasAllBranches && budget.branch_id !== null) {
+    assertBranchAccess(auth, budget.branch_id, 'Quỹ ngân sách được chọn không tồn tại.');
   }
   if (budget.status !== 'ACTIVE' && candidateId !== params.existingBudgetId) {
     throw new AppError(
@@ -1643,13 +1706,29 @@ async function resolveLinkedAdvanceAmount(
   }
   const advance = await trx
     .selectFrom('payment_requests')
-    .select(['id', 'code', 'payment_type', 'status', 'is_settled', 'requester_user_id', 'disbursed_amount'])
+    .select([
+      'id',
+      'code',
+      'payment_type',
+      'status',
+      'is_settled',
+      'requester_user_id',
+      'branch_id',
+      'disbursed_amount',
+    ])
     .where('id', '=', linkedAdvanceId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
 
   if (!advance || advance.payment_type !== 'CASH_ADVANCE') {
     throw new AppError('INVALID_LINKED_ADVANCE', 'Phiếu tạm ứng liên kết không hợp lệ.', 400);
+  }
+  if (!auth.hasAllBranches) {
+    if (advance.branch_id !== null) {
+      assertBranchAccess(auth, advance.branch_id, 'Không tìm thấy phiếu tạm ứng liên kết.');
+    } else if (Number(advance.requester_user_id) !== auth.userId) {
+      throw new AppError('INVALID_LINKED_ADVANCE', 'Không tìm thấy phiếu tạm ứng liên kết.', 404);
+    }
   }
   if (advance.status !== 'PAID') {
     throw new AppError(
@@ -1696,6 +1775,60 @@ export async function createPaymentRequest(
 
   const branchId = input.branchId ?? empCtx.branchId ?? auth.branchIds[0] ?? null;
   const departmentId = input.departmentId ?? empCtx.departmentId ?? null;
+
+  if (!auth.hasAllBranches && branchId !== null) {
+    assertBranchAccess(auth, branchId, 'Không tìm thấy chi nhánh.');
+  }
+
+  if (input.departmentId) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.departmentId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+  }
+
+  if (input.proposalId) {
+    const prop = await db
+      .selectFrom('proposals')
+      .select(['id', 'branch_id', 'requester_user_id'])
+      .where('id', '=', input.proposalId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!prop) {
+      throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất liên kết.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      if (prop.branch_id !== null) {
+        assertBranchAccess(auth, prop.branch_id, 'Không tìm thấy đề xuất liên kết.');
+      } else if (Number(prop.requester_user_id) !== auth.userId) {
+        throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất liên kết.', 404);
+      }
+    }
+  }
+
+  if (input.projectId) {
+    const project = await db
+      .selectFrom('projects')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.projectId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!project) {
+      throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án liên kết.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, project.branch_id, 'Không tìm thấy dự án liên kết.');
+    }
+  }
+
   const calc = calculatePaymentLineItems(input.items);
 
   if (calc.totalAmount <= 0) {
@@ -1712,7 +1845,7 @@ export async function createPaymentRequest(
       input.linkedAdvanceId,
     );
 
-    const resolvedBudgetId = await resolvePaymentBudgetId(trx, {
+    const resolvedBudgetId = await resolvePaymentBudgetId(trx, auth, {
       paymentType: input.paymentType,
       requestedBudgetId: input.budgetId,
       proposalId: input.proposalId,
@@ -1867,6 +2000,60 @@ export async function updatePaymentRequest(
   }
 
   const db = getDb();
+
+  if (input.branchId !== undefined && input.branchId !== null && !auth.hasAllBranches) {
+    assertBranchAccess(auth, input.branchId, 'Không tìm thấy chi nhánh.');
+  }
+
+  if (input.departmentId !== undefined && input.departmentId !== null) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.departmentId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+  }
+
+  if (input.proposalId !== undefined && input.proposalId !== null) {
+    const prop = await db
+      .selectFrom('proposals')
+      .select(['id', 'branch_id', 'requester_user_id'])
+      .where('id', '=', input.proposalId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!prop) {
+      throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất liên kết.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      if (prop.branch_id !== null) {
+        assertBranchAccess(auth, prop.branch_id, 'Không tìm thấy đề xuất liên kết.');
+      } else if (Number(prop.requester_user_id) !== auth.userId) {
+        throw new AppError('PROPOSAL_NOT_FOUND', 'Không tìm thấy đề xuất liên kết.', 404);
+      }
+    }
+  }
+
+  if (input.projectId !== undefined && input.projectId !== null) {
+    const project = await db
+      .selectFrom('projects')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.projectId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!project) {
+      throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án liên kết.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, project.branch_id, 'Không tìm thấy dự án liên kết.');
+    }
+  }
+
   const { beforeSnapshot, afterSnapshot } = await db.transaction().execute(async (trx) => {
     const current = await trx
       .selectFrom('payment_requests')
@@ -1947,7 +2134,7 @@ export async function updatePaymentRequest(
         : current.proposal_id !== null
           ? Number(current.proposal_id)
           : null;
-    const resolvedBudgetId = await resolvePaymentBudgetId(trx, {
+    const resolvedBudgetId = await resolvePaymentBudgetId(trx, auth, {
       paymentType: nextPaymentType,
       requestedBudgetId: input.budgetId,
       proposalId: nextProposalId,

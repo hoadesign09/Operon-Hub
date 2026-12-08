@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  IconAlertTriangle,
   IconArrowLeft,
   IconCheck,
   IconChecklist,
@@ -282,6 +284,7 @@ export default function ItRequestDetailPage() {
     null | 'WAIT_USER' | 'RESOLVE' | 'REOPEN' | 'CLOSE' | 'CANCEL'
   >(null);
   const [statusNote, setStatusNote] = useState('');
+  const [statusModalError, setStatusModalError] = useState('');
   const [csatRating, setCsatRating] = useState<number>(5);
 
   // Inline Core Approval action
@@ -350,10 +353,37 @@ export default function ItRequestDetailPage() {
     setReloadTick((t) => t + 1);
   }
 
-  async function runSimplePost(url: string, body?: Record<string, unknown>) {
+  function extractApiError(
+    json: {
+      error?: {
+        message?: string;
+        details?: Array<{ field?: string; message?: string }>;
+      };
+    } | null,
+    fallback: string,
+  ): string {
+    const detailMessages = json?.error?.details
+      ?.map((item) => item?.message?.trim())
+      .filter((msg): msg is string => Boolean(msg));
+    if (detailMessages && detailMessages.length > 0) {
+      return detailMessages.join(' ');
+    }
+    return json?.error?.message ?? fallback;
+  }
+
+  async function runSimplePost(
+    url: string,
+    body?: Record<string, unknown>,
+    options?: { errorTarget?: 'page' | 'modal' },
+  ) {
     if (isActing) return;
+    const errorTarget = options?.errorTarget ?? 'page';
     setIsActing(true);
-    setActionError('');
+    if (errorTarget === 'modal') {
+      setStatusModalError('');
+    } else {
+      setActionError('');
+    }
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -362,19 +392,38 @@ export default function ItRequestDetailPage() {
       });
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
-        error?: { message?: string };
+        error?: {
+          message?: string;
+          details?: Array<{ field?: string; message?: string }>;
+        };
       } | null;
       if (!res.ok || !json?.success) {
-        setActionError(
-          json?.error?.message ??
-            tr('Không thể thực hiện thao tác.', 'Unable to complete action.'),
+        const msg = extractApiError(
+          json,
+          tr('Không thể thực hiện thao tác.', 'Unable to complete action.'),
         );
+        if (errorTarget === 'modal') {
+          setStatusModalError(msg);
+        } else {
+          setActionError(msg);
+        }
         return;
       }
       setStatusModal(null);
       setStatusNote('');
+      setStatusModalError('');
       setApprovalComment('');
       reload();
+    } catch {
+      const networkMsg = tr(
+        'Lỗi kết nối máy chủ. Vui lòng thử lại.',
+        'Server connection error. Please try again.',
+      );
+      if (errorTarget === 'modal') {
+        setStatusModalError(networkMsg);
+      } else {
+        setActionError(networkMsg);
+      }
     } finally {
       setIsActing(false);
     }
@@ -391,16 +440,48 @@ export default function ItRequestDetailPage() {
   async function handleStatusModalSubmit(e: FormEvent) {
     e.preventDefault();
     if (!statusModal) return;
+    const trimmed = statusNote.trim();
+
+    if (statusModal === 'RESOLVE' && trimmed.length < 5) {
+      setStatusModalError(
+        tr(
+          'Vui lòng nhập tóm tắt kết quả xử lý (tối thiểu 5 ký tự).',
+          'Please enter a resolution summary (at least 5 characters).',
+        ),
+      );
+      return;
+    }
+    if (statusModal === 'WAIT_USER' && trimmed.length < 3) {
+      setStatusModalError(
+        tr(
+          'Vui lòng nhập nội dung cần người gửi bổ sung thông tin (tối thiểu 3 ký tự).',
+          'Please enter the details needed from the requester (at least 3 characters).',
+        ),
+      );
+      return;
+    }
+    if (statusModal === 'REOPEN' && trimmed.length < 3) {
+      setStatusModalError(
+        tr(
+          'Vui lòng nhập lý do mở lại yêu cầu (tối thiểu 3 ký tự).',
+          'Please enter a reason to reopen this ticket (at least 3 characters).',
+        ),
+      );
+      return;
+    }
+
     const payload: Record<string, unknown> = { action: statusModal };
     if (statusModal === 'RESOLVE') {
-      payload.resolutionSummary = statusNote.trim();
+      payload.resolutionSummary = trimmed;
     } else if (statusModal === 'CLOSE') {
       payload.satisfactionRating = csatRating;
-      payload.satisfactionFeedback = statusNote.trim() || null;
+      payload.satisfactionFeedback = trimmed || null;
     } else {
-      payload.note = statusNote.trim() || null;
+      payload.note = trimmed || null;
     }
-    await runSimplePost(`/api/v1/it-requests/${ticketId}/status`, payload);
+    await runSimplePost(`/api/v1/it-requests/${ticketId}/status`, payload, {
+      errorTarget: 'modal',
+    });
   }
 
   async function handleApprovalDecision(action: 'APPROVE' | 'REJECT') {
@@ -647,10 +728,16 @@ export default function ItRequestDetailPage() {
             <button
               type="button"
               disabled={isExportingPdf}
+              aria-busy={isExportingPdf || undefined}
+              data-loading={isExportingPdf ? 'true' : undefined}
               onClick={() => void handleExportPdf()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              <IconFileTypePdf size={15} className="text-rose-600" />
+              {isExportingPdf ? (
+                <Spinner size="xs" tone="primary" />
+              ) : (
+                <IconFileTypePdf size={15} className="text-rose-600" />
+              )}
               <span>
                 {isExportingPdf ? tr('Đang tạo PDF...', 'Generating PDF...') : tr('Xuất PDF', 'Export PDF')}
               </span>
@@ -766,6 +853,7 @@ export default function ItRequestDetailPage() {
                 disabled={isActing}
                 onClick={() => {
                   setStatusNote('');
+                  setStatusModalError('');
                   setStatusModal('WAIT_USER');
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 disabled:opacity-50"
@@ -795,6 +883,7 @@ export default function ItRequestDetailPage() {
                 disabled={isActing}
                 onClick={() => {
                   setStatusNote(detail.resolutionSummary ?? '');
+                  setStatusModalError('');
                   setStatusModal('RESOLVE');
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
@@ -809,6 +898,7 @@ export default function ItRequestDetailPage() {
                 disabled={isActing}
                 onClick={() => {
                   setStatusNote('');
+                  setStatusModalError('');
                   setCsatRating(5);
                   setStatusModal('CLOSE');
                 }}
@@ -824,6 +914,7 @@ export default function ItRequestDetailPage() {
                 disabled={isActing}
                 onClick={() => {
                   setStatusNote('');
+                  setStatusModalError('');
                   setStatusModal('REOPEN');
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
@@ -838,6 +929,7 @@ export default function ItRequestDetailPage() {
                 disabled={isActing}
                 onClick={() => {
                   setStatusNote('');
+                  setStatusModalError('');
                   setStatusModal('CANCEL');
                 }}
                 className="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
@@ -1174,9 +1266,11 @@ export default function ItRequestDetailPage() {
                   <button
                     type="submit"
                     disabled={isPostingComment || !commentText.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    aria-busy={isPostingComment || undefined}
+                    data-loading={isPostingComment ? 'true' : undefined}
+                    className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                   >
-                    <IconSend size={14} />
+                    {isPostingComment ? <Spinner size="xs" tone="current" /> : <IconSend size={14} />}
                     <span>
                       {isPostingComment ? tr('Đang gửi...', 'Posting...') : tr('Gửi bình luận', 'Post Comment')}
                     </span>
@@ -1476,7 +1570,10 @@ export default function ItRequestDetailPage() {
               <button
                 type="button"
                 disabled={isActing}
-                onClick={() => setStatusModal(null)}
+                onClick={() => {
+                  setStatusModalError('');
+                  setStatusModal(null);
+                }}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <IconX size={18} />
@@ -1484,6 +1581,16 @@ export default function ItRequestDetailPage() {
             </div>
 
             <form onSubmit={(e) => void handleStatusModalSubmit(e)} className="mt-4 space-y-4">
+              {statusModalError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700"
+                >
+                  <IconAlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-600" />
+                  <span>{statusModalError}</span>
+                </div>
+              )}
+
               {statusModal === 'CLOSE' && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -1520,17 +1627,50 @@ export default function ItRequestDetailPage() {
                 <textarea
                   rows={3}
                   required={statusModal !== 'CLOSE' && statusModal !== 'CANCEL'}
+                  minLength={
+                    statusModal === 'RESOLVE'
+                      ? 5
+                      : statusModal === 'WAIT_USER' || statusModal === 'REOPEN'
+                        ? 3
+                        : undefined
+                  }
                   value={statusNote}
-                  onChange={(e) => setStatusNote(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                  onChange={(e) => {
+                    setStatusNote(e.target.value);
+                    if (statusModalError) setStatusModalError('');
+                  }}
+                  className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                    statusModalError
+                      ? 'border-rose-400 focus:border-rose-500'
+                      : 'border-slate-300 focus:border-indigo-500'
+                  }`}
                 />
+                {statusModal === 'RESOLVE' && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {tr(
+                      `Tối thiểu 5 ký tự (hiện tại: ${statusNote.trim().length}/5).`,
+                      `Minimum 5 characters (current: ${statusNote.trim().length}/5).`,
+                    )}
+                  </p>
+                )}
+                {(statusModal === 'WAIT_USER' || statusModal === 'REOPEN') && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {tr(
+                      `Tối thiểu 3 ký tự (hiện tại: ${statusNote.trim().length}/3).`,
+                      `Minimum 3 characters (current: ${statusNote.trim().length}/3).`,
+                    )}
+                  </p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   disabled={isActing}
-                  onClick={() => setStatusModal(null)}
+                  onClick={() => {
+                    setStatusModalError('');
+                    setStatusModal(null);
+                  }}
                   className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
                 >
                   {tr('Hủy', 'Cancel')}
@@ -1538,9 +1678,12 @@ export default function ItRequestDetailPage() {
                 <button
                   type="submit"
                   disabled={isActing}
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  aria-busy={isActing || undefined}
+                  data-loading={isActing ? 'true' : undefined}
+                  className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                 >
-                  {isActing ? tr('Đang xử lý...', 'Processing...') : tr('Xác nhận', 'Confirm')}
+                  {isActing && <Spinner size="xs" tone="current" />}
+                  <span>{isActing ? tr('Đang xử lý...', 'Processing...') : tr('Xác nhận', 'Confirm')}</span>
                 </button>
               </div>
             </form>

@@ -22,9 +22,10 @@ import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   isEmployeeWithinScope,
-  resolveEmployeeAccessScope,
+  resolveHrmRequestAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
 import { LEAVE_REQUEST_ENTITY_TYPE } from '@/modules/hrm/requests/leave-approval-hook';
 import {
@@ -478,7 +479,12 @@ export async function listLeaveRequests(
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem danh sách đơn nghỉ phép.', 403);
     }
 
-    const scope = await resolveEmployeeAccessScope(auth);
+    const branchScopeIds = getBranchScopeIds(auth);
+    if (branchScopeIds !== null) {
+      baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+    }
+
+    const scope = await resolveHrmRequestAccessScope(auth);
     if (scope.mode === 'BRANCH') {
       if (scope.branchIds.length === 0) {
         return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
@@ -635,10 +641,11 @@ export async function getLeaveRequestDetail(
 
   const isOwner = empRow.user_id !== null && Number(empRow.user_id) === auth.userId;
   if (!isOwner) {
+    assertBranchAccess(auth, Number(empRow.branch_id), 'Không tìm thấy đơn nghỉ phép.');
     if (!auth.isSuperAdmin && !auth.permissions.includes('hrm.requests.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem đơn nghỉ phép này.', 403);
     }
-    const scope = await resolveEmployeeAccessScope(auth);
+    const scope = await resolveHrmRequestAccessScope(auth);
     const allowed = isEmployeeWithinScope(
       scope,
       {
@@ -806,6 +813,7 @@ export async function updateLeaveRequest(
       'lr.id',
       'lr.employee_id',
       'e.user_id',
+      'e.branch_id',
       'lr.leave_type_id',
       'lr.start_date',
       'lr.end_date',
@@ -825,6 +833,9 @@ export async function updateLeaveRequest(
   }
 
   const isOwner = existing.user_id !== null && Number(existing.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(existing.branch_id), 'Không tìm thấy đơn nghỉ phép.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn chỉ có thể chỉnh sửa đơn nghỉ phép của chính mình.', 403);
   }
@@ -971,6 +982,9 @@ export async function submitLeaveRequest(
     }
 
     const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+    if (!isOwner) {
+      assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn nghỉ phép.');
+    }
     if (!isOwner && !auth.isSuperAdmin) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền gửi duyệt đơn nghỉ phép này.', 403);
     }
@@ -1049,6 +1063,7 @@ export async function cancelLeaveRequest(
       'lr.status',
       'lr.approval_request_id',
       'e.user_id',
+      'e.branch_id',
     ])
     .where('lr.id', '=', id)
     .where('lr.deleted_at', 'is', null)
@@ -1059,6 +1074,9 @@ export async function cancelLeaveRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn nghỉ phép.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn nghỉ phép này.', 403);
   }
@@ -1120,7 +1138,7 @@ export async function softDeleteLeaveRequest(
   const row = await db
     .selectFrom('leave_requests as lr')
     .innerJoin('employees as e', 'e.id', 'lr.employee_id')
-    .select(['lr.id', 'lr.request_code', 'lr.status', 'e.user_id'])
+    .select(['lr.id', 'lr.request_code', 'lr.status', 'e.user_id', 'e.branch_id'])
     .where('lr.id', '=', id)
     .where('lr.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -1130,6 +1148,9 @@ export async function softDeleteLeaveRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn nghỉ phép.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền xóa đơn nghỉ phép này.', 403);
   }

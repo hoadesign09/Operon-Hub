@@ -33,7 +33,8 @@ function getCellClass(cell: WorkloadDayCell): string {
 }
 
 export function WorkloadHeatmap({ matrix }: WorkloadHeatmapProps) {
-  const { tr, ln } = useI18n();
+  const { locale, tr, ln } = useI18n();
+  const viWeekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
   if (matrix.rows.length === 0) {
     return (
@@ -94,7 +95,9 @@ export function WorkloadHeatmap({ matrix }: WorkloadHeatmapProps) {
                     }`}
                   >
                     <div>{dt.format('DD/MM')}</div>
-                    <div className="text-[9px] font-normal">{dt.format('dd')}</div>
+                    <div className="text-[9px] font-normal">
+                      {locale === 'en' ? dt.format('dd') : viWeekdays[dt.day()]}
+                    </div>
                   </th>
                 );
               })}

@@ -59,7 +59,10 @@ export async function assertCanReadEntityVersions(
     throw new AppError('INVALID_ENTITY_ID', 'Mã đối tượng không hợp lệ.', 400);
   }
 
-  if (auth.isSuperAdmin || hasRequiredPermission(auth, 'core.audit_logs.read')) {
+  if (
+    auth.hasAllBranches &&
+    (auth.isSuperAdmin || hasRequiredPermission(auth, 'core.audit_logs.read'))
+  ) {
     return { normalizedEntityType, normalizedEntityId };
   }
 

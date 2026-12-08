@@ -2,8 +2,33 @@ import { getDb, type ApproverType } from '@/config/database';
 import type { WorkflowConditionRule } from '@/lib/portable/approval-engine';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
+import type { AuthContext } from '@/modules/auth/auth.service';
+import {
+  assertBranchAccess,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import type { CreateWorkflowInput, UpdateWorkflowInput } from '@/modules/approvals/approvals.schema';
 import { AppError } from '@/shared/api-response';
+
+type WorkflowAuth = Pick<AuthContext, 'userId' | 'hasAllBranches' | 'branchIds'>;
+
+function assertWorkflowWriteBranchAccess(
+  auth: WorkflowAuth,
+  branchId: number | null | undefined,
+  notFoundMessage = 'Không tìm thấy quy trình phê duyệt.',
+): void {
+  if (auth.hasAllBranches) {
+    return;
+  }
+  if (branchId === null || branchId === undefined) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Chỉ quản trị viên có quyền toàn bộ chi nhánh mới được thao tác quy trình phê duyệt toàn công ty.',
+      403,
+    );
+  }
+  assertBranchAccess(auth, branchId, notFoundMessage);
+}
 
 export interface WorkflowStepView {
   id: number;
@@ -214,16 +239,29 @@ async function validateStepReferences(
   }
 }
 
-export async function listWorkflows(query: {
-  moduleCode?: string | null;
-  requestType?: string | null;
-}): Promise<WorkflowItem[]> {
+export async function listWorkflows(
+  query: {
+    moduleCode?: string | null;
+    requestType?: string | null;
+  },
+  auth?: Pick<AuthContext, 'hasAllBranches' | 'branchIds'>,
+): Promise<WorkflowItem[]> {
   const db = getDb();
 
   let baseQuery = db
     .selectFrom('approval_workflows as w')
     .leftJoin('branches as b', 'b.id', 'w.branch_id')
     .where('w.deleted_at', 'is', null);
+
+  const branchScopeIds = auth ? getBranchScopeIds(auth) : null;
+  if (branchScopeIds !== null) {
+    baseQuery = baseQuery.where((eb) =>
+      eb.or([
+        eb('w.branch_id', 'is', null),
+        eb('w.branch_id', 'in', branchScopeIds),
+      ]),
+    );
+  }
 
   if (query.moduleCode && query.moduleCode.trim().length > 0) {
     baseQuery = baseQuery.where('w.module_code', '=', query.moduleCode.trim());
@@ -277,9 +315,11 @@ export async function listWorkflows(query: {
 
 export async function createWorkflow(
   input: CreateWorkflowInput,
-  actorId: number,
+  auth: WorkflowAuth,
   ipAddress: string | null,
 ): Promise<WorkflowItem> {
+  assertWorkflowWriteBranchAccess(auth, input.branchId ?? null, 'Không tìm thấy chi nhánh được chọn.');
+  const actorId = auth.userId;
   const db = getDb();
   await validateStepReferences(input.steps, input.branchId);
 
@@ -334,7 +374,7 @@ export async function createWorkflow(
     return workflowId;
   });
 
-  const all = await listWorkflows({});
+  const all = await listWorkflows({}, auth);
   const found = all.find((w) => w.id === createdId);
   if (!found) {
     throw new AppError('WORKFLOW_NOT_FOUND', 'Không thể đọc lại quy trình vừa tạo.', 500);
@@ -345,9 +385,10 @@ export async function createWorkflow(
 export async function updateWorkflow(
   workflowId: number,
   input: UpdateWorkflowInput,
-  actorId: number,
+  auth: WorkflowAuth,
   ipAddress: string | null,
 ): Promise<WorkflowItem> {
+  const actorId = auth.userId;
   const db = getDb();
 
   const existing = await db
@@ -371,7 +412,20 @@ export async function updateWorkflow(
     throw new AppError('WORKFLOW_NOT_FOUND', 'Không tìm thấy quy trình phê duyệt.', 404);
   }
 
+  assertWorkflowWriteBranchAccess(
+    auth,
+    existing.branch_id !== null ? Number(existing.branch_id) : null,
+    'Không tìm thấy quy trình phê duyệt.',
+  );
+
   const nextBranchId = input.branchId !== undefined ? input.branchId : existing.branch_id;
+  if (input.branchId !== undefined) {
+    assertWorkflowWriteBranchAccess(
+      auth,
+      nextBranchId !== null && nextBranchId !== undefined ? Number(nextBranchId) : null,
+      'Không tìm thấy chi nhánh được chọn.',
+    );
+  }
   if (input.steps) {
     await validateStepReferences(input.steps, nextBranchId);
   } else if (input.branchId) {
@@ -454,7 +508,7 @@ export async function updateWorkflow(
     });
   });
 
-  const all = await listWorkflows({});
+  const all = await listWorkflows({}, auth);
   const found = all.find((w) => w.id === workflowId);
   if (!found) {
     throw new AppError('WORKFLOW_NOT_FOUND', 'Không tìm thấy quy trình sau khi cập nhật.', 404);
@@ -464,14 +518,15 @@ export async function updateWorkflow(
 
 export async function softDeleteWorkflow(
   workflowId: number,
-  actorId: number,
+  auth: WorkflowAuth,
   ipAddress: string | null,
 ): Promise<void> {
+  const actorId = auth.userId;
   const db = getDb();
 
   const existing = await db
     .selectFrom('approval_workflows')
-    .select(['id', 'module_code', 'request_type', 'name'])
+    .select(['id', 'branch_id', 'module_code', 'request_type', 'name'])
     .where('id', '=', workflowId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -479,6 +534,12 @@ export async function softDeleteWorkflow(
   if (!existing) {
     throw new AppError('WORKFLOW_NOT_FOUND', 'Không tìm thấy quy trình phê duyệt.', 404);
   }
+
+  assertWorkflowWriteBranchAccess(
+    auth,
+    existing.branch_id !== null ? Number(existing.branch_id) : null,
+    'Không tìm thấy quy trình phê duyệt.',
+  );
 
   await db.transaction().execute(async (trx) => {
     const before = await fetchWorkflowSnapshot(workflowId, trx);

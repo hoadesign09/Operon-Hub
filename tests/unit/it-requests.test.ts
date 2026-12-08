@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ItRequestStatus } from '@/config/database';
 import {
@@ -158,5 +160,39 @@ describe('IT Requests Module Validation & Business Rules', () => {
         size: 11 * 1024 * 1024,
       }),
     ).toThrow();
+  });
+
+  it('rejects short resolutionSummary ("ok") on RESOLVE and surfaces field-level errors inside status modal UI', () => {
+    const shortResolve = transitionItRequestStatusSchema.safeParse({
+      action: 'RESOLVE',
+      resolutionSummary: 'ok',
+    });
+    expect(shortResolve.success).toBe(false);
+    if (!shortResolve.success) {
+      expect(shortResolve.error.issues[0]?.path).toEqual(['resolutionSummary']);
+      expect(shortResolve.error.issues[0]?.message).toContain('tối thiểu 5 ký tự');
+    }
+
+    const validResolve = transitionItRequestStatusSchema.safeParse({
+      action: 'RESOLVE',
+      resolutionSummary: 'Đã xử lý xong lỗi VPN',
+    });
+    expect(validResolve.success).toBe(true);
+
+    const shortWait = transitionItRequestStatusSchema.safeParse({
+      action: 'WAIT_USER',
+      note: 'ok',
+    });
+    expect(shortWait.success).toBe(false);
+
+    const pageSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(portal)/services/it-requests/[id]/page.tsx'),
+      'utf-8',
+    );
+    expect(pageSrc).toContain('statusModalError');
+    expect(pageSrc).toContain('role="alert"');
+    expect(pageSrc).toContain('extractApiError');
+    expect(pageSrc).toContain("errorTarget: 'modal'");
+    expect(pageSrc).toContain("statusModal === 'RESOLVE' && trimmed.length < 5");
   });
 });

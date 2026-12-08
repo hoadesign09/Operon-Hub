@@ -14,6 +14,8 @@ import {
   captureEntityVersion,
   type DbExecutor,
 } from '@/modules/audit/entity-versions.service';
+import type { AuthContext } from '@/modules/auth/auth.service';
+import { getBranchScopeIds } from '@/modules/auth/branch-scope';
 
 export interface RecordAuditLogInput {
   userId: number | null;
@@ -201,8 +203,10 @@ function normalizeEntityRef(raw: string | null | undefined): string | null {
 
 export async function listAuditLogs(
   query: ListAuditLogsQuery,
+  auth?: Pick<AuthContext, 'userId' | 'hasAllBranches' | 'branchIds'>,
 ): Promise<{ items: AuditLogItem[]; meta: PaginationMeta }> {
   const db = getDb();
+  const branchScopeIds = auth ? getBranchScopeIds(auth) : null;
   const pagination = parsePaginationParams(
     { page: query.page, limit: query.limit },
     { defaultLimit: 20, maxLimit: 100 },
@@ -260,6 +264,21 @@ export async function listAuditLogs(
     if (toDate) {
       aggQuery = aggQuery.where('al_agg.created_at', '<=', toDate);
     }
+    if (auth && branchScopeIds !== null) {
+      aggQuery = aggQuery.where((eb) =>
+        eb.or([
+          eb('al_agg.user_id', '=', auth.userId),
+          eb.exists(
+            eb
+              .selectFrom('employees')
+              .select('employees.id')
+              .whereRef('employees.user_id', '=', 'al_agg.user_id')
+              .where('employees.deleted_at', 'is', null)
+              .where('employees.branch_id', 'in', branchScopeIds),
+          ),
+        ]),
+      );
+    }
 
     const latestAgg = aggQuery
       .groupBy([
@@ -308,6 +327,21 @@ export async function listAuditLogs(
     }
     if (toDate) {
       groupedQuery = groupedQuery.where('audit_logs.created_at', '<=', toDate);
+    }
+    if (auth && branchScopeIds !== null) {
+      groupedQuery = groupedQuery.where((eb) =>
+        eb.or([
+          eb('audit_logs.user_id', '=', auth.userId),
+          eb.exists(
+            eb
+              .selectFrom('employees')
+              .select('employees.id')
+              .whereRef('employees.user_id', '=', 'audit_logs.user_id')
+              .where('employees.deleted_at', 'is', null)
+              .where('employees.branch_id', 'in', branchScopeIds),
+          ),
+        ]),
+      );
     }
     if (searchKw) {
       groupedQuery = groupedQuery.where((eb) =>
@@ -425,6 +459,21 @@ export async function listAuditLogs(
   }
   if (toDate) {
     baseQuery = baseQuery.where('audit_logs.created_at', '<=', toDate);
+  }
+  if (auth && branchScopeIds !== null) {
+    baseQuery = baseQuery.where((eb) =>
+      eb.or([
+        eb('audit_logs.user_id', '=', auth.userId),
+        eb.exists(
+          eb
+            .selectFrom('employees')
+            .select('employees.id')
+            .whereRef('employees.user_id', '=', 'audit_logs.user_id')
+            .where('employees.deleted_at', 'is', null)
+            .where('employees.branch_id', 'in', branchScopeIds),
+        ),
+      ]),
+    );
   }
   if (searchKw) {
     baseQuery = baseQuery.where((eb) =>

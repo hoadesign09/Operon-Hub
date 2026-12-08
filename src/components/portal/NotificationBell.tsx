@@ -8,9 +8,11 @@ import {
   IconInbox,
   IconRefresh,
 } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { formatDateTimeVN } from '@/lib/portable/date-utils';
 import { createTtlCache } from '@/lib/portable/ttl-cache';
+import { useActionLock } from '@/lib/portable/use-action-lock';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 const INITIAL_NOTIF_DEDUPE_MS = 3_000;
@@ -51,7 +53,8 @@ export function NotificationBell() {
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [errorMessage, setErrorMessage] = useState('');
-  const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const { isKeyLocked, runLocked } = useActionLock();
+  const isMarkingAll = isKeyLocked('mark-all');
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -135,34 +138,33 @@ export function NotificationBell() {
   }
 
   async function handleClickItem(item: NotificationRow) {
-    if (!item.isRead) {
-      notificationsMountCache.clear();
-      await fetch(`/api/v1/core/notifications/${item.id}/read`, { method: 'PATCH' }).catch(
-        () => null,
-      );
-      setItems((prev) =>
-        prev.map((row) => (row.id === item.id ? { ...row, isRead: true } : row)),
-      );
-      setUnreadCount((c) => Math.max(0, c - 1));
-    }
-    setIsOpen(false);
-    if (item.linkUrl) {
-      router.push(item.linkUrl);
-    }
+    await runLocked(async () => {
+      if (!item.isRead) {
+        notificationsMountCache.clear();
+        await fetch(`/api/v1/core/notifications/${item.id}/read`, { method: 'PATCH' }).catch(
+          () => null,
+        );
+        setItems((prev) =>
+          prev.map((row) => (row.id === item.id ? { ...row, isRead: true } : row)),
+        );
+        setUnreadCount((c) => Math.max(0, c - 1));
+      }
+      setIsOpen(false);
+      if (item.linkUrl) {
+        router.push(item.linkUrl);
+      }
+    }, `item:${item.id}`);
   }
 
   async function handleMarkAllRead() {
-    setIsMarkingAll(true);
-    try {
+    await runLocked(async () => {
       const res = await fetch('/api/v1/core/notifications/read-all', { method: 'PATCH' });
       if (res.ok) {
         notificationsMountCache.clear();
         setItems((prev) => prev.map((row) => ({ ...row, isRead: true })));
         setUnreadCount(0);
       }
-    } finally {
-      setIsMarkingAll(false);
-    }
+    }, 'mark-all');
   }
 
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
@@ -198,10 +200,12 @@ export function NotificationBell() {
               <button
                 type="button"
                 disabled={isMarkingAll}
+                aria-busy={isMarkingAll || undefined}
+                data-loading={isMarkingAll ? 'true' : undefined}
                 onClick={() => void handleMarkAllRead()}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4E89] hover:underline disabled:opacity-50"
+                className="pg-btn-loading inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4E89] hover:underline disabled:opacity-60"
               >
-                <IconCheck size={13} />
+                {isMarkingAll ? <Spinner size="xs" tone="current" /> : <IconCheck size={13} />}
                 <span>{t('notifications.markAllRead')}</span>
               </button>
             )}
@@ -246,8 +250,9 @@ export function NotificationBell() {
                   <li key={item.id}>
                     <button
                       type="button"
+                      disabled={isKeyLocked(`item:${item.id}`)}
                       onClick={() => void handleClickItem(item)}
-                      className={`w-full px-4 py-3 text-left transition hover:bg-slate-50 ${
+                      className={`w-full px-4 py-3 text-left transition hover:bg-slate-50 disabled:opacity-65 ${
                         item.isRead ? 'bg-white' : 'bg-blue-50/40'
                       }`}
                     >

@@ -22,9 +22,10 @@ import '@/modules/approvals/register-module-hooks';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
   isEmployeeWithinScope,
-  resolveEmployeeAccessScope,
+  resolveHrmRequestAccessScope,
 } from '@/modules/hrm/employees/employees.scope';
 import { BUSINESS_TRIP_REQUEST_ENTITY_TYPE } from '@/modules/hrm/requests/ot-trip-approval-hooks';
 import {
@@ -350,7 +351,11 @@ export async function listBusinessTripRequests(
     if (!auth.isSuperAdmin && !auth.permissions.includes('hrm.requests.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem danh sách đơn công tác.', 403);
     }
-    const scope = await resolveEmployeeAccessScope(auth);
+    const branchScopeIds = getBranchScopeIds(auth);
+    if (branchScopeIds !== null) {
+      baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+    }
+    const scope = await resolveHrmRequestAccessScope(auth);
     if (scope.mode === 'BRANCH') {
       if (scope.branchIds.length === 0) {
         return { items: [], meta: buildPaginationMeta(0, pagination.page, pagination.limit) };
@@ -488,10 +493,11 @@ export async function getBusinessTripRequestDetail(
 
   const isOwner = empRow.user_id !== null && Number(empRow.user_id) === auth.userId;
   if (!isOwner) {
+    assertBranchAccess(auth, Number(empRow.branch_id), 'Không tìm thấy đơn công tác.');
     if (!auth.isSuperAdmin && !auth.permissions.includes('hrm.requests.read')) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem đơn công tác này.', 403);
     }
-    const scope = await resolveEmployeeAccessScope(auth);
+    const scope = await resolveHrmRequestAccessScope(auth);
     const allowed = isEmployeeWithinScope(
       scope,
       {
@@ -619,6 +625,7 @@ export async function updateBusinessTripRequest(
       'bt.id',
       'bt.employee_id',
       'e.user_id',
+      'e.branch_id',
       'bt.destination',
       'bt.start_date',
       'bt.end_date',
@@ -635,6 +642,9 @@ export async function updateBusinessTripRequest(
   }
 
   const isOwner = existing.user_id !== null && Number(existing.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(existing.branch_id), 'Không tìm thấy đơn công tác.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn chỉ có thể sửa đơn công tác của chính mình.', 403);
   }
@@ -737,6 +747,9 @@ export async function submitBusinessTripRequest(
     }
 
     const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+    if (!isOwner) {
+      assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn công tác.');
+    }
     if (!isOwner && !auth.isSuperAdmin) {
       throw new AppError('FORBIDDEN', 'Bạn không có quyền gửi duyệt đơn công tác này.', 403);
     }
@@ -801,7 +814,7 @@ export async function cancelBusinessTripRequest(
   const row = await db
     .selectFrom('business_trip_requests as bt')
     .innerJoin('employees as e', 'e.id', 'bt.employee_id')
-    .select(['bt.id', 'bt.status', 'bt.approval_request_id', 'e.user_id'])
+    .select(['bt.id', 'bt.status', 'bt.approval_request_id', 'e.user_id', 'e.branch_id'])
     .where('bt.id', '=', id)
     .where('bt.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -811,6 +824,9 @@ export async function cancelBusinessTripRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn công tác.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền hủy đơn công tác này.', 403);
   }
@@ -872,7 +888,7 @@ export async function softDeleteBusinessTripRequest(
   const row = await db
     .selectFrom('business_trip_requests as bt')
     .innerJoin('employees as e', 'e.id', 'bt.employee_id')
-    .select(['bt.id', 'bt.request_code', 'bt.status', 'e.user_id'])
+    .select(['bt.id', 'bt.request_code', 'bt.status', 'e.user_id', 'e.branch_id'])
     .where('bt.id', '=', id)
     .where('bt.deleted_at', 'is', null)
     .executeTakeFirst();
@@ -882,6 +898,9 @@ export async function softDeleteBusinessTripRequest(
   }
 
   const isOwner = row.user_id !== null && Number(row.user_id) === auth.userId;
+  if (!isOwner) {
+    assertBranchAccess(auth, Number(row.branch_id), 'Không tìm thấy đơn công tác.');
+  }
   if (!isOwner && !auth.isSuperAdmin) {
     throw new AppError('FORBIDDEN', 'Bạn không có quyền xóa đơn công tác này.', 403);
   }

@@ -24,8 +24,8 @@ export function ThemeToggle({
 
   const containerCls =
     variant === 'dark'
-      ? 'inline-flex h-8 items-center gap-0.5 rounded border border-white/20 bg-white/10 p-0.5'
-      : 'inline-flex h-8 items-center gap-0.5 rounded border border-[#BFC8D4] bg-[#EFF1F4] p-0.5 dark:border-[#384454] dark:bg-[#12171F]';
+      ? 'h-8 items-center gap-0.5 rounded border border-white/20 bg-white/10 p-0.5'
+      : 'h-8 items-center gap-0.5 rounded border border-[#BFC8D4] bg-[#EFF1F4] p-0.5 dark:border-[#384454] dark:bg-[#12171F]';
 
   const singleBtnCls =
     variant === 'dark'

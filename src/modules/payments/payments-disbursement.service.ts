@@ -3,6 +3,7 @@ import { roundCurrency } from '@/lib/portable/currency-utils';
 import { evaluateDisbursementProgress } from '@/lib/portable/payment-calculator';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess } from '@/modules/auth/branch-scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import { applyDisbursementToBudget } from '@/modules/payments/budget-ledger.service';
 import { PAYMENT_MODULE_CODE } from '@/modules/payments/payments.constants';
@@ -31,6 +32,7 @@ export async function recordPaymentDisbursement(
         'payment_type',
         'status',
         'requester_user_id',
+        'branch_id',
         'budget_id',
         'linked_advance_id',
         'net_settlement_amount',
@@ -46,6 +48,14 @@ export async function recordPaymentDisbursement(
 
     if (!payment) {
       throw new AppError('PAYMENT_NOT_FOUND', 'Không tìm thấy đề nghị thanh toán.', 404);
+    }
+
+    if (!auth.hasAllBranches) {
+      if (payment.branch_id !== null) {
+        assertBranchAccess(auth, payment.branch_id, 'Không tìm thấy đề nghị thanh toán.');
+      } else if (Number(payment.requester_user_id) !== auth.userId) {
+        throw new AppError('PAYMENT_NOT_FOUND', 'Không tìm thấy đề nghị thanh toán.', 404);
+      }
     }
 
     if (!['APPROVED', 'PARTIALLY_PAID'].includes(payment.status)) {

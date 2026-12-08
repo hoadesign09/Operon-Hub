@@ -168,13 +168,21 @@ function assertBranchWriteAllowed(auth: AuthContext, branchId: number): void {
   assertBranchAccess(auth, branchId, 'Không tìm thấy dữ liệu yêu cầu.');
 }
 
-function applyAssetBranchScope<T extends { where: (...args: any[]) => T }>(
+function applyAssetBranchScope<T extends { where: (...args: never[]) => T }>(
   builder: T,
   auth: AuthContext,
   column: string,
 ): T {
   const scopeIds = getBranchScopeIds(auth);
-  return scopeIds === null ? builder : builder.where(column, 'in', scopeIds);
+  if (scopeIds === null) {
+    return builder;
+  }
+  return (builder.where as unknown as (col: string, op: string, val: number[]) => T).call(
+    builder,
+    column,
+    'in',
+    scopeIds,
+  );
 }
 
 export async function getUnreturnedAssetsForEmployee(employeeId: number): Promise<

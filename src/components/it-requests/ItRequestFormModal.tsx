@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { IconClock, IconDeviceLaptop, IconSend, IconShieldCheck, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { ItRequestKind, ItRequestPriority } from '@/config/database';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
@@ -393,21 +394,32 @@ function ItRequestFormModalBody({
               <button
                 type="button"
                 disabled={isBusy}
+                aria-busy={submittingMode === 'draft' || undefined}
+                data-loading={submittingMode === 'draft' ? 'true' : undefined}
                 onClick={() => void submitForm(false)}
-                className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
               >
-                {submittingMode === 'draft'
-                  ? tr('Đang lưu nháp...', 'Saving draft...')
-                  : tr('Lưu nháp', 'Save Draft')}
+                {submittingMode === 'draft' && <Spinner size="xs" tone="current" />}
+                <span>
+                  {submittingMode === 'draft'
+                    ? tr('Đang lưu nháp...', 'Saving draft...')
+                    : tr('Lưu nháp', 'Save Draft')}
+                </span>
               </button>
             )}
 
             <button
               type="submit"
               disabled={isBusy}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+              aria-busy={submittingMode === 'submit' || undefined}
+              data-loading={submittingMode === 'submit' ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
             >
-              <IconSend size={15} />
+              {submittingMode === 'submit' ? (
+                <Spinner size="xs" tone="current" />
+              ) : (
+                <IconSend size={15} />
+              )}
               <span>
                 {submittingMode === 'submit'
                   ? tr('Đang xử lý...', 'Submitting...')

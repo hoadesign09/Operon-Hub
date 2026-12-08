@@ -156,7 +156,23 @@ function HealthErrorBanner({
 }
 
 function HealthSummaryGrid({ payload }: { payload: HealthPayload }) {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
+  const appStatusLabel =
+    payload.status === 'HEALTHY'
+      ? tr('Hoạt động ổn định', 'Healthy')
+      : tr('Cảnh báo suy giảm', 'Degraded');
+  const envRaw = (payload.environment ?? 'development').toLowerCase();
+  const envLabel =
+    envRaw === 'production'
+      ? tr('Môi trường vận hành', 'Production')
+      : envRaw === 'staging'
+        ? tr('Môi trường kiểm thử', 'Staging')
+        : tr('Môi trường phát triển', 'Development');
+  const dbStatusLabel =
+    payload.database.status === 'UP'
+      ? tr('Đang kết nối', 'Connected')
+      : tr('Mất kết nối', 'Disconnected');
+
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -164,12 +180,18 @@ function HealthSummaryGrid({ payload }: { payload: HealthPayload }) {
           <span>{t('systemStatus.appStatus')}</span>
           <IconServer size={18} className="text-emerald-600" />
         </div>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+              payload.status === 'HEALTHY'
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
+                : 'bg-amber-50 text-amber-700 ring-amber-600/20'
+            }`}
+          >
             <IconCheck size={14} />
-            {payload.status}
+            {appStatusLabel}
           </span>
-          <span className="text-xs text-slate-500">({payload.environment ?? 'dev'})</span>
+          <span className="text-xs text-slate-500">({envLabel})</span>
         </div>
       </article>
 
@@ -179,7 +201,13 @@ function HealthSummaryGrid({ payload }: { payload: HealthPayload }) {
           <IconDatabase size={18} className="text-blue-600" />
         </div>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-xl font-bold text-slate-900">{payload.database.status}</span>
+          <span
+            className={`text-lg font-bold ${
+              payload.database.status === 'UP' ? 'text-emerald-700' : 'text-rose-700'
+            }`}
+          >
+            {dbStatusLabel}
+          </span>
           {payload.database.latencyMs !== null && (
             <span className="text-xs text-slate-500">
               {t('systemStatus.latency', { ms: payload.database.latencyMs })}

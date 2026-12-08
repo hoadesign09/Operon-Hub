@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconCheck, IconKey, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
+import { useActionLock } from '@/lib/portable/use-action-lock';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface ChangePasswordModalProps {
@@ -14,7 +16,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isLocked: isSubmitting, runLocked } = useActionLock();
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -44,32 +46,31 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('/api/v1/auth/change-password', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const json = (await response.json().catch(() => null)) as {
-        success?: boolean;
-        error?: { message?: string };
-      } | null;
+    await runLocked(async () => {
+      try {
+        const response = await fetch('/api/v1/auth/change-password', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const json = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          error?: { message?: string };
+        } | null;
 
-      if (!response.ok || !json?.success) {
-        setErrorMessage(json?.error?.message ?? t('passwordModal.failedError'));
-        return;
+        if (!response.ok || !json?.success) {
+          setErrorMessage(json?.error?.message ?? t('passwordModal.failedError'));
+          return;
+        }
+
+        setIsSuccess(true);
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } catch {
+        setErrorMessage(t('passwordModal.networkError'));
       }
-
-      setIsSuccess(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch {
-      setErrorMessage(t('passwordModal.networkError'));
-    } finally {
-      setIsSubmitting(false);
-    }
+    }, 'change-password');
   }
 
   return (
@@ -177,9 +178,12 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-busy={isSubmitting || undefined}
+                data-loading={isSubmitting ? 'true' : undefined}
+                className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-65"
               >
-                {isSubmitting ? t('common.saving') : t('passwordModal.submit')}
+                {isSubmitting && <Spinner size="sm" tone="current" />}
+                <span>{isSubmitting ? t('common.saving') : t('passwordModal.submit')}</span>
               </button>
             </div>
           </form>

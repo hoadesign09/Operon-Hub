@@ -57,8 +57,11 @@ function styleDataRow(row: ExcelJS.Row, isZebra: boolean): void {
   });
 }
 
-async function fetchAllFilteredVersions(filter: EntityVersionListFilter) {
-  const first = await listEntityVersions({ ...filter, page: '1', limit: '100' });
+async function fetchAllFilteredVersions(
+  filter: EntityVersionListFilter,
+  auth: AuthContext,
+) {
+  const first = await listEntityVersions({ ...filter, page: '1', limit: '100' }, auth);
   if (first.meta.total > MAX_EXPORT_ROWS) {
     throw new AppError(
       'EXPORT_LIMIT_EXCEEDED',
@@ -68,14 +71,14 @@ async function fetchAllFilteredVersions(filter: EntityVersionListFilter) {
   }
   const all = [...first.items];
   for (let p = 2; p <= first.meta.totalPages; p += 1) {
-    const next = await listEntityVersions({ ...filter, page: String(p), limit: '100' });
+    const next = await listEntityVersions({ ...filter, page: String(p), limit: '100' }, auth);
     all.push(...next.items);
   }
   return all;
 }
 
-async function fetchAllFilteredAuditLogs(query: ListAuditLogsQuery) {
-  const first = await listAuditLogs({ ...query, page: '1', limit: '100' });
+async function fetchAllFilteredAuditLogs(query: ListAuditLogsQuery, auth: AuthContext) {
+  const first = await listAuditLogs({ ...query, page: '1', limit: '100' }, auth);
   if (first.meta.total > MAX_EXPORT_ROWS) {
     throw new AppError(
       'EXPORT_LIMIT_EXCEEDED',
@@ -85,7 +88,7 @@ async function fetchAllFilteredAuditLogs(query: ListAuditLogsQuery) {
   }
   const all = [...first.items];
   for (let p = 2; p <= first.meta.totalPages; p += 1) {
-    const next = await listAuditLogs({ ...query, page: String(p), limit: '100' });
+    const next = await listAuditLogs({ ...query, page: String(p), limit: '100' }, auth);
     all.push(...next.items);
   }
   return all;
@@ -117,7 +120,7 @@ export async function exportAuditReconciliationExcel(
   let totalExportedRows = 0;
 
   if (options.mode === 'audit') {
-    const rows = await fetchAllFilteredAuditLogs(options.filter);
+    const rows = await fetchAllFilteredAuditLogs(options.filter, auth);
     totalExportedRows = rows.length;
 
     const sheet = workbook.addWorksheet('Nhat_ky_He_thong');
@@ -166,7 +169,7 @@ export async function exportAuditReconciliationExcel(
     });
     sheet.views = [{ state: 'frozen', ySplit: 3 }];
   } else {
-    const rows = await fetchAllFilteredVersions(options.filter);
+    const rows = await fetchAllFilteredVersions(options.filter, auth);
     totalExportedRows = rows.length;
 
     const sheet = workbook.addWorksheet('Lich_su_Phien_ban');

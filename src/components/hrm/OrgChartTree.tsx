@@ -308,7 +308,7 @@ export function OrgChartTree({
       <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           {/* 5-Mode View Switcher */}
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+          <div className="flex shrink-0 flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:flex-nowrap">
             {viewOptions.map((opt) => {
               const Icon = opt.icon;
               const active = viewMode === opt.key;
@@ -317,13 +317,13 @@ export function OrgChartTree({
                   key={opt.key}
                   type="button"
                   onClick={() => handleChangeView(opt.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     active
                       ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
                   }`}
                 >
-                  <Icon size={15} />
+                  <Icon size={14} className="shrink-0" />
                   <span>{opt.label}</span>
                 </button>
               );
@@ -331,8 +331,8 @@ export function OrgChartTree({
           </div>
 
           {/* Search & Display Toggles */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1 sm:w-64 sm:flex-none">
+          <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+            <div className="relative min-w-[180px] flex-1 sm:w-52 sm:flex-none">
               <IconSearch
                 size={15}
                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"

@@ -10,8 +10,8 @@ import {
   type PdfSignatureSlot,
 } from '@/lib/portable/pdf-generator';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { canAccessBranch, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import {
-  assertCarBranchAllowed,
   normalizeIsoDateOnly,
 } from '@/modules/car-booking/car-booking-access.service';
 import {
@@ -67,11 +67,26 @@ export async function getCarBookingSummary(
   if (branchIdParam) {
     const parsed = Number(branchIdParam);
     if (Number.isInteger(parsed) && parsed > 0) {
-      assertCarBranchAllowed(auth, parsed);
+      if (!canAccessBranch(auth, parsed)) {
+        return {
+          monthTotal: 0,
+          pendingApprovalCount: 0,
+          pendingDispatchCount: 0,
+          activeTripsToday: 0,
+          availableVehicles: 0,
+          totalVehicles: 0,
+          availableDrivers: 0,
+          totalDrivers: 0,
+          monthDistanceKm: 0,
+          monthTotalCost: 0,
+          complianceAlertsCount: 0,
+        };
+      }
       filterBranchId = parsed;
     }
   }
 
+  const branchScopeIds = getBranchScopeIds(auth);
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   const monthStart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01 00:00:00`;
@@ -89,12 +104,11 @@ export async function getCarBookingSummary(
         filterBranchId,
       );
     }
-    if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-      const ids = auth.branchIds.length > 0 ? auth.branchIds : [-1];
+    if (branchScopeIds !== null) {
       return (q as unknown as { where: (c: string, op: string, v: unknown) => T }).where(
         col,
         'in',
-        ids,
+        branchScopeIds,
       );
     }
     return q;

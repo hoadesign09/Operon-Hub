@@ -589,7 +589,7 @@ export default function CarBookingPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 xl:flex-nowrap">
             {branches.length > 1 && (
               <select
                 id="cb-global-branch"
@@ -600,7 +600,7 @@ export default function CarBookingPage() {
                   setBranchFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded border border-white/30 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                className="max-w-[155px] truncate rounded border border-white/30 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
               >
                 <option value="">{tr('Tất cả chi nhánh', 'All Branches')}</option>
                 {branches.map((b) => (
@@ -614,18 +614,18 @@ export default function CarBookingPage() {
             <button
               type="button"
               onClick={triggerReload}
-              className="inline-flex items-center gap-1.5 rounded border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-white/30 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
             >
-              <IconRefresh size={14} />
+              <IconRefresh size={14} className="shrink-0" />
               <span>{tr('Làm mới', 'Refresh')}</span>
             </button>
 
             {canExport && (
               <a
                 href={exportUrl}
-                className="inline-flex items-center gap-1.5 rounded border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-white/30 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
               >
-                <IconDownload size={14} />
+                <IconDownload size={14} className="shrink-0" />
                 <span>{tr('Xuất Excel', 'Export Excel')}</span>
               </a>
             )}
@@ -634,9 +634,9 @@ export default function CarBookingPage() {
               <button
                 type="button"
                 onClick={() => openNewBooking()}
-                className="inline-flex items-center gap-1.5 rounded bg-white px-3.5 py-1.5 text-xs font-bold text-[#1D4E89] hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded bg-white px-3 py-1.5 text-xs font-bold text-[#1D4E89] hover:bg-slate-100"
               >
-                <IconPlus size={15} />
+                <IconPlus size={15} className="shrink-0" />
                 <span>{tr('Đặt xe công tác', 'New Car Booking')}</span>
               </button>
             )}

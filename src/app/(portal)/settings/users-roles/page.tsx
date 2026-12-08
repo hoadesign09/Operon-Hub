@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconBuilding,
   IconCheck,
@@ -74,6 +75,24 @@ interface BranchOption {
 
 const ERR_LOAD_USERS = '__ERR_LOAD_USERS__';
 const ERR_NETWORK_USERS = '__ERR_NETWORK_USERS__';
+
+const DATA_SCOPE_LABELS: Record<string, { vi: string; en: string }> = {
+  ALL: { vi: 'Toàn công ty', en: 'Company-wide' },
+  BRANCH: { vi: 'Theo chi nhánh', en: 'Branch' },
+  DEPARTMENT: { vi: 'Theo phòng ban', en: 'Department' },
+  OWN: { vi: 'Cá nhân', en: 'Personal' },
+};
+
+const PERMISSION_MODULE_LABELS: Record<string, { vi: string; en: string }> = {
+  core: { vi: 'Quản trị Hệ thống (Core)', en: 'System Administration (Core)' },
+  hrm: { vi: 'Hành chính Nhân sự (HRM)', en: 'Human Resources (HRM)' },
+  projects: { vi: 'Quản lý Dự án', en: 'Project Management' },
+  proposals: { vi: 'Đề xuất & Tờ trình', en: 'Internal Proposals' },
+  it_requests: { vi: 'Yêu cầu Hỗ trợ IT', en: 'IT Support Requests' },
+  payments: { vi: 'Thanh toán & Ngân sách', en: 'Payments & Budgets' },
+  car_booking: { vi: 'Đặt xe Công tác & Đội xe', en: 'Company Car Booking' },
+  crm: { vi: 'Quan hệ Khách hàng (CRM)', en: 'Customer Relations (CRM)' },
+};
 
 export default function UsersRolesSettingsPage() {
   const { tr, ln } = useI18n();
@@ -659,7 +678,13 @@ export default function UsersRolesSettingsPage() {
                 <div>
                   <div className="text-sm font-semibold">{ln(role.name, role.nameEn)}</div>
                   <div className="text-xs text-slate-500">
-                    {role.code} • {tr('Phạm vi', 'Scope')}: {role.dataScope}
+                    {role.code} • {tr('Phạm vi', 'Scope')}:{' '}
+                    {DATA_SCOPE_LABELS[role.dataScope]
+                      ? tr(
+                          DATA_SCOPE_LABELS[role.dataScope].vi,
+                          DATA_SCOPE_LABELS[role.dataScope].en,
+                        )
+                      : role.dataScope}
                   </div>
                 </div>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
@@ -689,10 +714,12 @@ export default function UsersRolesSettingsPage() {
                     <button
                       type="button"
                       disabled={isSavingPerms}
+                      aria-busy={isSavingPerms || undefined}
+                      data-loading={isSavingPerms ? 'true' : undefined}
                       onClick={() => void handleSavePermissions()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                      className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                     >
-                      <IconCheck size={15} />
+                      {isSavingPerms ? <Spinner size="xs" tone="current" /> : <IconCheck size={15} />}
                       <span>
                         {isSavingPerms
                           ? tr('Đang lưu...', 'Saving...')
@@ -721,7 +748,13 @@ export default function UsersRolesSettingsPage() {
                   {Object.entries(permissionsGrouped).map(([modCode, perms]) => (
                     <div key={modCode} className="rounded-xl border border-slate-200 p-4">
                       <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                        {tr('Module', 'Module')}: {modCode}
+                        {tr('Phân hệ', 'Module')}:{' '}
+                        {PERMISSION_MODULE_LABELS[modCode]
+                          ? tr(
+                              PERMISSION_MODULE_LABELS[modCode].vi,
+                              PERMISSION_MODULE_LABELS[modCode].en,
+                            )
+                          : modCode}
                       </h4>
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {perms.map((perm) => (
@@ -776,6 +809,8 @@ export default function UsersRolesSettingsPage() {
                 type="button"
                 disabled={isSavingUser}
                 onClick={() => setIsUserModalOpen(false)}
+                aria-label={tr('Đóng', 'Close')}
+                title={tr('Đóng', 'Close')}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <IconX size={18} />
@@ -879,11 +914,16 @@ export default function UsersRolesSettingsPage() {
                 <button
                   type="submit"
                   disabled={isSavingUser}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  aria-busy={isSavingUser || undefined}
+                  data-loading={isSavingUser ? 'true' : undefined}
+                  className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {isSavingUser
-                    ? tr('Đang tạo...', 'Creating...')
-                    : tr('Tạo tài khoản', 'Create Account')}
+                  {isSavingUser && <Spinner size="xs" tone="current" />}
+                  <span>
+                    {isSavingUser
+                      ? tr('Đang tạo...', 'Creating...')
+                      : tr('Tạo tài khoản', 'Create Account')}
+                  </span>
                 </button>
               </div>
             </form>
@@ -980,10 +1020,12 @@ export default function UsersRolesSettingsPage() {
               <button
                 type="button"
                 disabled={isSavingBranchAccess || isLoadingBranchAccess}
+                aria-busy={isSavingBranchAccess || undefined}
+                data-loading={isSavingBranchAccess ? 'true' : undefined}
                 onClick={() => void handleSaveBranchAccess()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
               >
-                <IconCheck size={16} />
+                {isSavingBranchAccess ? <Spinner size="xs" tone="current" /> : <IconCheck size={16} />}
                 <span>
                   {isSavingBranchAccess
                     ? tr('Đang lưu...', 'Saving...')

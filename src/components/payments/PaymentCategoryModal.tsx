@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconEdit, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import type { PaymentType } from '@/config/database';
 import { useI18n } from '@/shared/i18n/I18nContext';
 import { PAYMENT_TYPE_META, type PaymentCategoryDto } from './payment-ui.helpers';
@@ -286,9 +287,11 @@ export function PaymentCategoryModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              aria-busy={isSaving || undefined}
+              data-loading={isSaving ? 'true' : undefined}
+              className="pg-btn-loading inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              <IconPlus size={15} />
+              {isSaving ? <Spinner size="xs" tone="current" /> : <IconPlus size={15} />}
               <span>
                 {isSaving
                   ? tr('Đang lưu...', 'Saving...')

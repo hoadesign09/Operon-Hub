@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconBuilding,
   IconEdit,
@@ -627,9 +628,12 @@ export default function BranchesSettingsPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  aria-busy={isSaving || undefined}
+                  data-loading={isSaving ? 'true' : undefined}
+                  className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu chi nhánh', 'Save Branch')}
+                  {isSaving && <Spinner size="xs" tone="current" />}
+                  <span>{isSaving ? tr('Đang lưu...', 'Saving...') : tr('Lưu chi nhánh', 'Save Branch')}</span>
                 </button>
               </div>
             </form>

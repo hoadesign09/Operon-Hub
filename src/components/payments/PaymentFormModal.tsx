@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
+import { Spinner } from '@/components/ui/Loading';
 import {
   IconBuildingBank,
   IconCash,
@@ -1116,9 +1117,12 @@ export function PaymentFormModal({
               <button
                 type="button"
                 disabled={submittingMode !== null}
+                aria-busy={submittingMode === 'draft' || undefined}
+                data-loading={submittingMode === 'draft' ? 'true' : undefined}
                 onClick={() => void savePayment(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
               >
+                {submittingMode === 'draft' && <Spinner size="xs" tone="current" />}
                 <span>
                   {submittingMode === 'draft'
                     ? tr('Đang lưu...', 'Saving...')
@@ -1128,10 +1132,16 @@ export function PaymentFormModal({
               <button
                 type="button"
                 disabled={submittingMode !== null}
+                aria-busy={submittingMode === 'submit' || undefined}
+                data-loading={submittingMode === 'submit' ? 'true' : undefined}
                 onClick={() => void savePayment(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+                className="pg-btn-loading inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
               >
-                <IconSend size={15} />
+                {submittingMode === 'submit' ? (
+                  <Spinner size="xs" tone="current" />
+                ) : (
+                  <IconSend size={15} />
+                )}
                 <span>
                   {submittingMode === 'submit'
                     ? tr('Đang gửi duyệt...', 'Submitting...')

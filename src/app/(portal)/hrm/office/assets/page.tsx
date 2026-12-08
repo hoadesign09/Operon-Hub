@@ -449,9 +449,9 @@ export default function HrmAssetsPage() {
                       <td className="px-4 py-3 text-right font-medium text-slate-800 whitespace-nowrap">
                         {formatVND(asset.purchaseValue)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
+                          className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
                         >
                           {locale === 'en' ? badge.en : badge.vi}
                         </span>

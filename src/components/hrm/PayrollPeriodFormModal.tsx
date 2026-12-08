@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { IconX } from '@tabler/icons-react';
+import { Spinner } from '@/components/ui/Loading';
 import { useI18n } from '@/shared/i18n/I18nContext';
 
 interface BranchOption {
@@ -250,11 +251,16 @@ export function PayrollPeriodFormModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              aria-busy={isSubmitting || undefined}
+              data-loading={isSubmitting ? 'true' : undefined}
+              className="pg-btn-loading inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
             >
-              {isSubmitting
-                ? tr('Đang khởi tạo...', 'Creating...')
-                : tr('Tạo kỳ lương', 'Create Period')}
+              {isSubmitting && <Spinner size="xs" tone="current" />}
+              <span>
+                {isSubmitting
+                  ? tr('Đang khởi tạo...', 'Creating...')
+                  : tr('Tạo kỳ lương', 'Create Period')}
+              </span>
             </button>
           </div>
         </form>

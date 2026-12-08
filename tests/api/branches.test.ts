@@ -23,10 +23,14 @@ vi.mock('@/modules/auth/auth.service', async (importOriginal) => {
   };
 });
 
-vi.mock('@/modules/branches/branches.service', () => ({
-  listBranches: (...args: unknown[]) => listBranchesMock(...args),
-  createBranch: (...args: unknown[]) => createBranchMock(...args),
-}));
+vi.mock('@/modules/branches/branches.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/branches/branches.service')>();
+  return {
+    ...actual,
+    listBranches: (...args: unknown[]) => listBranchesMock(...args),
+    createBranch: (...args: unknown[]) => createBranchMock(...args),
+  };
+});
 
 import { GET, POST } from '@/app/api/v1/core/branches/route';
 

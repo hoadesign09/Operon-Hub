@@ -7,7 +7,8 @@ import {
 } from '@/lib/portable/pagination';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
-import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
+import { resolveHrmRequestAccessScope } from '@/modules/hrm/employees/employees.scope';
 import {
   computeRemainingDays,
   computeSeniorityBonusDays,
@@ -102,7 +103,12 @@ export async function listLeaveBalances(
       throw new AppError('FORBIDDEN', 'Bạn không có quyền xem quỹ phép của nhân sự.', 403);
     }
 
-    const scope = await resolveEmployeeAccessScope(auth);
+    const branchScopeIds = getBranchScopeIds(auth);
+    if (branchScopeIds !== null) {
+      baseQuery = baseQuery.where('e.branch_id', 'in', branchScopeIds);
+    }
+
+    const scope = await resolveHrmRequestAccessScope(auth);
     if (scope.mode === 'BRANCH') {
       if (scope.branchIds.length === 0) {
         return {
@@ -275,12 +281,20 @@ export async function initializeLeaveBalancesForYear(
     );
   }
 
+  if (input.branchId) {
+    assertBranchAccess(actor, input.branchId, 'Không tìm thấy chi nhánh yêu cầu.');
+  }
+
+  const branchScopeIds = getBranchScopeIds(actor);
   let empQuery = db
     .selectFrom('employees')
     .select(['id', 'hire_date', 'branch_id'])
     .where('deleted_at', 'is', null)
     .where('employment_status', 'in', ['PROBATION', 'ACTIVE', 'ON_LEAVE']);
 
+  if (branchScopeIds !== null) {
+    empQuery = empQuery.where('branch_id', 'in', branchScopeIds);
+  }
   if (input.branchId) {
     empQuery = empQuery.where('branch_id', '=', input.branchId);
   }
@@ -465,6 +479,8 @@ export async function updateLeaveBalance(
   if (!existing) {
     throw new AppError('LEAVE_BALANCE_NOT_FOUND', 'Không tìm thấy bản ghi quỹ phép năm.', 404);
   }
+
+  assertBranchAccess(actor, Number(existing.branch_id), 'Không tìm thấy bản ghi quỹ phép năm.');
 
   const usedDays = Number(existing.used_days);
   const pendingDays = Number(existing.pending_days);

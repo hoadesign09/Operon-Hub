@@ -24,6 +24,7 @@ import {
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import type { DbExecutor } from '@/modules/audit/entity-versions.service';
 import type { AuthContext } from '@/modules/auth/auth.service';
+import { assertBranchAccess, getBranchScopeIds } from '@/modules/auth/branch-scope';
 import { resolveEmployeeAccessScope } from '@/modules/hrm/employees/employees.scope';
 import { BUDGET_ENTITY_TYPE } from '@/modules/payments/budgets.constants';
 import type {
@@ -263,6 +264,23 @@ export function canViewBudgets(auth: AuthContext): boolean {
   );
 }
 
+function assertBudgetWriteAccess(
+  auth: AuthContext,
+  branchId: number | null | undefined,
+): void {
+  if (auth.hasAllBranches) {
+    return;
+  }
+  if (branchId === null || branchId === undefined) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Chỉ quản trị toàn hệ thống mới có quyền thao tác với quỹ ngân sách toàn công ty.',
+      403,
+    );
+  }
+  assertBranchAccess(auth, branchId, 'Không tìm thấy quỹ ngân sách.');
+}
+
 async function generateNextBudgetCode(
   trx: Transaction<DatabaseSchema>,
   fiscalYear: number,
@@ -418,21 +436,29 @@ async function fetchBudgetRows(auth: AuthContext, query: ListBudgetsQuery): Prom
   }
 
   const budgetIds = rows.map((r) => Number(r.id));
+  let propCountQuery = db
+    .selectFrom('proposals')
+    .select(['budget_id', (eb) => eb.fn.count<number>('id').as('cnt')])
+    .where('budget_id', 'in', budgetIds)
+    .where('deleted_at', 'is', null);
+  let payCountQuery = db
+    .selectFrom('payment_requests')
+    .select(['budget_id', (eb) => eb.fn.count<number>('id').as('cnt')])
+    .where('budget_id', 'in', budgetIds)
+    .where('deleted_at', 'is', null);
+
+  if (branchScopeIds) {
+    propCountQuery = propCountQuery.where((eb) =>
+      eb.or([eb('branch_id', 'is', null), eb('branch_id', 'in', branchScopeIds)]),
+    );
+    payCountQuery = payCountQuery.where((eb) =>
+      eb.or([eb('branch_id', 'is', null), eb('branch_id', 'in', branchScopeIds)]),
+    );
+  }
+
   const [proposalCounts, paymentCounts] = await Promise.all([
-    db
-      .selectFrom('proposals')
-      .select(['budget_id', (eb) => eb.fn.count<number>('id').as('cnt')])
-      .where('budget_id', 'in', budgetIds)
-      .where('deleted_at', 'is', null)
-      .groupBy('budget_id')
-      .execute(),
-    db
-      .selectFrom('payment_requests')
-      .select(['budget_id', (eb) => eb.fn.count<number>('id').as('cnt')])
-      .where('budget_id', 'in', budgetIds)
-      .where('deleted_at', 'is', null)
-      .groupBy('budget_id')
-      .execute(),
+    propCountQuery.groupBy('budget_id').execute(),
+    payCountQuery.groupBy('budget_id').execute(),
   ]);
 
   const propCountMap = new Map<number, number>(
@@ -774,14 +800,27 @@ export async function getBudgetDetail(auth: AuthContext, budgetId: number): Prom
       createdAt: toIsoDateTime(pr.created_at),
     })),
     actions: {
-      canEdit: isMgr && found.status !== 'CLOSED',
-      canAdjust: isMgr && (found.status === 'DRAFT' || found.status === 'ACTIVE' || found.status === 'FROZEN'),
-      canTransfer: isMgr && found.status === 'ACTIVE' && found.availableAmount > 0,
-      canActivate: isMgr && (found.status === 'DRAFT' || found.status === 'FROZEN'),
-      canFreeze: isMgr && found.status === 'ACTIVE',
-      canClose: isMgr && found.status !== 'CLOSED',
+      canEdit: isMgr && (found.branchId !== null || auth.hasAllBranches) && found.status !== 'CLOSED',
+      canAdjust:
+        isMgr &&
+        (found.branchId !== null || auth.hasAllBranches) &&
+        (found.status === 'DRAFT' || found.status === 'ACTIVE' || found.status === 'FROZEN'),
+      canTransfer:
+        isMgr &&
+        (found.branchId !== null || auth.hasAllBranches) &&
+        found.status === 'ACTIVE' &&
+        found.availableAmount > 0,
+      canActivate:
+        isMgr &&
+        (found.branchId !== null || auth.hasAllBranches) &&
+        (found.status === 'DRAFT' || found.status === 'FROZEN'),
+      canFreeze:
+        isMgr && (found.branchId !== null || auth.hasAllBranches) && found.status === 'ACTIVE',
+      canClose:
+        isMgr && (found.branchId !== null || auth.hasAllBranches) && found.status !== 'CLOSED',
       canDelete:
         isMgr &&
+        (found.branchId !== null || auth.hasAllBranches) &&
         found.status === 'DRAFT' &&
         found.linkedProposalCount === 0 &&
         found.linkedPaymentCount === 0,
@@ -794,6 +833,17 @@ export async function createBudget(
   input: CreateBudgetInput,
   ipAddress?: string | null,
 ): Promise<BudgetDetailView> {
+  if (!auth.hasAllBranches) {
+    if (input.branchId === null || input.branchId === undefined) {
+      throw new AppError(
+        'FORBIDDEN',
+        'Chỉ quản trị toàn hệ thống mới có quyền tạo quỹ ngân sách toàn công ty.',
+        403,
+      );
+    }
+    assertBranchAccess(auth, input.branchId, 'Không tìm thấy chi nhánh.');
+  }
+
   const db = getDb();
   const allocatedAmount = roundCurrency(input.allocatedAmount);
 
@@ -801,11 +851,17 @@ export async function createBudget(
   if (input.departmentId) {
     const dept = await db
       .selectFrom('departments')
-      .select(['code'])
+      .select(['code', 'branch_id'])
       .where('id', '=', input.departmentId)
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
-    if (dept?.code) scopeCode = dept.code;
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+    if (dept.code) scopeCode = dept.code;
   } else if (input.categoryId) {
     const cat = await db
       .selectFrom('payment_categories')
@@ -814,6 +870,21 @@ export async function createBudget(
       .where('deleted_at', 'is', null)
       .executeTakeFirst();
     if (cat?.code) scopeCode = cat.code.slice(0, 6);
+  }
+
+  if (input.projectId) {
+    const project = await db
+      .selectFrom('projects')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.projectId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!project) {
+      throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, project.branch_id, 'Không tìm thấy dự án.');
+    }
   }
 
   const createdId = await db.transaction().execute(async (trx) => {
@@ -912,7 +983,7 @@ export async function updateBudget(
   const db = getDb();
   const existing = await db
     .selectFrom('payment_budgets')
-    .select(['id', 'code', 'status', 'start_date', 'end_date'])
+    .select(['id', 'code', 'status', 'branch_id', 'start_date', 'end_date'])
     .where('id', '=', budgetId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -920,6 +991,49 @@ export async function updateBudget(
   if (!existing) {
     throw new AppError('BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách.', 404);
   }
+  assertBudgetWriteAccess(auth, existing.branch_id);
+
+  if (input.branchId !== undefined && !auth.hasAllBranches) {
+    if (input.branchId === null) {
+      throw new AppError(
+        'FORBIDDEN',
+        'Chỉ quản trị toàn hệ thống mới có quyền chuyển thành quỹ ngân sách toàn công ty.',
+        403,
+      );
+    }
+    assertBranchAccess(auth, input.branchId, 'Không tìm thấy chi nhánh.');
+  }
+
+  if (input.departmentId !== undefined && input.departmentId !== null) {
+    const dept = await db
+      .selectFrom('departments')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.departmentId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!dept) {
+      throw new AppError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy phòng ban.', 404);
+    }
+    if (!auth.hasAllBranches && dept.branch_id !== null) {
+      assertBranchAccess(auth, dept.branch_id, 'Không tìm thấy phòng ban.');
+    }
+  }
+
+  if (input.projectId !== undefined && input.projectId !== null) {
+    const project = await db
+      .selectFrom('projects')
+      .select(['id', 'branch_id'])
+      .where('id', '=', input.projectId)
+      .where('deleted_at', 'is', null)
+      .executeTakeFirst();
+    if (!project) {
+      throw new AppError('PROJECT_NOT_FOUND', 'Không tìm thấy dự án.', 404);
+    }
+    if (!auth.hasAllBranches) {
+      assertBranchAccess(auth, project.branch_id, 'Không tìm thấy dự án.');
+    }
+  }
+
   if (existing.status === 'CLOSED') {
     throw new AppError('BUDGET_CLOSED', 'Không thể chỉnh sửa quỹ ngân sách đã đóng sổ.', 409);
   }
@@ -1007,6 +1121,7 @@ export async function adjustBudgetAllocation(
     if (!row) {
       throw new AppError('BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách.', 404);
     }
+    assertBudgetWriteAccess(auth, row.branch_id);
     if (row.status === 'CLOSED') {
       throw new AppError('BUDGET_CLOSED', 'Không thể điều chỉnh hạn mức quỹ ngân sách đã đóng sổ.', 409);
     }
@@ -1116,6 +1231,8 @@ export async function transferBudgetAllocation(
     if (!toRow) {
       throw new AppError('TARGET_BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách đích.', 404);
     }
+    assertBudgetWriteAccess(auth, fromRow.branch_id);
+    assertBudgetWriteAccess(auth, toRow.branch_id);
     if (fromRow.status !== 'ACTIVE' || toRow.status !== 'ACTIVE') {
       throw new AppError(
         'BUDGET_NOT_ACTIVE',
@@ -1278,7 +1395,7 @@ export async function changeBudgetStatus(
   const db = getDb();
   const row = await db
     .selectFrom('payment_budgets')
-    .select(['id', 'code', 'status'])
+    .select(['id', 'code', 'status', 'branch_id'])
     .where('id', '=', budgetId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -1286,6 +1403,7 @@ export async function changeBudgetStatus(
   if (!row) {
     throw new AppError('BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách.', 404);
   }
+  assertBudgetWriteAccess(auth, row.branch_id);
   if (!canTransitionBudgetStatus(row.status, input.status)) {
     throw new AppError(
       'INVALID_BUDGET_STATUS_TRANSITION',
@@ -1368,7 +1486,7 @@ export async function deleteBudget(
   const db = getDb();
   const row = await db
     .selectFrom('payment_budgets')
-    .select(['id', 'code', 'status'])
+    .select(['id', 'code', 'status', 'branch_id'])
     .where('id', '=', budgetId)
     .where('deleted_at', 'is', null)
     .executeTakeFirst();
@@ -1376,6 +1494,7 @@ export async function deleteBudget(
   if (!row) {
     throw new AppError('BUDGET_NOT_FOUND', 'Không tìm thấy quỹ ngân sách.', 404);
   }
+  assertBudgetWriteAccess(auth, row.branch_id);
   if (row.status !== 'DRAFT') {
     throw new AppError(
       'BUDGET_DELETE_FORBIDDEN',

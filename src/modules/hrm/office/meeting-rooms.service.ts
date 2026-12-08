@@ -13,6 +13,11 @@ import {
 import { retryAsync } from '@/lib/portable/retry';
 import { recordAuditLog } from '@/modules/audit/audit.service';
 import { hasRequiredPermission, type AuthContext } from '@/modules/auth/auth.service';
+import {
+  assertBranchAccess,
+  canAccessBranch,
+  getBranchScopeIds,
+} from '@/modules/auth/branch-scope';
 import { createNotification } from '@/modules/notifications/notifications.service';
 import type {
   CancelRoomBookingInput,
@@ -219,16 +224,11 @@ async function syncRoomBookingStatuses(
 }
 
 function assertBranchAllowed(auth: AuthContext, branchId: number): void {
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
-    return;
-  }
-  if (!auth.branchIds.includes(branchId)) {
-    throw new AppError(
-      'FORBIDDEN_BRANCH',
-      'Bạn không có quyền thao tác với phòng họp thuộc chi nhánh này.',
-      403,
-    );
-  }
+  assertBranchAccess(
+    auth,
+    branchId,
+    'Không tìm thấy phòng họp hoặc chi nhánh yêu cầu.',
+  );
 }
 
 async function resolveSelfEmployee(
@@ -366,8 +366,17 @@ export async function listMeetingRooms(
   );
 
   const requestedBranchId = query.branchId ? Number(query.branchId) : null;
-  if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
-    assertBranchAllowed(auth, requestedBranchId);
+  if (
+    requestedBranchId &&
+    Number.isInteger(requestedBranchId) &&
+    requestedBranchId > 0 &&
+    !canAccessBranch(auth, requestedBranchId)
+  ) {
+    return {
+      items: [],
+      stats: { total: 0, active: 0, inactive: 0, todayBookings: 0 },
+      meta: buildPaginationMeta(0, pagination.page, pagination.limit),
+    };
   }
 
   let baseQuery = db
@@ -375,15 +384,9 @@ export async function listMeetingRooms(
     .innerJoin('branches', 'branches.id', 'meeting_rooms.branch_id')
     .where('meeting_rooms.deleted_at', 'is', null);
 
-  if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-    if (auth.branchIds.length === 0) {
-      return {
-        items: [],
-        stats: { total: 0, active: 0, inactive: 0, todayBookings: 0 },
-        meta: buildPaginationMeta(0, pagination.page, pagination.limit),
-      };
-    }
-    baseQuery = baseQuery.where('meeting_rooms.branch_id', 'in', auth.branchIds);
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds !== null) {
+    baseQuery = baseQuery.where('meeting_rooms.branch_id', 'in', branchScopeIds);
   }
 
   if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
@@ -430,9 +433,9 @@ export async function listMeetingRooms(
     .where('room_bookings.start_time', '<=', formatMysqlDateTime(todayEnd))
     .where('room_bookings.end_time', '>=', formatMysqlDateTime(todayStart));
 
-  if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-    statsRoomsQuery = statsRoomsQuery.where('meeting_rooms.branch_id', 'in', auth.branchIds);
-    todayBookingsQuery = todayBookingsQuery.where('meeting_rooms.branch_id', 'in', auth.branchIds);
+  if (branchScopeIds !== null) {
+    statsRoomsQuery = statsRoomsQuery.where('meeting_rooms.branch_id', 'in', branchScopeIds);
+    todayBookingsQuery = todayBookingsQuery.where('meeting_rooms.branch_id', 'in', branchScopeIds);
   }
   if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
     statsRoomsQuery = statsRoomsQuery.where('meeting_rooms.branch_id', '=', requestedBranchId);
@@ -538,8 +541,13 @@ export async function listAvailableMeetingRooms(
   await syncRoomBookingStatuses(now);
 
   const requestedBranchId = query.branchId ? Number(query.branchId) : null;
-  if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
-    assertBranchAllowed(auth, requestedBranchId);
+  if (
+    requestedBranchId &&
+    Number.isInteger(requestedBranchId) &&
+    requestedBranchId > 0 &&
+    !canAccessBranch(auth, requestedBranchId)
+  ) {
+    return { availableRooms: [], totalActiveRooms: 0, busyRoomsCount: 0 };
   }
 
   let validatedExcludeId: number | null = null;
@@ -574,11 +582,9 @@ export async function listAvailableMeetingRooms(
     .where('meeting_rooms.deleted_at', 'is', null)
     .where('meeting_rooms.is_active', '=', 1);
 
-  if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-    if (auth.branchIds.length === 0) {
-      return { availableRooms: [], totalActiveRooms: 0, busyRoomsCount: 0 };
-    }
-    roomsQuery = roomsQuery.where('meeting_rooms.branch_id', 'in', auth.branchIds);
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds !== null) {
+    roomsQuery = roomsQuery.where('meeting_rooms.branch_id', 'in', branchScopeIds);
   }
 
   if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
@@ -1034,10 +1040,7 @@ function canManageBooking(
   if (!hasRequiredPermission(auth, 'hrm.rooms.manage')) {
     return false;
   }
-  if (auth.isSuperAdmin || auth.hasAllBranches) {
-    return true;
-  }
-  return auth.branchIds.includes(bookingBranchId);
+  return canAccessBranch(auth, bookingBranchId);
 }
 
 export async function listRoomBookings(
@@ -1064,8 +1067,16 @@ export async function listRoomBookings(
   );
 
   const requestedBranchId = query.branchId ? Number(query.branchId) : null;
-  if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {
-    assertBranchAllowed(auth, requestedBranchId);
+  if (
+    requestedBranchId &&
+    Number.isInteger(requestedBranchId) &&
+    requestedBranchId > 0 &&
+    !canAccessBranch(auth, requestedBranchId)
+  ) {
+    return {
+      items: [],
+      meta: buildPaginationMeta(0, pagination.page, pagination.limit),
+    };
   }
 
   const selfEmployee = await resolveSelfEmployee(auth.userId);
@@ -1087,14 +1098,9 @@ export async function listRoomBookings(
     .leftJoin('users as canceller', 'canceller.id', 'room_bookings.cancelled_by')
     .where('room_bookings.deleted_at', 'is', null);
 
-  if (!auth.isSuperAdmin && !auth.hasAllBranches) {
-    if (auth.branchIds.length === 0) {
-      return {
-        items: [],
-        meta: buildPaginationMeta(0, pagination.page, pagination.limit),
-      };
-    }
-    baseQuery = baseQuery.where('meeting_rooms.branch_id', 'in', auth.branchIds);
+  const branchScopeIds = getBranchScopeIds(auth);
+  if (branchScopeIds !== null) {
+    baseQuery = baseQuery.where('meeting_rooms.branch_id', 'in', branchScopeIds);
   }
 
   if (requestedBranchId && Number.isInteger(requestedBranchId) && requestedBranchId > 0) {

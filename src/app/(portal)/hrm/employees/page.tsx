@@ -580,38 +580,38 @@ export default function EmployeesPage() {
                       <td className="px-4 py-3 text-slate-700">
                         {ln(emp.positionName, emp.positionNameEn)}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
                         {formatDateVN(emp.hireDate)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusCfg.className}`}
+                          className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusCfg.className}`}
                         >
                           {locale === 'en' ? statusCfg.en : statusCfg.vi}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs">
                         {emp.userId === null ? (
-                          <span className="text-slate-400">
+                          <span className="whitespace-nowrap text-slate-400">
                             {tr('Chưa liên kết', 'Not linked')}
                           </span>
                         ) : emp.userStatus === 'LOCKED' ? (
-                          <span className="rounded-lg bg-rose-50 px-2 py-0.5 font-medium text-rose-700">
+                          <span className="whitespace-nowrap rounded-lg bg-rose-50 px-2 py-0.5 font-medium text-rose-700">
                             {tr('Đã khóa', 'Locked')}
                           </span>
                         ) : (
-                          <span className="rounded-lg bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+                          <span className="whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
                             {tr('Hoạt động', 'Active')}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="inline-flex shrink-0 items-center gap-1.5">
                           <Link
                             href={`/hrm/employees/${emp.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
-                            <IconEye size={14} />
+                            <IconEye size={14} className="shrink-0" />
                             <span>{tr('Chi tiết', 'Details')}</span>
                           </Link>
                           {canDelete && (
