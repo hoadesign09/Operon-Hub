@@ -4082,6 +4082,174 @@
       "target_files": [
         "tests/api/multi-year-live-integration.test.ts"
       ]
+    },
+    {
+      "id": "TC-CRM-001",
+      "module": "crm",
+      "title": "Migrations #31-#34 (18 bảng CRM + optional projects link): UP/DOWN, InnoDB, utf8mb4, DECIMAL(18,2), 0 FLOAT",
+      "spec_ref": "TASK-CRM-01",
+      "type": "Database",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "database/migrations/20261209_000031_init_crm_core_catalog_leads_accounts.sql",
+        "database/migrations/20261209_000032_init_crm_deals_quotes_contracts.sql",
+        "database/migrations/20261209_000033_init_crm_activities_tickets_attachments_targets.sql",
+        "database/migrations/20261209_000034_link_projects_crm_contract_optional.sql"
+      ]
+    },
+    {
+      "id": "TC-CRM-002",
+      "module": "crm",
+      "title": "RBAC 4 vai trò CRM (SALES_DIRECTOR, SALES_MANAGER, SALES_REP, CS_SPECIALIST), 29 quyền crm.*, Anti-Exfiltration SALES_REP không có crm.export & EMPLOYEE không có quyền CRM",
+      "spec_ref": "TASK-CRM-01",
+      "type": "Security",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "database/seed-core.ts",
+        "src/modules/crm/crm-access.ts",
+        "tests/unit/crm-module-security-and-schemas.test.ts"
+      ]
+    },
+    {
+      "id": "TC-CRM-003",
+      "module": "crm",
+      "title": "Portable crm-calculator.ts (Zero Business Coupling): chuẩn hóa SĐT, che PII, chấm điểm Lead B2B/B2C, Weighted Forecast, Rotting Deal, Báo giá & Formula Injection",
+      "spec_ref": "TASK-CRM-01",
+      "type": "Unit",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/lib/portable/crm-calculator.ts",
+        "tests/unit/crm-calculator.test.ts",
+        "tests/architecture/system-regression-crm-readiness.test.ts"
+      ]
+    },
+    {
+      "id": "TC-CRM-004",
+      "module": "crm",
+      "title": "Kích hoạt Navigation CRM Dual-Rail (8 menu routes) & song ngữ VI/EN đạt 100% AST Audit",
+      "spec_ref": "TASK-CRM-01",
+      "type": "UI/i18n",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/registry.ts",
+        "src/layouts/portal-navigation.ts",
+        "tests/unit/portal-shell-navigation.test.ts",
+        "tests/unit/i18n.test.ts"
+      ]
+    },
+    {
+      "id": "TC-CRM-005",
+      "module": "crm",
+      "title": "Phân tách độc lập B2B & B2C trên Leads (validation bắt buộc Công ty cho B2B, tối giản cho B2C), lọc trùng SĐT/Email/MST, Round-Robin, Import/Export & Convert 1-Click",
+      "spec_ref": "TASK-CRM-02",
+      "type": "Functional",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/leads/leads.schema.ts",
+        "src/modules/crm/leads/leads.service.ts",
+        "src/app/(portal)/crm/leads/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-006",
+      "module": "crm",
+      "title": "Hồ sơ Khách hàng 360° B2B/B2C (Accounts & Contacts), cây công ty mẹ-con chống vòng lặp, chuyển nhượng Owner & Tamper-Evident SHA-256 Entity Versioning Anti-IDOR",
+      "spec_ref": "TASK-CRM-03",
+      "type": "Security",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/accounts/accounts.service.ts",
+        "src/modules/audit/entity-version-access.service.ts",
+        "src/app/(portal)/crm/accounts/[id]/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-007",
+      "module": "crm",
+      "title": "Đa Pipeline B2B/B2C độc lập & Kanban Deals kéo-thả (@dnd-kit + LexoRank), kiểm tra khớp segment, cảnh báo Rotting Deal & bắt buộc Lý do thua khi đóng LOST",
+      "spec_ref": "TASK-CRM-04",
+      "type": "Functional",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/deals/deals.service.ts",
+        "src/app/(portal)/crm/deals/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-008",
+      "module": "crm",
+      "title": "Chính sách Ngưỡng duyệt Linh hoạt (crm_approval_policies) theo Segment/Branch/Nhóm hàng/% CK/Giá trị + Simulator kiểm thử trực tiếp trên /crm/settings",
+      "spec_ref": "TASK-CRM-05",
+      "type": "Functional",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/policies/approval-policies.service.ts",
+        "src/app/api/v1/crm/policies/simulate/route.ts",
+        "src/app/(portal)/crm/settings/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-009",
+      "module": "crm",
+      "title": "Sản phẩm & Báo giá đa phiên bản (v1/v2), Field-Level Security ẩn giá vốn/biên lợi nhuận ở tầng DTO, tích hợp Core Approval Engine (CRM_QUOTE) & xuất PDF A4",
+      "spec_ref": "TASK-CRM-05",
+      "type": "Security",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/quotes/quotes.service.ts",
+        "src/modules/crm/quotes/quote-approval-hook.ts",
+        "src/app/(portal)/crm/quotes/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-010",
+      "module": "crm",
+      "title": "Hợp đồng Kinh doanh, Đợt thanh toán (crm.contracts.billing), Hook CRM_CONTRACT, Gia hạn 1-Click & Bàn giao 1-Click sang module Projects",
+      "spec_ref": "TASK-CRM-06",
+      "type": "Integration",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/contracts/contracts.service.ts",
+        "src/modules/crm/contracts/contract-approval-hook.ts",
+        "src/app/(portal)/crm/contracts/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-011",
+      "module": "crm",
+      "title": "Hoạt động chăm sóc (Anti-IDOR branch check) & Ticket CSKH tích hợp SLA Engine (tạm dừng khi WAITING_CUSTOMER, đánh giá SLA & CSAT)",
+      "spec_ref": "TASK-CRM-07",
+      "type": "Functional",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/activities/activities.service.ts",
+        "src/app/(portal)/crm/activities/page.tsx"
+      ]
+    },
+    {
+      "id": "TC-CRM-012",
+      "module": "crm",
+      "title": "CRM Sales Dashboard (ALL/B2B/B2C + Multi-Year + Recharts), Mục tiêu doanh số năm & Full-Width Portal Layout compliance (0 mx-auto max-w-*)",
+      "spec_ref": "TASK-CRM-07",
+      "type": "UI/UX",
+      "priority": "P0",
+      "status": "PASS",
+      "target_files": [
+        "src/modules/crm/dashboard/dashboard.service.ts",
+        "src/app/(portal)/crm/dashboard/page.tsx",
+        "tests/unit/organization-orgchart.test.ts"
+      ]
     }
   ],
   "runs": [
@@ -4672,6 +4840,15 @@
       "passed": 204,
       "failed": 0,
       "notes": "BP-OPERON-HUB-MULTI-YEAR-01 COMPLETE (6/6 Tasks): 97/97 Vitest suites (346/346 tests), typecheck, eslint, i18n AST audit PASS"
+    },
+    {
+      "run_id": "RUN-20261209-CRM",
+      "task_id": "TASK-20261209-01",
+      "date": "2026-12-09",
+      "total": 216,
+      "passed": 216,
+      "failed": 0,
+      "notes": "BP-OPERON-HUB-CRM-01 COMPLETE (7/7 Tasks, Reviewer 3 Rounds + Tester 2 Rounds): typecheck 0 errors, eslint 0 errors, 7/7 test suites (36/36 tests) PASS, i18n AST 0 leaks, 0 new packages (100% MIT)"
     }
   ]
 }

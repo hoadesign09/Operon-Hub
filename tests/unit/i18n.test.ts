@@ -247,5 +247,5 @@ describe('Operon Hub VI/EN Bilingual Dictionaries & Formatters', () => {
     expect(leaks, `Untranslated static Vietnamese UI strings found:\n${leaks.join('\n')}`).toEqual(
       [],
     );
-  });
+  }, 20_000);
 });

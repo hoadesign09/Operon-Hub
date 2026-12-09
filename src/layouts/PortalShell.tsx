@@ -22,6 +22,7 @@ import {
   IconDevices,
   IconFileCertificate,
   IconFileDescription,
+  IconFileInvoice,
   IconGitBranch,
   IconHeadset,
   IconHierarchy2,
@@ -32,9 +33,11 @@ import {
   IconMenu2,
   IconReceipt2,
   IconRefresh,
+  IconSettings,
   IconShieldLock,
   IconSpeakerphone,
   IconSparkles,
+  IconTargetArrow,
   IconUserCircle,
   IconUsers,
   IconX,
@@ -52,8 +55,12 @@ import {
   buildDualRailGroups,
   resolveActiveRailKey,
   resolvePageContextLabel,
+  type PortalNavSection,
+  type PortalRailGroup,
   type PortalRailKey,
 } from './portal-navigation';
+
+const NAV_SECTION_ORDER: readonly PortalNavSection[] = ['workspace', 'modules', 'system'];
 
 function renderNavItemIcon(href: string) {
   if (href === '/dashboard') return <IconLayoutDashboard size={15} />;
@@ -82,6 +89,14 @@ function renderNavItemIcon(href: string) {
   if (href.includes('hrm/contracts')) return <IconFileCertificate size={15} />;
   if (href.includes('hrm/employees')) return <IconIdBadge2 size={15} />;
   if (href.includes('organization')) return <IconHierarchy2 size={15} />;
+  if (href === '/crm/dashboard') return <IconLayoutDashboard size={15} />;
+  if (href.startsWith('/crm/leads')) return <IconTargetArrow size={15} />;
+  if (href.startsWith('/crm/accounts')) return <IconBuilding size={15} />;
+  if (href.startsWith('/crm/deals')) return <IconLayoutKanban size={15} />;
+  if (href.startsWith('/crm/quotes')) return <IconFileInvoice size={15} />;
+  if (href.startsWith('/crm/contracts')) return <IconFileCertificate size={15} />;
+  if (href.startsWith('/crm/activities')) return <IconHeadset size={15} />;
+  if (href.startsWith('/crm/settings')) return <IconSettings size={15} />;
   if (href.includes('approvals')) return <IconChecklist size={15} />;
   if (href.includes('workflows')) return <IconGitBranch size={15} />;
   if (href.includes('branches')) return <IconBuilding size={15} />;
@@ -128,9 +143,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
   } = usePortalAuth();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<PortalRailKey, boolean>>>({
-    crm: true,
-  });
+  const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<PortalRailKey, boolean>>>(
+    {},
+  );
 
   const navGroups = useMemo(
     () =>
@@ -138,6 +153,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
         ? buildDualRailGroups(modules, locale, user.permissions, user.isSuperAdmin)
         : [],
     [modules, locale, user],
+  );
+
+  const navSections = useMemo(
+    () =>
+      NAV_SECTION_ORDER.map((section) => ({
+        section,
+        groups: navGroups.filter((group) => group.section === section),
+      })).filter((entry) => entry.groups.length > 0),
+    [navGroups],
   );
 
   const activeRailKey = useMemo(() => resolveActiveRailKey(pathname), [pathname]);
@@ -235,75 +259,114 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        {/* Grouped Compact Tree Navigation */}
-        <nav className="precision-scroll flex-1 overflow-y-auto px-2 py-2">
-          {navGroups.map((group) => {
-            const isGroupActive = group.key === activeRailKey;
-            const isCollapsed = collapsedGroups[group.key] === true && !isGroupActive;
+        {/* Grouped Compact Tree Navigation (3 distinct sections: Workspace -> Business Modules -> System & Settings) */}
+        <nav className="precision-scroll flex-1 overflow-y-auto px-2 py-2.5">
+          {navSections.map(({ section, groups }, sectionIdx) => {
+            const sectionLabel =
+              section === 'workspace'
+                ? t('nav.section.workspace')
+                : section === 'modules'
+                  ? t('nav.section.modules')
+                  : t('nav.section.system');
 
             return (
-              <div key={group.key} className="mb-1.5">
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.key)}
-                  title={group.title}
-                  className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[10px] font-bold tracking-wider text-slate-500 uppercase hover:bg-slate-200/60 hover:text-slate-800"
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <span className="truncate">{group.title}</span>
-                    {group.isComingSoon && (
-                      <span className="rounded-xs border border-amber-300 bg-amber-50 px-1 py-0.2 text-[9px] font-bold text-amber-800">
-                        {t('nav.badge.soon')}
-                      </span>
-                    )}
-                  </span>
-                  {isCollapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
-                </button>
+              <div
+                key={section}
+                className={
+                  sectionIdx > 0
+                    ? 'mt-3 border-t border-slate-200 pt-3'
+                    : ''
+                }
+              >
+                <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[9.5px] font-bold tracking-widest text-slate-400 uppercase">
+                  {section === 'system' && <IconSettings size={11} className="shrink-0" />}
+                  <span className="truncate">{sectionLabel}</span>
+                </div>
 
-                {!isCollapsed && (
-                  <div className="mt-0.5 space-y-0.5">
-                    {group.isComingSoon ? (
-                      <div className="mx-1 rounded border border-[#CFD6DF] bg-white p-2.5 text-[11px] text-slate-600">
-                        <div className="flex items-center gap-1.5 font-semibold text-[#1D4E89]">
-                          <IconSparkles size={13} />
-                          <span>{t('nav.crmComingSoon.badge')}</span>
-                        </div>
-                        <p className="mt-1 leading-relaxed text-slate-500">
-                          {t('nav.crmComingSoon.desc')}
-                        </p>
-                      </div>
-                    ) : (
-                      group.items.map((item) => {
-                        const isActive = isNavItemActive(pathname, item.href);
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            title={item.label}
-                            onClick={() => setIsMobileMenuOpen(false)}
-                            className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs transition ${
-                              isActive
-                                ? 'border-[#BDD2EC] bg-[#E6EEF8] font-semibold text-[#1D4E89]'
-                                : 'border-transparent text-slate-700 hover:bg-slate-200/60 hover:text-slate-950'
-                            }`}
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              <span className={isActive ? 'text-[#1D4E89]' : 'text-slate-500'}>
-                                {renderNavItemIcon(item.href)}
-                              </span>
-                              <span className="truncate">{item.label}</span>
+                {groups.map((group: PortalRailGroup) => {
+                  const isGroupActive = group.key === activeRailKey;
+                  const isCollapsed = collapsedGroups[group.key] === true && !isGroupActive;
+
+                  return (
+                    <div key={group.key} className="mb-1.5 last:mb-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(group.key)}
+                        title={group.title}
+                        className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[10.5px] font-bold tracking-wider text-slate-600 uppercase hover:bg-slate-200/60 hover:text-slate-900"
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          <span className="truncate">{group.title}</span>
+                          {group.isComingSoon && (
+                            <span className="rounded-xs border border-amber-300 bg-amber-50 px-1 py-0.2 text-[9px] font-bold text-amber-800">
+                              {t('nav.badge.soon')}
                             </span>
-                            {item.isComingSoon && (
-                              <span className="shrink-0 rounded-xs border border-amber-300 bg-amber-50 px-1 py-0.2 text-[9px] font-bold text-amber-900 uppercase">
-                                {t('nav.badge.soon')}
-                              </span>
-                            )}
-                          </Link>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
+                          )}
+                        </span>
+                        {isCollapsed ? (
+                          <IconChevronRight size={12} className="shrink-0 text-slate-400" />
+                        ) : (
+                          <IconChevronDown size={12} className="shrink-0 text-slate-400" />
+                        )}
+                      </button>
+
+                      {!isCollapsed && (
+                        <div className="mt-0.5 space-y-0.5">
+                          {group.isComingSoon ? (
+                            <div className="mx-1 rounded border border-[#CFD6DF] bg-white p-2.5 text-[11px] text-slate-600">
+                              <div className="flex items-center gap-1.5 font-semibold text-[#1D4E89]">
+                                <IconSparkles size={13} />
+                                <span>{t('nav.crmComingSoon.badge')}</span>
+                              </div>
+                              <p className="mt-1 leading-relaxed text-slate-500">
+                                {t('nav.crmComingSoon.desc')}
+                              </p>
+                            </div>
+                          ) : (
+                            group.items.map((item, itemIdx) => {
+                              const isActive = isNavItemActive(pathname, item.href);
+                              const showSettingDivider =
+                                item.isSetting && itemIdx > 0 && !group.items[itemIdx - 1]?.isSetting;
+                              return (
+                                <div
+                                  key={item.href}
+                                  className={
+                                    showSettingDivider
+                                      ? 'mt-1.5 border-t border-slate-200/80 pt-1.5'
+                                      : undefined
+                                  }
+                                >
+                                  <Link
+                                    href={item.href}
+                                    title={item.label}
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                    className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs transition ${
+                                      isActive
+                                        ? 'border-[#BDD2EC] bg-[#E6EEF8] font-semibold text-[#1D4E89]'
+                                        : 'border-transparent text-slate-700 hover:bg-slate-200/60 hover:text-slate-950'
+                                    }`}
+                                  >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <span className={isActive ? 'text-[#1D4E89]' : 'text-slate-500'}>
+                                        {renderNavItemIcon(item.href)}
+                                      </span>
+                                      <span className="truncate">{item.label}</span>
+                                    </span>
+                                    {item.isComingSoon && (
+                                      <span className="shrink-0 rounded-xs border border-amber-300 bg-amber-50 px-1 py-0.2 text-[9px] font-bold text-amber-900 uppercase">
+                                        {t('nav.badge.soon')}
+                                      </span>
+                                    )}
+                                  </Link>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             );
           })}

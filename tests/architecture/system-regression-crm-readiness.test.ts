@@ -47,8 +47,9 @@ describe('Phase 1 System Regression & CRM Plug-in Readiness', () => {
 
     const crmModule = getModuleByCode('crm');
     expect(crmModule).toBeDefined();
-    expect(crmModule?.status).toBe('COMING_SOON');
+    expect(crmModule?.status).toBe('ACTIVE');
     expect(crmModule?.basePath).toBe('/crm');
+    expect(crmModule?.navItems.length).toBeGreaterThanOrEqual(8);
 
     const employeeModules = getAuthorizedModules(
       ['core.approvals.read', 'hrm.org.read', 'hrm.rooms.read', 'hrm.announcements.read'],

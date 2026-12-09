@@ -175,11 +175,52 @@ export const PORTAL_MODULES: readonly PortalModuleDefinition[] = [
   {
     code: 'crm',
     name: 'Quan hệ Khách hàng (CRM)',
-    description: 'Quản lý khách hàng, cơ hội bán hàng, báo giá và hợp đồng kinh doanh (Giai đoạn 2).',
+    description: 'Quản lý Lead B2B/B2C, Hồ sơ Khách hàng 360°, Pipeline Kanban, Báo giá, Hợp đồng & CSKH SLA.',
     basePath: '/crm',
-    status: 'COMING_SOON',
+    status: 'ACTIVE',
     order: 4,
-    navItems: [],
+    navItems: [
+      {
+        label: 'Tổng quan Kinh doanh',
+        href: '/crm/dashboard',
+        requiredPermission: 'crm.dashboard.read',
+      },
+      {
+        label: 'Khách hàng Tiềm năng',
+        href: '/crm/leads',
+        requiredPermission: 'crm.leads.read',
+      },
+      {
+        label: 'Khách hàng (360°)',
+        href: '/crm/accounts',
+        requiredPermission: 'crm.accounts.read',
+      },
+      {
+        label: 'Phễu Cơ hội (Pipeline)',
+        href: '/crm/deals',
+        requiredPermission: 'crm.deals.read',
+      },
+      {
+        label: 'Sản phẩm & Báo giá',
+        href: '/crm/quotes',
+        requiredPermission: 'crm.quotes.read',
+      },
+      {
+        label: 'Hợp đồng & Thu tiền',
+        href: '/crm/contracts',
+        requiredPermission: 'crm.contracts.read',
+      },
+      {
+        label: 'Chăm sóc & Tickets CSKH',
+        href: '/crm/activities',
+        requiredPermission: 'crm.activities.read',
+      },
+      {
+        label: 'Cấu hình CRM',
+        href: '/crm/settings',
+        requiredPermission: 'crm.settings.manage',
+      },
+    ],
   },
 ] as const;
 

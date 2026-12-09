@@ -30,7 +30,15 @@ describe('Midnight Command Dual-Rail Portal Navigation', () => {
     const modules = getAuthorizedModules([], true);
     const groups = buildDualRailGroups(modules);
 
-    expect(groups.map((g) => g.key)).toEqual(['workspace', 'services', 'projects', 'hrm', 'admin', 'crm']);
+    expect(groups.map((g) => g.key)).toEqual(['workspace', 'services', 'hrm', 'projects', 'crm', 'admin']);
+    expect(groups.map((g) => g.section)).toEqual([
+      'workspace',
+      'workspace',
+      'modules',
+      'modules',
+      'modules',
+      'system',
+    ]);
     const workspace = groups.find((g) => g.key === 'workspace');
     const services = groups.find((g) => g.key === 'services');
     const projects = groups.find((g) => g.key === 'projects');
@@ -58,7 +66,8 @@ describe('Midnight Command Dual-Rail Portal Navigation', () => {
     expect(hrm?.items.some((item) => item.href === '/hrm/office/meeting-rooms')).toBe(false);
     expect(hrm?.items.length).toBeGreaterThanOrEqual(8);
     expect(admin?.items.length).toBeGreaterThanOrEqual(4);
-    expect(crm?.isComingSoon).toBe(true);
+    expect(crm?.isComingSoon).toBe(false);
+    expect(crm?.items.length).toBeGreaterThanOrEqual(8);
   });
 
   it('hides admin rail group for basic EMPLOYEE while exposing unified services group', () => {

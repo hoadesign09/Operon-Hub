@@ -53,7 +53,10 @@ export const enDictionary: Record<TranslationKey, string> = {
   'common.sessionLoadError': 'Unable to load current session details.',
   'common.authServerError': 'Unable to reach the authentication server.',
 
-  // Dual-Rail Navigation Groups
+  // Dual-Rail Navigation Sections & Groups
+  'nav.section.workspace': 'Workspace',
+  'nav.section.modules': 'Business Modules',
+  'nav.section.system': 'System & Settings',
   'nav.rail.workspace.short': 'Home',
   'nav.rail.workspace.title': 'Workspace & Personal',
   'nav.rail.workspace.subtitle': 'Overview, self-service (ESS) & approvals',
@@ -71,7 +74,7 @@ export const enDictionary: Record<TranslationKey, string> = {
   'nav.rail.admin.subtitle': 'Branches, RBAC, approval flows & audit logs',
   'nav.rail.crm.short': 'CRM',
   'nav.rail.crm.title': 'Customer Relations (CRM)',
-  'nav.rail.crm.subtitle': 'Phase 2 Expansion Module',
+  'nav.rail.crm.subtitle': 'B2B/B2C Sales, Quotations, Contracts & Support',
   'nav.crmComingSoon.badge': 'Phase 2 — Coming Soon',
   'nav.crmComingSoon.desc':
     'The Sales CRM module is ready to plug into the Core Approval Engine, multi-branch scope, and RBAC without modifying the platform core.',
@@ -101,6 +104,14 @@ export const enDictionary: Record<TranslationKey, string> = {
   'nav.item.settingsWorkflows': 'Approval Workflows',
   'nav.item.settingsAuditLogs': 'Audit & Version History',
   'nav.item.settingsFiscalYears': 'Fiscal Years & Rollover',
+  'nav.item.crmDashboard': 'Sales Dashboard',
+  'nav.item.crmLeads': 'Leads',
+  'nav.item.crmAccounts': 'Accounts (360°)',
+  'nav.item.crmDeals': 'Sales Pipeline',
+  'nav.item.crmQuotes': 'Products & Quotes',
+  'nav.item.crmContracts': 'Contracts & Billing',
+  'nav.item.crmActivities': 'Activities & Support',
+  'nav.item.crmSettings': 'CRM Settings',
   'fiscalYears.title': 'Fiscal Years & Year-End Rollover',
   'fiscalYears.subtitle': 'Manage calendar fiscal years (Jan 1 – Dec 31), year-end readiness checks, and HRM period closing status.',
   'fiscalYears.budgetPolicyNote': 'Budget & Payment Policy: Fiscal year locks apply to HRM periodic records (Attendance, Payroll, Leave). Users can continue spending remaining balances from prior-year ACTIVE budgets without being blocked.',

@@ -51,7 +51,10 @@ export const viDictionary = {
   'common.sessionLoadError': 'Không thể tải thông tin phiên làm việc.',
   'common.authServerError': 'Lỗi kết nối tới máy chủ xác thực.',
 
-  // Dual-Rail Navigation Groups
+  // Dual-Rail Navigation Sections & Groups
+  'nav.section.workspace': 'Không gian làm việc',
+  'nav.section.modules': 'Phân hệ Nghiệp vụ',
+  'nav.section.system': 'Hệ thống & Cài đặt',
   'nav.rail.workspace.short': 'Tổng',
   'nav.rail.workspace.title': 'Cổng Thông tin Nhân viên',
   'nav.rail.workspace.subtitle': 'Tổng quan, thông tin cá nhân & phê duyệt',
@@ -69,7 +72,7 @@ export const viDictionary = {
   'nav.rail.admin.subtitle': 'Chi nhánh, phân quyền hệ thống, luồng duyệt & nhật ký',
   'nav.rail.crm.short': 'CRM',
   'nav.rail.crm.title': 'Quan hệ Khách hàng (CRM)',
-  'nav.rail.crm.subtitle': 'Module mở rộng Giai đoạn 2',
+  'nav.rail.crm.subtitle': 'Kinh doanh B2B/B2C, Báo giá, Hợp đồng & CSKH',
   'nav.crmComingSoon.badge': 'Giai đoạn 2 — Sắp ra mắt',
   'nav.crmComingSoon.desc':
     'Module CRM Kinh doanh đã sẵn sàng tích hợp với Hệ thống Phê duyệt Tập trung, đa chi nhánh và Phân quyền hệ thống mà không cần thay đổi nền tảng.',
@@ -148,6 +151,14 @@ export const viDictionary = {
   'nav.item.hrmOfficeAssets': 'Kho tài sản & Thiết bị',
   'nav.item.hrmOfficeMeetingRooms': 'Đặt phòng họp',
   'nav.item.hrmOfficeAnnouncements': 'Thông báo nội bộ',
+  'nav.item.crmDashboard': 'Tổng quan Kinh doanh',
+  'nav.item.crmLeads': 'Khách hàng Tiềm năng',
+  'nav.item.crmAccounts': 'Khách hàng (360°)',
+  'nav.item.crmDeals': 'Phễu Cơ hội (Pipeline)',
+  'nav.item.crmQuotes': 'Sản phẩm & Báo giá',
+  'nav.item.crmContracts': 'Hợp đồng & Thu tiền',
+  'nav.item.crmActivities': 'Chăm sóc & Tickets CSKH',
+  'nav.item.crmSettings': 'Cấu hình CRM',
 
   // Shell Tooltips & Actions
   'shell.avatarTooltip': '{name} ({role}) — Mở menu tài khoản & cài đặt',

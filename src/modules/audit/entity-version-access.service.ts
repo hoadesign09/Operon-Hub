@@ -16,6 +16,10 @@ import { getProposalDetail } from '@/modules/proposals/proposals.service';
 import { getCarBookingDetail } from '@/modules/car-booking/car-bookings.service';
 import { getDriverDetail } from '@/modules/car-booking/drivers.service';
 import { getVehicleDetail } from '@/modules/car-booking/vehicles.service';
+import { getAccountDetail } from '@/modules/crm/accounts/accounts.service';
+import { getContractDetail } from '@/modules/crm/contracts/contracts.service';
+import { getDealDetail } from '@/modules/crm/deals/deals.service';
+import { getQuoteDetail } from '@/modules/crm/quotes/quotes.service';
 import { AppError } from '@/shared/api-response';
 
 const ENTITY_TYPE_REGEX = /^[a-z0-9_]{2,80}$/;
@@ -141,6 +145,26 @@ export async function assertCanReadEntityVersions(
     case 'company_drivers': {
       assertPermissionOrThrow(auth, 'car_booking.read');
       await getDriverDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'crm_accounts': {
+      assertPermissionOrThrow(auth, 'crm.accounts.read');
+      await getAccountDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'crm_deals': {
+      assertPermissionOrThrow(auth, 'crm.deals.read');
+      await getDealDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'crm_quotes': {
+      assertPermissionOrThrow(auth, 'crm.quotes.read');
+      await getQuoteDetail(auth, parsePositiveId(normalizedEntityId));
+      return { normalizedEntityType, normalizedEntityId };
+    }
+    case 'crm_contracts': {
+      assertPermissionOrThrow(auth, 'crm.contracts.read');
+      await getContractDetail(auth, parsePositiveId(normalizedEntityId));
       return { normalizedEntityType, normalizedEntityId };
     }
     default:

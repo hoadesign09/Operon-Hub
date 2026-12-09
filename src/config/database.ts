@@ -954,6 +954,8 @@ export interface ProjectsTable {
   progress_percent: string | number;
   task_seq_counter: number;
   approval_request_id: number | null;
+  crm_account_id?: number | null;
+  crm_contract_id?: number | null;
   color_hex: string;
   created_by: number | null;
   updated_by: number | null;
@@ -2009,6 +2011,556 @@ export interface DatabaseSchema {
   vehicle_maintenance_logs: VehicleMaintenanceLogsTable;
   car_bookings: CarBookingsTable;
   car_booking_activities: CarBookingActivitiesTable;
+  crm_pipelines: CrmPipelinesTable;
+  crm_pipeline_stages: CrmPipelineStagesTable;
+  crm_catalog_options: CrmCatalogOptionsTable;
+  crm_approval_policies: CrmApprovalPoliciesTable;
+  crm_products: CrmProductsTable;
+  crm_accounts: CrmAccountsTable;
+  crm_contacts: CrmContactsTable;
+  crm_leads: CrmLeadsTable;
+  crm_deals: CrmDealsTable;
+  crm_deal_members: CrmDealMembersTable;
+  crm_quotes: CrmQuotesTable;
+  crm_quote_items: CrmQuoteItemsTable;
+  crm_contracts: CrmContractsTable;
+  crm_contract_milestones: CrmContractMilestonesTable;
+  crm_activities: CrmActivitiesTable;
+  crm_tickets: CrmTicketsTable;
+  crm_attachments: CrmAttachmentsTable;
+  crm_sales_targets: CrmSalesTargetsTable;
+}
+
+export type CrmSegment = 'B2B' | 'B2C';
+export type CrmSegmentScope = 'ALL' | 'B2B' | 'B2C';
+export type CrmStageType = 'OPEN' | 'WON' | 'LOST';
+export type CrmCatalogOptionType = 'LEAD_SOURCE' | 'INDUSTRY' | 'LOST_REASON' | 'TICKET_CATEGORY';
+export type CrmPolicyType = 'QUOTE_DISCOUNT' | 'CONTRACT_VALUE';
+export type CrmPolicyAction = 'AUTO_APPROVE' | 'REQUIRE_APPROVAL' | 'BLOCK';
+export type CrmBillingCycle = 'ONE_TIME' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+export type CrmAccountType = 'CORPORATE' | 'INDIVIDUAL';
+export type CrmCompanySize = 'MICRO' | 'SMALL' | 'MEDIUM' | 'ENTERPRISE';
+export type CrmAccountTier = 'STANDARD' | 'SILVER' | 'GOLD' | 'VIP' | 'STRATEGIC';
+export type CrmAccountStatus = 'PROSPECT' | 'ACTIVE' | 'AT_RISK' | 'INACTIVE' | 'BLACKLISTED';
+export type CrmPreferredChannel = 'PHONE' | 'EMAIL' | 'ZALO' | 'IN_PERSON';
+export type CrmBuyingRole =
+  | 'DECISION_MAKER'
+  | 'CHAMPION'
+  | 'INFLUENCER'
+  | 'TECHNICAL_EVALUATOR'
+  | 'FINANCE_BUYER'
+  | 'END_USER';
+export type CrmLeadRatingType = 'COLD' | 'WARM' | 'HOT';
+export type CrmLeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CONVERTED' | 'DISQUALIFIED';
+export type CrmDealStatus = 'OPEN' | 'WON' | 'LOST';
+export type CrmDealMemberRole = 'OWNER' | 'CO_SELLER' | 'PRESALES' | 'VIEWER';
+export type CrmQuoteStatus =
+  | 'DRAFT'
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'SENT'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'EXPIRED'
+  | 'SUPERSEDED'
+  | 'CANCELLED';
+export type CrmContractType = 'NEW' | 'RENEWAL' | 'ADDENDUM';
+export type CrmContractStatus =
+  | 'DRAFT'
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'EXPIRED'
+  | 'TERMINATED'
+  | 'CANCELLED';
+export type CrmMilestoneStatus =
+  | 'PLANNED'
+  | 'INVOICED'
+  | 'PARTIALLY_PAID'
+  | 'PAID'
+  | 'OVERDUE'
+  | 'CANCELLED';
+export type CrmActivityType =
+  | 'CALL'
+  | 'EMAIL'
+  | 'MEETING'
+  | 'DEMO'
+  | 'TASK'
+  | 'NOTE'
+  | 'SYSTEM_LOG';
+export type CrmActivityStatus = 'PLANNED' | 'COMPLETED' | 'CANCELLED';
+export type CrmCallOutcome =
+  | 'CONNECTED'
+  | 'NO_ANSWER'
+  | 'BUSY'
+  | 'LEFT_VOICEMAIL'
+  | 'RESCHEDULED';
+export type CrmTicketPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+export type CrmTicketStatus =
+  | 'NEW'
+  | 'IN_PROGRESS'
+  | 'WAITING_CUSTOMER'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'CANCELLED';
+export type CrmTicketSlaStatus = 'ON_TRACK' | 'AT_RISK' | 'BREACHED' | 'MET' | 'PAUSED';
+export type CrmAttachmentEntityType =
+  | 'LEAD'
+  | 'ACCOUNT'
+  | 'DEAL'
+  | 'QUOTE'
+  | 'CONTRACT'
+  | 'TICKET';
+export type CrmTargetPeriodType = 'YEAR' | 'QUARTER' | 'MONTH';
+
+export interface CrmPipelinesTable {
+  id: Generated<number>;
+  code: string;
+  customer_segment: CrmSegment;
+  name: string;
+  name_en: string | null;
+  description: string | null;
+  is_default: number;
+  is_active: number;
+  sort_order: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmPipelineStagesTable {
+  id: Generated<number>;
+  pipeline_id: number;
+  code: string;
+  name: string;
+  name_en: string | null;
+  stage_type: CrmStageType;
+  win_probability: number;
+  rotting_days: number | null;
+  color_hex: string;
+  sort_order: number;
+  is_active: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmCatalogOptionsTable {
+  id: Generated<number>;
+  option_type: CrmCatalogOptionType;
+  customer_segment: CrmSegmentScope;
+  code: string;
+  name: string;
+  name_en: string | null;
+  color_hex: string | null;
+  sort_order: number;
+  is_active: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmApprovalPoliciesTable {
+  id: Generated<number>;
+  code: string;
+  name: string;
+  name_en: string | null;
+  policy_type: CrmPolicyType;
+  customer_segment: CrmSegmentScope;
+  branch_id: number | null;
+  product_category: string | null;
+  min_discount_percent: string | number | null;
+  max_discount_percent: string | number | null;
+  min_total_amount: string | number | null;
+  max_total_amount: string | number | null;
+  approval_action: CrmPolicyAction;
+  workflow_request_type: string | null;
+  priority_order: number;
+  is_active: number;
+  note: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmProductsTable {
+  id: Generated<number>;
+  sku: string;
+  name: string;
+  name_en: string | null;
+  category_name: string;
+  applicable_segment: CrmSegmentScope;
+  billing_cycle: CrmBillingCycle;
+  unit: string;
+  unit_price: string | number;
+  cost_price: string | number | null;
+  default_tax_rate: string | number;
+  description: string | null;
+  is_active: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmAccountsTable {
+  id: Generated<number>;
+  account_code: string;
+  branch_id: number;
+  department_id: number | null;
+  parent_account_id: number | null;
+  owner_user_id: number;
+  customer_segment: CrmSegment;
+  account_type: CrmAccountType;
+  name: string;
+  short_name: string | null;
+  tax_code: string | null;
+  industry_code: string | null;
+  company_size: CrmCompanySize | null;
+  tier: CrmAccountTier;
+  status: CrmAccountStatus;
+  phone: string | null;
+  normalized_phone: string | null;
+  email: string | null;
+  zalo_id: string | null;
+  preferred_channel: CrmPreferredChannel | null;
+  date_of_birth: Date | string | null;
+  gender: EmployeeGender | null;
+  website: string | null;
+  billing_address: string | null;
+  shipping_address: string | null;
+  city: string | null;
+  source_code: string | null;
+  notes: string | null;
+  last_activity_at: Date | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmContactsTable {
+  id: Generated<number>;
+  account_id: number;
+  branch_id: number;
+  full_name: string;
+  salutation: string | null;
+  job_title: string | null;
+  department_name: string | null;
+  buying_role: CrmBuyingRole;
+  is_primary: number;
+  phone: string | null;
+  normalized_phone: string | null;
+  email: string | null;
+  zalo_id: string | null;
+  birthday: Date | string | null;
+  do_not_contact: number;
+  notes: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmLeadsTable {
+  id: Generated<number>;
+  lead_code: string;
+  branch_id: number;
+  department_id: number | null;
+  owner_user_id: number | null;
+  customer_segment: CrmSegment;
+  full_name: string;
+  company_name: string | null;
+  job_title: string | null;
+  phone: string | null;
+  normalized_phone: string | null;
+  email: string | null;
+  zalo_id: string | null;
+  tax_code: string | null;
+  source_code: string | null;
+  industry_code: string | null;
+  rating: CrmLeadRatingType;
+  lead_score: number;
+  estimated_budget: string | number | null;
+  status: CrmLeadStatus;
+  disqualified_reason: string | null;
+  converted_account_id: number | null;
+  converted_contact_id: number | null;
+  converted_deal_id: number | null;
+  converted_at: Date | null;
+  last_contacted_at: Date | null;
+  notes: string | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmDealsTable {
+  id: Generated<number>;
+  deal_code: string;
+  branch_id: number;
+  department_id: number | null;
+  customer_segment: CrmSegment;
+  pipeline_id: number;
+  stage_id: number;
+  account_id: number;
+  primary_contact_id: number | null;
+  owner_user_id: number;
+  title: string;
+  description: string | null;
+  amount: string | number;
+  currency: string;
+  win_probability: number;
+  expected_close_date: Date | string | null;
+  actual_close_date: Date | string | null;
+  status: CrmDealStatus;
+  lost_reason_code: string | null;
+  lost_note: string | null;
+  competitor_name: string | null;
+  source_code: string | null;
+  sort_rank: string;
+  stage_entered_at: Generated<Date>;
+  last_activity_at: Date | null;
+  linked_project_id: number | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmDealMembersTable {
+  deal_id: number;
+  user_id: number;
+  member_role: CrmDealMemberRole;
+  added_by: number | null;
+  created_at: Generated<Date>;
+}
+
+export interface CrmQuotesTable {
+  id: Generated<number>;
+  quote_code: string;
+  quote_group_code: string;
+  version_no: number;
+  branch_id: number;
+  department_id: number | null;
+  customer_segment: CrmSegment;
+  account_id: number;
+  contact_id: number | null;
+  deal_id: number | null;
+  owner_user_id: number;
+  title: string;
+  status: CrmQuoteStatus;
+  issue_date: Date | string;
+  valid_until: Date | string;
+  subtotal_amount: string | number;
+  line_discount_total: string | number;
+  extra_discount_percent: string | number;
+  extra_discount_amount: string | number;
+  effective_discount_percent: string | number;
+  tax_amount: string | number;
+  total_amount: string | number;
+  total_cost_amount: string | number;
+  payment_terms: string | null;
+  delivery_terms: string | null;
+  notes: string | null;
+  matched_policy_code: string | null;
+  approval_request_id: number | null;
+  approved_at: Date | null;
+  sent_at: Date | null;
+  accepted_at: Date | null;
+  rejection_reason: string | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmQuoteItemsTable {
+  id: Generated<number>;
+  quote_id: number;
+  product_id: number | null;
+  line_no: number;
+  item_name: string;
+  category_name: string | null;
+  description: string | null;
+  unit: string;
+  quantity: string | number;
+  unit_price: string | number;
+  cost_price_snapshot: string | number;
+  discount_percent: string | number;
+  discount_amount: string | number;
+  tax_rate: string | number;
+  tax_amount: string | number;
+  line_total: string | number;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface CrmContractsTable {
+  id: Generated<number>;
+  contract_code: string;
+  branch_id: number;
+  department_id: number | null;
+  customer_segment: CrmSegment;
+  account_id: number;
+  contact_id: number | null;
+  deal_id: number | null;
+  quote_id: number | null;
+  parent_contract_id: number | null;
+  owner_user_id: number;
+  title: string;
+  contract_type: CrmContractType;
+  status: CrmContractStatus;
+  signed_date: Date | string | null;
+  start_date: Date | string;
+  end_date: Date | string | null;
+  auto_renew: number;
+  renewal_notice_days: number;
+  contract_value: string | number;
+  paid_value: string | number;
+  matched_policy_code: string | null;
+  approval_request_id: number | null;
+  linked_project_id: number | null;
+  terms_summary: string | null;
+  termination_reason: string | null;
+  version: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmContractMilestonesTable {
+  id: Generated<number>;
+  contract_id: number;
+  milestone_no: number;
+  title: string;
+  due_date: Date | string;
+  percent_of_contract: string | number | null;
+  expected_amount: string | number;
+  paid_amount: string | number;
+  status: CrmMilestoneStatus;
+  invoice_number: string | null;
+  invoiced_at: Date | string | null;
+  paid_at: Date | null;
+  payment_reference: string | null;
+  confirmed_by_user_id: number | null;
+  note: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmActivitiesTable {
+  id: Generated<number>;
+  branch_id: number;
+  activity_type: CrmActivityType;
+  subject: string;
+  description: string | null;
+  status: CrmActivityStatus;
+  due_at: Date | null;
+  completed_at: Date | null;
+  duration_minutes: number | null;
+  call_outcome: CrmCallOutcome | null;
+  lead_id: number | null;
+  account_id: number | null;
+  contact_id: number | null;
+  deal_id: number | null;
+  contract_id: number | null;
+  assigned_to_user_id: number;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmTicketsTable {
+  id: Generated<number>;
+  ticket_code: string;
+  branch_id: number;
+  customer_segment: CrmSegment;
+  account_id: number;
+  contact_id: number | null;
+  contract_id: number | null;
+  owner_user_id: number | null;
+  subject: string;
+  description: string | null;
+  category_code: string;
+  priority: CrmTicketPriority;
+  status: CrmTicketStatus;
+  first_response_due_at: Date | null;
+  first_responded_at: Date | null;
+  resolution_due_at: Date | null;
+  resolved_at: Date | null;
+  sla_paused_at: Date | null;
+  sla_paused_minutes: number;
+  sla_status: CrmTicketSlaStatus;
+  csat_score: number | null;
+  csat_comment: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmAttachmentsTable {
+  id: Generated<number>;
+  branch_id: number;
+  entity_type: CrmAttachmentEntityType;
+  entity_id: number;
+  file_name: string;
+  stored_path: string;
+  mime_type: string;
+  file_size_bytes: number;
+  checksum_sha256: string;
+  uploaded_by_user_id: number;
+  created_at: Generated<Date>;
+  deleted_at: Date | null;
+}
+
+export interface CrmSalesTargetsTable {
+  id: Generated<number>;
+  fiscal_year: number;
+  period_type: CrmTargetPeriodType;
+  period_value: number;
+  customer_segment: CrmSegmentScope;
+  branch_id: number | null;
+  department_id: number | null;
+  user_id: number | null;
+  target_revenue: string | number;
+  target_deals_count: number | null;
+  note: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  deleted_at: Date | null;
 }
 
 export interface DatabasePingResult {

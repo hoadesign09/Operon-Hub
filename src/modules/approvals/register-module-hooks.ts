@@ -35,6 +35,14 @@ import {
   CAR_BOOKING_ENTITY_TYPE,
   handleCarBookingApprovalCompletion,
 } from '@/modules/car-booking/car-booking-approval-hook';
+import {
+  CRM_QUOTE_ENTITY_TYPE,
+  handleCrmQuoteApprovalCompletion,
+} from '@/modules/crm/quotes/quote-approval-hook';
+import {
+  CRM_CONTRACT_ENTITY_TYPE,
+  handleCrmContractApprovalCompletion,
+} from '@/modules/crm/contracts/contract-approval-hook';
 
 let hooksRegistered = false;
 
@@ -79,6 +87,14 @@ export function ensureApprovalHooksRegistered(): void {
   registerApprovalCompletionHook(
     CAR_BOOKING_ENTITY_TYPE,
     handleCarBookingApprovalCompletion,
+  );
+  registerApprovalCompletionHook(
+    CRM_QUOTE_ENTITY_TYPE,
+    handleCrmQuoteApprovalCompletion,
+  );
+  registerApprovalCompletionHook(
+    CRM_CONTRACT_ENTITY_TYPE,
+    handleCrmContractApprovalCompletion,
   );
   hooksRegistered = true;
 }

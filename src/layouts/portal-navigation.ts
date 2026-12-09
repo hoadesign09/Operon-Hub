@@ -2,20 +2,34 @@ import type { PortalModuleDefinition, PortalNavItem } from '@/modules/registry';
 import { DEFAULT_LOCALE, type AppLocale } from '@/shared/i18n/config';
 import { translateApp, type TranslationKey } from '@/shared/i18n/translator';
 
-export type PortalRailKey = 'workspace' | 'services' | 'projects' | 'hrm' | 'admin' | 'crm';
+export type PortalRailKey = 'workspace' | 'services' | 'hrm' | 'projects' | 'crm' | 'admin';
+
+export type PortalNavSection = 'workspace' | 'modules' | 'system';
 
 export interface PortalRailNavItem extends PortalNavItem {
   isComingSoon?: boolean;
+  isSetting?: boolean;
 }
 
 export interface PortalRailGroup {
   key: PortalRailKey;
+  section: PortalNavSection;
   shortLabel: string;
   title: string;
   subtitle: string;
   isComingSoon?: boolean;
   items: PortalRailNavItem[];
 }
+
+const ADMIN_ITEM_ORDER: readonly string[] = [
+  '/settings/branches',
+  '/settings/fiscal-years',
+  '/settings/users-roles',
+  '/settings/workflows',
+  '/settings/audit-logs',
+];
+
+const MODULE_SETTING_HREFS = new Set<string>(['/crm/settings']);
 
 const WORKSPACE_PREFIXES = ['/dashboard', '/my/', '/approvals'] as const;
 const SERVICES_PREFIXES = ['/services', '/hrm/office/meeting-rooms'] as const;
@@ -59,6 +73,14 @@ const NAV_HREF_TRANSLATION_KEYS: Record<string, TranslationKey> = {
   '/hrm/office/assets': 'nav.item.hrmOfficeAssets',
   '/hrm/office/meeting-rooms': 'nav.item.hrmOfficeMeetingRooms',
   '/hrm/office/announcements': 'nav.item.hrmOfficeAnnouncements',
+  '/crm/dashboard': 'nav.item.crmDashboard',
+  '/crm/leads': 'nav.item.crmLeads',
+  '/crm/accounts': 'nav.item.crmAccounts',
+  '/crm/deals': 'nav.item.crmDeals',
+  '/crm/quotes': 'nav.item.crmQuotes',
+  '/crm/contracts': 'nav.item.crmContracts',
+  '/crm/activities': 'nav.item.crmActivities',
+  '/crm/settings': 'nav.item.crmSettings',
 };
 
 function localizeNavItems(
@@ -134,7 +156,13 @@ export function buildDualRailGroups(
   );
 
   const adminItems = localizeNavItems(
-    coreItems.filter((item) => item.href.startsWith('/settings/')),
+    coreItems
+      .filter((item) => item.href.startsWith('/settings/'))
+      .sort((a, b) => {
+        const idxA = ADMIN_ITEM_ORDER.indexOf(a.href);
+        const idxB = ADMIN_ITEM_ORDER.indexOf(b.href);
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      }),
     locale,
   );
 
@@ -174,8 +202,10 @@ export function buildDualRailGroups(
   );
 
   const groups: PortalRailGroup[] = [
+    // Section 1: Workspace & Personal Services
     {
       key: 'workspace',
+      section: 'workspace',
       shortLabel: translateApp(locale, 'nav.rail.workspace.short'),
       title: translateApp(locale, 'nav.rail.workspace.title'),
       subtitle: translateApp(locale, 'nav.rail.workspace.subtitle'),
@@ -183,6 +213,7 @@ export function buildDualRailGroups(
     },
     {
       key: 'services',
+      section: 'workspace',
       shortLabel: translateApp(locale, 'nav.rail.services.short'),
       title: translateApp(locale, 'nav.rail.services.title'),
       subtitle: translateApp(locale, 'nav.rail.services.subtitle'),
@@ -190,20 +221,11 @@ export function buildDualRailGroups(
     },
   ];
 
-  const projectItems = localizeNavItems(projectsModule?.navItems ?? [], locale);
-  if (projectItems.length > 0) {
-    groups.push({
-      key: 'projects',
-      shortLabel: translateApp(locale, 'nav.rail.projects.short'),
-      title: translateApp(locale, 'nav.rail.projects.title'),
-      subtitle: translateApp(locale, 'nav.rail.projects.subtitle'),
-      items: projectItems,
-    });
-  }
-
+  // Section 2: Business Modules (ordered by PORTAL_MODULES: HRM -> Projects -> CRM)
   if (hrmItems.length > 0) {
     groups.push({
       key: 'hrm',
+      section: 'modules',
       shortLabel: translateApp(locale, 'nav.rail.hrm.short'),
       title: translateApp(locale, 'nav.rail.hrm.title'),
       subtitle: translateApp(locale, 'nav.rail.hrm.subtitle'),
@@ -211,24 +233,42 @@ export function buildDualRailGroups(
     });
   }
 
-  if (adminItems.length > 0) {
+  const projectItems = localizeNavItems(projectsModule?.navItems ?? [], locale);
+  if (projectItems.length > 0) {
     groups.push({
-      key: 'admin',
-      shortLabel: translateApp(locale, 'nav.rail.admin.short'),
-      title: translateApp(locale, 'nav.rail.admin.title'),
-      subtitle: translateApp(locale, 'nav.rail.admin.subtitle'),
-      items: adminItems,
+      key: 'projects',
+      section: 'modules',
+      shortLabel: translateApp(locale, 'nav.rail.projects.short'),
+      title: translateApp(locale, 'nav.rail.projects.title'),
+      subtitle: translateApp(locale, 'nav.rail.projects.subtitle'),
+      items: projectItems,
     });
   }
 
   if (crmModule) {
+    const crmItems = localizeNavItems(crmModule.navItems, locale).map((item) =>
+      MODULE_SETTING_HREFS.has(item.href) ? { ...item, isSetting: true } : item,
+    );
     groups.push({
       key: 'crm',
+      section: 'modules',
       shortLabel: translateApp(locale, 'nav.rail.crm.short'),
       title: translateApp(locale, 'nav.rail.crm.title'),
       subtitle: translateApp(locale, 'nav.rail.crm.subtitle'),
       isComingSoon: crmModule.status === 'COMING_SOON',
-      items: localizeNavItems(crmModule.navItems, locale),
+      items: crmItems,
+    });
+  }
+
+  // Section 3: System Setup & Settings (always last)
+  if (adminItems.length > 0) {
+    groups.push({
+      key: 'admin',
+      section: 'system',
+      shortLabel: translateApp(locale, 'nav.rail.admin.short'),
+      title: translateApp(locale, 'nav.rail.admin.title'),
+      subtitle: translateApp(locale, 'nav.rail.admin.subtitle'),
+      items: adminItems,
     });
   }
 

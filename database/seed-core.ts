@@ -32,6 +32,17 @@ import {
   DEFAULT_SEED_DRIVERS,
   DEFAULT_SEED_VEHICLES,
 } from '@/modules/car-booking/car-booking.constants';
+import {
+  CRM_CONTRACT_WORKFLOW_HIGH,
+  CRM_CONTRACT_WORKFLOW_STANDARD,
+  CRM_MODULE_CODE,
+  CRM_QUOTE_WORKFLOW_L1,
+  CRM_QUOTE_WORKFLOW_L2,
+  DEFAULT_CRM_APPROVAL_POLICIES,
+  DEFAULT_CRM_CATALOG_OPTIONS,
+  DEFAULT_CRM_PIPELINES,
+  DEFAULT_CRM_PRODUCTS,
+} from '@/modules/crm/crm.constants';
 import { assertLocalDevEnvironment } from './migrator';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@operonhub.local';
@@ -50,6 +61,10 @@ const SYSTEM_ROLES = [
   { code: 'PMO_MANAGER', name: 'Trưởng ban Quản lý Dự án (PMO)', nameEn: 'PMO Manager', dataScope: 'ALL', description: 'Quản trị toàn diện danh mục dự án, nguồn lực, ngân sách và báo cáo Phase 2' },
   { code: 'IT_SUPPORT', name: 'Kỹ thuật viên IT (Helpdesk)', nameEn: 'IT Support Specialist', dataScope: 'ALL', description: 'Tiếp nhận, phân công và xử lý toàn bộ yêu cầu hỗ trợ IT, SLA và danh mục kỹ thuật' },
   { code: 'FINANCE_ACCOUNTANT', name: 'Kế toán Thanh toán', nameEn: 'Finance Accountant', dataScope: 'ALL', description: 'Kiểm soát chứng từ, phê duyệt tài chính và giải ngân đề nghị thanh toán/tạm ứng' },
+  { code: 'SALES_DIRECTOR', name: 'Giám đốc Kinh doanh', nameEn: 'Sales Director', dataScope: 'ALL', description: 'Quản trị toàn diện CRM B2B & B2C mọi chi nhánh, phê duyệt chiết khấu/hợp đồng cấp cao và mục tiêu doanh số' },
+  { code: 'SALES_MANAGER', name: 'Trưởng phòng Kinh doanh', nameEn: 'Sales Manager', dataScope: 'DEPARTMENT', description: 'Quản lý đội ngũ kinh doanh, phân bổ Lead, duyệt chiết khấu cấp 1 và theo dõi doanh số phòng ban' },
+  { code: 'SALES_REP', name: 'Chuyên viên Kinh doanh', nameEn: 'Sales Representative', dataScope: 'OWN', description: 'Phụ trách Lead, Khách hàng, Cơ hội, Báo giá, Hợp đồng và lịch chăm sóc trong phạm vi cá nhân' },
+  { code: 'CS_SPECIALIST', name: 'Chuyên viên CSKH', nameEn: 'Customer Success Specialist', dataScope: 'BRANCH', description: 'Tiếp nhận, xử lý Ticket hỗ trợ khách hàng theo SLA và chăm sóc sau bán hàng tại chi nhánh' },
 ] as const;
 
 const BASELINE_PERMISSIONS = [
@@ -144,6 +159,35 @@ const BASELINE_PERMISSIONS = [
   { moduleCode: 'car_booking', code: 'car_booking.dispatch', name: 'Điều phối gán/đổi xe & tài xế, xác nhận xuất phát và chốt công-tơ-mét hoàn thành', nameEn: 'Dispatch vehicles & drivers, start trips and record trip completion' },
   { moduleCode: 'car_booking', code: 'car_booking.manage', name: 'Quản trị toàn diện đội xe, tài xế, sổ bảo dưỡng và toàn bộ phiếu đặt xe', nameEn: 'Manage fleet vehicles, drivers, maintenance logs and all car bookings' },
   { moduleCode: 'car_booking', code: 'car_booking.export', name: 'Xuất báo cáo tổng hợp chuyến đi Excel và Lệnh điều xe PDF', nameEn: 'Export trip ledger to Excel and vehicle dispatch orders to PDF' },
+  { moduleCode: 'crm', code: 'crm.dashboard.read', name: 'Xem tổng quan & báo cáo kinh doanh CRM', nameEn: 'View CRM dashboard & sales analytics' },
+  { moduleCode: 'crm', code: 'crm.leads.read', name: 'Xem danh sách & chi tiết Lead trong phạm vi', nameEn: 'View leads within scope' },
+  { moduleCode: 'crm', code: 'crm.leads.write', name: 'Tạo, cập nhật, phân loại & chuyển đổi Lead', nameEn: 'Create, update, qualify & convert leads' },
+  { moduleCode: 'crm', code: 'crm.leads.assign', name: 'Phân bổ, chuyển nhượng & gán tự động Lead', nameEn: 'Assign, reassign & auto-route leads' },
+  { moduleCode: 'crm', code: 'crm.leads.delete', name: 'Xóa mềm (lưu trữ) Lead', nameEn: 'Archive / soft-delete leads' },
+  { moduleCode: 'crm', code: 'crm.accounts.read', name: 'Xem hồ sơ Khách hàng 360° & Người liên hệ', nameEn: 'View customer accounts 360 & contacts' },
+  { moduleCode: 'crm', code: 'crm.accounts.write', name: 'Tạo & cập nhật Khách hàng, Người liên hệ', nameEn: 'Create & update accounts and contacts' },
+  { moduleCode: 'crm', code: 'crm.accounts.manage', name: 'Chuyển nhượng chủ sở hữu & xóa mềm Khách hàng', nameEn: 'Reassign owner & archive accounts' },
+  { moduleCode: 'crm', code: 'crm.deals.read', name: 'Xem Pipeline & Cơ hội bán hàng trong phạm vi', nameEn: 'View sales pipelines & deals within scope' },
+  { moduleCode: 'crm', code: 'crm.deals.write', name: 'Tạo, sửa, kéo-thả giai đoạn & đóng Cơ hội', nameEn: 'Create, edit, move stage & close deals' },
+  { moduleCode: 'crm', code: 'crm.deals.manage', name: 'Chuyển nhượng Owner, mở lại Deal đã đóng & xóa mềm', nameEn: 'Reassign deal owner, reopen closed deals & archive' },
+  { moduleCode: 'crm', code: 'crm.products.read', name: 'Xem danh mục sản phẩm/dịch vụ & bảng giá', nameEn: 'View product/service catalog & price list' },
+  { moduleCode: 'crm', code: 'crm.products.manage', name: 'Quản trị danh mục sản phẩm, giá niêm yết & giá vốn', nameEn: 'Manage product catalog, list prices & cost prices' },
+  { moduleCode: 'crm', code: 'crm.quotes.read', name: 'Xem báo giá & phiên bản báo giá trong phạm vi', nameEn: 'View quotations & quote versions within scope' },
+  { moduleCode: 'crm', code: 'crm.quotes.write', name: 'Tạo, chỉnh sửa, nhân bản phiên bản & gửi duyệt Báo giá', nameEn: 'Create, edit, version & submit quotations' },
+  { moduleCode: 'crm', code: 'crm.quotes.view_margin', name: 'Xem giá vốn & biên lợi nhuận gộp trên Báo giá/Sản phẩm', nameEn: 'View cost price & gross margin on quotes/products' },
+  { moduleCode: 'crm', code: 'crm.contracts.read', name: 'Xem Hợp đồng kinh doanh & đợt thanh toán', nameEn: 'View commercial contracts & payment milestones' },
+  { moduleCode: 'crm', code: 'crm.contracts.write', name: 'Tạo, chỉnh sửa & gửi duyệt Hợp đồng kinh doanh', nameEn: 'Create, edit & submit commercial contracts' },
+  { moduleCode: 'crm', code: 'crm.contracts.billing', name: 'Ghi nhận xuất hóa đơn & xác nhận thu tiền đợt thanh toán', nameEn: 'Record invoicing & confirm milestone payment collection' },
+  { moduleCode: 'crm', code: 'crm.contracts.manage', name: 'Gia hạn, thanh lý, hủy & xóa mềm Hợp đồng', nameEn: 'Renew, terminate, cancel & archive contracts' },
+  { moduleCode: 'crm', code: 'crm.activities.read', name: 'Xem lịch sử chăm sóc, cuộc gọi & lịch hẹn', nameEn: 'View CRM activities, calls & schedules' },
+  { moduleCode: 'crm', code: 'crm.activities.write', name: 'Ghi nhận hoạt động, ghi chú & hoàn tất nhắc việc', nameEn: 'Log activities, notes & complete reminders' },
+  { moduleCode: 'crm', code: 'crm.tickets.read', name: 'Xem Ticket hỗ trợ & khiếu nại khách hàng', nameEn: 'View customer support tickets' },
+  { moduleCode: 'crm', code: 'crm.tickets.write', name: 'Tạo & cập nhật Ticket hỗ trợ khách hàng', nameEn: 'Create & update customer support tickets' },
+  { moduleCode: 'crm', code: 'crm.tickets.manage', name: 'Điều phối phân công, tạm dừng SLA & đóng Ticket', nameEn: 'Dispatch, pause SLA & close customer tickets' },
+  { moduleCode: 'crm', code: 'crm.targets.manage', name: 'Thiết lập mục tiêu doanh số theo năm/quý/tháng', nameEn: 'Manage sales targets by year/quarter/month' },
+  { moduleCode: 'crm', code: 'crm.settings.manage', name: 'Cấu hình Pipeline, danh mục & chính sách ngưỡng duyệt CRM', nameEn: 'Configure CRM pipelines, catalogs & approval policies' },
+  { moduleCode: 'crm', code: 'crm.import', name: 'Import hàng loạt Lead / Khách hàng từ Excel', nameEn: 'Bulk import leads / accounts from Excel' },
+  { moduleCode: 'crm', code: 'crm.export', name: 'Xuất danh sách & báo cáo CRM ra Excel / PDF', nameEn: 'Export CRM lists & reports to Excel / PDF' },
 ] as const;
 
 const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
@@ -192,6 +236,20 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'car_booking.read',
     'car_booking.create',
     'car_booking.export',
+    'crm.dashboard.read',
+    'crm.leads.read',
+    'crm.accounts.read',
+    'crm.deals.read',
+    'crm.products.read',
+    'crm.quotes.read',
+    'crm.quotes.view_margin',
+    'crm.contracts.read',
+    'crm.contracts.billing',
+    'crm.contracts.manage',
+    'crm.activities.read',
+    'crm.tickets.read',
+    'crm.targets.manage',
+    'crm.export',
   ],
   HR_MANAGER: [
     'core.branches.read',
@@ -492,6 +550,109 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
     'car_booking.read',
     'car_booking.create',
     'car_booking.export',
+    'crm.dashboard.read',
+    'crm.accounts.read',
+    'crm.products.read',
+    'crm.products.manage',
+    'crm.quotes.read',
+    'crm.quotes.view_margin',
+    'crm.contracts.read',
+    'crm.contracts.billing',
+    'crm.export',
+  ],
+  SALES_DIRECTOR: BASELINE_PERMISSIONS.filter(
+    (p) =>
+      p.moduleCode === 'crm' ||
+      p.code === 'core.branches.read' ||
+      p.code === 'core.branches.view_all' ||
+      p.code === 'core.fiscal_years.read' ||
+      p.code === 'core.approvals.read' ||
+      p.code === 'core.approvals.act' ||
+      p.code === 'hrm.org.read' ||
+      p.code === 'hrm.rooms.read' ||
+      p.code === 'hrm.rooms.book' ||
+      p.code === 'hrm.announcements.read' ||
+      p.code === 'pm.projects.read' ||
+      p.code === 'pm.projects.create',
+  ).map((p) => p.code),
+  SALES_MANAGER: [
+    'core.branches.read',
+    'core.fiscal_years.read',
+    'core.approvals.read',
+    'core.approvals.act',
+    'hrm.org.read',
+    'hrm.rooms.read',
+    'hrm.rooms.book',
+    'hrm.announcements.read',
+    'pm.projects.read',
+    'pm.projects.create',
+    'crm.dashboard.read',
+    'crm.leads.read',
+    'crm.leads.write',
+    'crm.leads.assign',
+    'crm.leads.delete',
+    'crm.accounts.read',
+    'crm.accounts.write',
+    'crm.accounts.manage',
+    'crm.deals.read',
+    'crm.deals.write',
+    'crm.deals.manage',
+    'crm.products.read',
+    'crm.quotes.read',
+    'crm.quotes.write',
+    'crm.quotes.view_margin',
+    'crm.contracts.read',
+    'crm.contracts.write',
+    'crm.contracts.manage',
+    'crm.activities.read',
+    'crm.activities.write',
+    'crm.tickets.read',
+    'crm.tickets.write',
+    'crm.tickets.manage',
+    'crm.targets.manage',
+    'crm.import',
+    'crm.export',
+  ],
+  SALES_REP: [
+    'core.branches.read',
+    'core.fiscal_years.read',
+    'core.approvals.read',
+    'hrm.org.read',
+    'hrm.rooms.read',
+    'hrm.rooms.book',
+    'hrm.announcements.read',
+    'crm.dashboard.read',
+    'crm.leads.read',
+    'crm.leads.write',
+    'crm.accounts.read',
+    'crm.accounts.write',
+    'crm.deals.read',
+    'crm.deals.write',
+    'crm.products.read',
+    'crm.quotes.read',
+    'crm.quotes.write',
+    'crm.contracts.read',
+    'crm.contracts.write',
+    'crm.activities.read',
+    'crm.activities.write',
+    'crm.tickets.read',
+    'crm.tickets.write',
+  ],
+  CS_SPECIALIST: [
+    'core.branches.read',
+    'core.fiscal_years.read',
+    'hrm.org.read',
+    'hrm.rooms.read',
+    'hrm.rooms.book',
+    'hrm.announcements.read',
+    'crm.dashboard.read',
+    'crm.accounts.read',
+    'crm.contracts.read',
+    'crm.activities.read',
+    'crm.activities.write',
+    'crm.tickets.read',
+    'crm.tickets.write',
+    'crm.tickets.manage',
   ],
 };
 
@@ -3604,6 +3765,162 @@ async function seedDefaultCarBookingModule(
   }
 }
 
+async function seedDefaultCrmModule(
+  conn: Connection,
+  roleMap: Map<string, number>,
+): Promise<void> {
+  // 1. Seed B2B & B2C Pipelines + Stages
+  for (const pl of DEFAULT_CRM_PIPELINES) {
+    await conn.execute(
+      `INSERT INTO crm_pipelines (code, customer_segment, name, name_en, description, is_default, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), name_en = VALUES(name_en), customer_segment = VALUES(customer_segment)`,
+      [pl.code, pl.customerSegment, pl.name, pl.nameEn, pl.description, pl.isDefault ? 1 : 0, pl.sortOrder],
+    );
+    const [plRows] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM crm_pipelines WHERE code = ? LIMIT 1',
+      [pl.code],
+    );
+    const pipelineId = Number(plRows[0]?.id ?? 0);
+    if (!pipelineId) continue;
+
+    for (const st of pl.stages) {
+      await conn.execute(
+        `INSERT INTO crm_pipeline_stages (
+           pipeline_id, code, name, name_en, stage_type, win_probability, rotting_days, color_hex, sort_order, is_active
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), name_en = VALUES(name_en), stage_type = VALUES(stage_type), win_probability = VALUES(win_probability), rotting_days = VALUES(rotting_days)`,
+        [pipelineId, st.code, st.name, st.nameEn, st.stageType, st.winProbability, st.rottingDays, st.colorHex, st.sortOrder],
+      );
+    }
+  }
+
+  // 2. Seed Catalog Options (Sources, Industries, Lost Reasons, Ticket Categories)
+  for (const opt of DEFAULT_CRM_CATALOG_OPTIONS) {
+    await conn.execute(
+      `INSERT INTO crm_catalog_options (option_type, customer_segment, code, name, name_en, color_hex, sort_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), name_en = VALUES(name_en), customer_segment = VALUES(customer_segment)`,
+      [opt.optionType, opt.customerSegment, opt.code, opt.name, opt.nameEn, opt.colorHex, opt.sortOrder],
+    );
+  }
+
+  // 3. Seed Sample Products (B2B & B2C)
+  for (const prod of DEFAULT_CRM_PRODUCTS) {
+    await conn.execute(
+      `INSERT INTO crm_products (sku, name, name_en, category_name, applicable_segment, billing_cycle, unit, unit_price, cost_price, default_tax_rate, description, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), name_en = VALUES(name_en)`,
+      [
+        prod.sku,
+        prod.name,
+        prod.nameEn,
+        prod.categoryName,
+        prod.applicableSegment,
+        prod.billingCycle,
+        prod.unit,
+        prod.unitPrice,
+        prod.costPrice,
+        prod.defaultTaxRate,
+        prod.description,
+      ],
+    );
+  }
+
+  // 4. Seed Flexible Approval Policies
+  for (const pol of DEFAULT_CRM_APPROVAL_POLICIES) {
+    await conn.execute(
+      `INSERT IGNORE INTO crm_approval_policies (
+         code, name, name_en, policy_type, customer_segment,
+         min_discount_percent, max_discount_percent, min_total_amount, max_total_amount,
+         approval_action, workflow_request_type, priority_order, is_active, note
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [
+        pol.code,
+        pol.name,
+        pol.nameEn,
+        pol.policyType,
+        pol.customerSegment,
+        pol.minDiscountPercent,
+        pol.maxDiscountPercent,
+        pol.minTotalAmount,
+        pol.maxTotalAmount,
+        pol.approvalAction,
+        pol.workflowRequestType,
+        pol.priorityOrder,
+        pol.note,
+      ],
+    );
+  }
+
+  // 5. Seed CRM Approval Workflows (Quotes L1/L2, Contracts Standard/High)
+  const salesMgrRoleId = roleMap.get('SALES_MANAGER') ?? roleMap.get('DEPT_MANAGER') ?? null;
+  const salesDirRoleId = roleMap.get('SALES_DIRECTOR') ?? roleMap.get('EXECUTIVE') ?? null;
+  const execRoleId = roleMap.get('EXECUTIVE') ?? null;
+
+  const crmWorkflows = [
+    {
+      requestType: CRM_QUOTE_WORKFLOW_L1,
+      name: 'Phê duyệt Báo giá CRM — Cấp 1 (Trưởng phòng KD)',
+      steps: [{ order: 1, name: 'Trưởng phòng Kinh doanh duyệt', roleId: salesMgrRoleId }],
+    },
+    {
+      requestType: CRM_QUOTE_WORKFLOW_L2,
+      name: 'Phê duyệt Báo giá CRM — Cấp 2 (Chiết khấu cao / Giá trị lớn)',
+      steps: [
+        { order: 1, name: 'Trưởng phòng Kinh doanh duyệt', roleId: salesMgrRoleId },
+        { order: 2, name: 'Giám đốc Kinh doanh / BGĐ duyệt', roleId: salesDirRoleId },
+      ],
+    },
+    {
+      requestType: CRM_CONTRACT_WORKFLOW_STANDARD,
+      name: 'Phê duyệt Hợp đồng Kinh doanh — Tiêu chuẩn',
+      steps: [{ order: 1, name: 'Trưởng phòng Kinh doanh kiểm duyệt', roleId: salesMgrRoleId }],
+    },
+    {
+      requestType: CRM_CONTRACT_WORKFLOW_HIGH,
+      name: 'Phê duyệt Hợp đồng Kinh doanh — Giá trị lớn',
+      steps: [
+        { order: 1, name: 'Giám đốc Kinh doanh duyệt', roleId: salesDirRoleId },
+        { order: 2, name: 'Ban Giám đốc phê duyệt ký kết', roleId: execRoleId },
+      ],
+    },
+  ];
+
+  for (const wf of crmWorkflows) {
+    const [existing] = await conn.execute<mysql.RowDataPacket[]>(
+      `SELECT id FROM approval_workflows
+       WHERE module_code = ? AND request_type = ? AND deleted_at IS NULL LIMIT 1`,
+      [CRM_MODULE_CODE, wf.requestType],
+    );
+    let workflowId: number;
+    if (existing.length > 0) {
+      workflowId = Number(existing[0]!.id);
+      const [existingSteps] = await conn.execute<mysql.RowDataPacket[]>(
+        'SELECT id FROM approval_workflow_steps WHERE workflow_id = ? LIMIT 1',
+        [workflowId],
+      );
+      if (existingSteps.length > 0) continue;
+    } else {
+      const [wfRes] = await conn.execute<mysql.ResultSetHeader>(
+        `INSERT INTO approval_workflows (module_code, request_type, name, is_active, conditions_json)
+         VALUES (?, ?, ?, 1, NULL)`,
+        [CRM_MODULE_CODE, wf.requestType, wf.name],
+      );
+      workflowId = Number(wfRes.insertId);
+    }
+    for (const step of wf.steps) {
+      await conn.execute(
+        `INSERT INTO approval_workflow_steps (workflow_id, step_order, approver_type, approver_role_id, approver_user_id)
+         VALUES (?, ?, 'ROLE', ?, NULL)`,
+        [workflowId, step.order, step.roleId],
+      );
+    }
+  }
+}
+
 async function seedDefaultFiscalYears(conn: Connection): Promise<void> {
   const currentYear = new Date().getFullYear();
   await conn.execute(
@@ -3659,6 +3976,7 @@ export async function runCoreSeed(): Promise<void> {
     await seedDefaultPaymentsModule(conn, roleMap);
     await seedDefaultPaymentBudgets(conn);
     await seedDefaultCarBookingModule(conn, roleMap);
+    await seedDefaultCrmModule(conn, roleMap);
     console.log(
       '[SEED CORE OK] Đã khởi tạo chi nhánh HQ, 11 roles, permissions, Super Admin, IT Support, Kế toán Thanh toán, quy trình duyệt, cơ cấu tổ chức, hồ sơ NV, hợp đồng, quỹ phép, chấm công, cấu hình lương, kho tài sản, phòng họp, thông báo, Đề xuất, IT Request, Đề nghị Thanh toán, 5 Quỹ Ngân sách FY2026 & Module Đặt xe Công tác (4 xe, 3 tài xế, 3 chuyến mẫu).',
     );
